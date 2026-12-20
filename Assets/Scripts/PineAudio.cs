@@ -10,7 +10,8 @@ public sealed class PineAudio : IDisposable
     const string Group = "Blackpine Audio";
     static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
     static readonly Dictionary<string, float> levels = new Dictionary<string, float>();
-    readonly AudioSource wind, drone, engine;
+    readonly AudioSource wind, drone, engine, rain;
+    float waterStep;
     readonly AudioSource[] voices = new AudioSource[15];
     readonly System.Random dice = new System.Random();
     readonly Transform group;
@@ -28,7 +29,7 @@ public sealed class PineAudio : IDisposable
         }
         wind = Source("wind");
         drone = Source("drone");
-        engine = Source("engine");
+        engine = Source("engine");rain=Source("rain");
         for (int i = 0; i < voices.Length; i++) voices[i] = Source("voice " + i);
     }
 
@@ -65,6 +66,11 @@ public sealed class PineAudio : IDisposable
         a.Play();
     }
 
+    public void Local(string id,float pan,float gain)
+    {
+        Cue(id,R(.91f,1.09f),Mathf.Clamp(pan,-.88f,.88f),gain);
+    }
+
     public void Play(string id)
     {
         if (id == "roar")
@@ -76,6 +82,11 @@ public sealed class PineAudio : IDisposable
         Cue(id, vary ? R(.93f, 1.06f) : 1);
     }
 
+    public void Weather(float dt,float wet,float wading)
+    {
+        rain.volume=Mathf.Lerp(rain.volume,levels["rain"]*wet,dt*1.6f);
+        if(wading>.1f&&(waterStep-=wading*dt)<=0){waterStep=.38f;Cue("splash",R(1.16f,1.37f),R(-.26f,.26f),.51f);}
+    }
     public void Tick(float dt, float night, float speed, float bearDistance, float generatorDistance, bool powered)
     {
         if (!group || dt <= 0) return;
@@ -242,6 +253,10 @@ public sealed class PineAudio : IDisposable
                         float gust = .67f + .21f * Sin(.113 * t + ch * .09) + .08f * Sin(.35 * t) + wander * 3;
                         v = gust * (2.1f * (low - rumble) + .41f * (body - low) + .062f * (leaves - body));
                     }
+                    else if(id=="rain"){
+                        float drip=Ramp((n-.968f)*29);
+                        v=.44f*(body-low)+.14f*(leaves-body)+.045f*(n-leaves)+.042f*drip;
+                    }
                     else if (id == "drone")
                     {
                         float pad = .22f * Sin(55 * t) + .23f * Sin(73.42 * t + ch * .043)
@@ -290,7 +305,32 @@ public sealed class PineAudio : IDisposable
         new Track(13.5f, 2).Loop("wind", .17f);
         new Track(10.3f, 2).Loop("drone", .069f);
         new Track(3.2f).Loop("engine", .15f);
-        var t = new Track(1.5f);
+        new Track(7.7f,2).Loop("rain",.112f);
+        var t=new Track(1.7f);
+        for(int i=0;i<5;i++) t.Rustle(.21f*i,.58f,320,5200,.81f/(i+1),.072f);
+        t.Save("rustle",.25f,.31f);
+        t=new Track(2.2f);
+        for(int i=0;i<4;i++){
+            t.Rustle(i*.39f,.48f,750,3950,.83f,.18f);
+            t.Tone(i*.39f,.54f,243+i*11,103,.13f,.19f,1.1f,.49f,6);
+        }
+        t.Save("whisper",.21f,.31f);
+        t=new Track(1.2f);
+        for(int i=0;i<4;i++){
+            float at=i*.111f+i*i*.018f;
+            t.Tone(at,.23f,299,73,1);t.Rustle(at,.093f,200,2310,.9f);
+        }
+        t.Save("knock",.25f,.28f);
+        t=new Track(1.65f);
+        t.Tone(.08f,1.24f,830,154,.35f,.2f,2.1f,.68f,21);
+        t.Tone(.02f,1.37f,537,112,.54f,.17f,1.8f,.39f,16);
+        t.Rustle(.035f,1.2f,426,3500,1,.21f);
+        t.Save("screech",.23f,.25f);
+        t=new Track(.85f);
+        t.Rustle(0,.71f,120,2130,1,.03f);t.Rustle(.05f,.52f,830,5410,.7f,.1f);
+        for(int i=0;i<9;i++)t.Tone(.032f*i,.092f,189+26*i,537+87*i,.087f);
+        t.Save("splash",.17f,.17f);
+        t = new Track(1.5f);
         for (int i = 0; i < 3; i++)
             t.Tone(.24f * i, .17f, 2870 + i * 120, 1970, .8f, .022f, 1.1f, 0, 98);
         t.Tone(.81f, .26f, 1730, 2650, .6f, .035f, 1.7f, 0, 85);

@@ -1,223 +1,325 @@
 using UnityEngine;
 using System.Collections.Generic;
-using V = UnityEngine.Vector3;
+using V=UnityEngine.Vector3;
+using Cell=UnityEngine.Vector2Int;
+using static District;
 
-public sealed class ResinField
+// Coordinates and harvest state live for the whole run. Meshes and PhysX shapes have
+// independent lifetimes so a remote miner never needs the host to render the mine.
+public sealed partial class ResinField
 {
     public sealed class Deposit
     {
         public V p;
         public int kind;
         public Transform art;
-        public int Hits => kind==0 ? 2 : 1;
+        public int Hits=>1;
     }
-    public readonly List<Deposit> nodes = new();
-    public static readonly string[] Names={"Дрова","Живая смола","Детали","Чёрная смола"};
-    public static readonly int[] Prices={30,65,90,145};
+    public static readonly string[] Names={"Дрова","Живая смола","Детали","Чёрная смола","Биопроба"};
+    public static readonly int[] Tool={0,4,5,6,7};
+    public static readonly string[] Gear={"Топор","Фонарь","Дробовик","Винтовка","Подсочник","Ключ","Кирка","Пробоотборник"};
+    public static readonly int[] Prices={30,65,90,145,115};
+    public static readonly float[] Seconds={1.45f,1.75f,1.2f,2.1f,1.65f};
+    public readonly List<Deposit> nodes=new();
+    readonly Dictionary<Cell,List<int>> points=new();
+    readonly Dictionary<Cell,Transform> solid=new();
+    readonly Dictionary<Cell,TileView> view=new();
+    readonly List<Cell> expired=new();
+    readonly List<(Cell c,bool detailed)> queue=new();
+    readonly HashSet<Cell> needed=new();
     readonly Transform scene;
-    readonly System.Random rng = new(173);
-    readonly V up=V.up;
-    float R(float a=0,float b=1)=>a+(float)rng.NextDouble()*(b-a);
-    string Pick(string[] s)=>s[rng.Next(s.Length)];
-    static V Dir(float a)=> new V(Mathf.Cos(a),0,Mathf.Sin(a));
-    static float Road(float z) => 2.4f*Mathf.Sin((z-12)*.172f);
-    static bool Clearing(V p,float r=0)=>Mathf.Abs(p.x)<12.6f+r && p.z>-13-r && p.z<12.5f+r
-        || Mathf.Abs(p.x)<6+r&&p.z>=-30-r&&p.z<-10+r || p.z>46-r&&p.z<64+r&&p.x>-7-r&&p.x<19+r;
-    static bool Path(V p,float r=0)=>p.z>10&&Mathf.Abs(p.x-Road(p.z))<2.15f+r || Mathf.Abs(p.z)<2+r || p.z<-10&&Mathf.Abs(p.x)<3+r;
-    readonly string[] ground={"66613c","6e683e","59583b","555435","67653a","8c784a"};
-    readonly string[] earth={"9b7758","987659","826149","977154","775a4a","81624c"};
-    readonly string[] rock={"655b59","665e5e","524b4f","736764","49474a"};
-    readonly string[] leaf={"727531","555d31","a39c42","91903b","6a702d","878344"};
-    readonly string[] conifer={"314739","243e37","385341","3c5235","293b31","4b5c3a"};
-    readonly string[] bark={"553630","644031","432f2c","4b302b","75503b","322729"};
-    readonly List<V> trunks=new();
+    readonly Geo[] harvest=new Geo[5],fir=new Geo[6],spruce=new Geo[6];
+    // Mesh.SetVertices/SetTriangles copy data, so keep buffers for subsequent chunks.
+    readonly Geo visualScratch=new(),liquidScratch=new(),solidScratch=new();
+    readonly Cell[] tracked=new Cell[Contract.Limit];
+    Cell focus=new(-99,-99);
+    bool init;
+    public int VisualTiles=>view.Count;
+    public int CollisionTiles=>solid.Count;
+    readonly struct TileView
+    {
+        public readonly Transform root;
+        public readonly bool detailed;
+        public TileView(Transform t,bool full){root=t;detailed=full;}
+    }
     public ResinField(Transform parent)
     {
         scene=parent;
-        var floor=scene.gameObject.AddComponent<BoxCollider>();
-        floor.size=new V(125,.4f,165);floor.center=new V(0,-.2f,14);
-        var g=new Geo();
-        g.Box(new V(0,-.22f,12),new V(260,.31f,250),"585338");
-        // Scuffed yard and the two tracks winding through it.
-        V Point(int x,int z)=>new V(x+.24f*Mathf.Sin(x*73+z*2),-.021f+.008f*Mathf.Cos(z*x*7),z+.22f*Mathf.Cos(z*37+x*5));
-        for(int z=-41;z<76;z++)for(int x=-52;x<52;x++){
-            V a=Point(x,z), b=Point(x+1,z), c=Point(x+1,z+1),d=Point(x,z+1);
-            bool path=Path(a,R(-.7f,.55f))||Clearing(a,R(-2,1));
-            var colors=path?earth:ground;
-            g.Tri(a,c,b,Pick(colors)); g.Tri(a,d,c,Pick(colors));
-            if(R()<.25f) {
-                var off=new V(x+R(),-.009f,z+R());
-                float w=R(.04f,.42f);
-                g.Tri(off,off+V.right*w,off+V.forward*w*.6f,Pick(colors));
+        for(int i=0;i<6;i++){
+            fir[i]=new Geo();spruce[i]=new Geo();
+            Pine(fir[i],V.zero,17,true);Pine(spruce[i],V.zero,17,false);
+        }
+        for(int i=0;i<harvest.Length;i++)harvest[i]=Resource(i);
+        Yard();
+        Add(new V(-3.4f,0,14.4f),1);Add(new V(5.3f,0,15.2f),0);
+        Add(new V(-5,0,23),0);Add(new V(3.9f,0,25),1);Add(new V(-5,0,34),2);
+        Add(new V(-16,0,3.8f),0);Add(new V(15,0,-3.6f),1);Add(new V(23,0,4),2);
+        Add(new V(17,0,32),4);Add(new V(-40,0,31),3);
+        int[,] stock={{2,2,3},{4,2,4},{3,3,3},{2,2,4},{4,4,3},{2,3,2}};
+        for(int site=0;site<Sites.Length;site++){
+            for(int j=0;j<3;j++)Add(Sites[site]+Outposts.Loot(site,j),stock[site,j],false);
+        }
+        // Every map cell has a fixed seed. No dependency on render order or player count.
+        var dice=new System.Random(271817);
+        for(int i=-25;i<25;i++)for(int j=-25;j<25;j++){
+            for(int pass=0;pass<2;pass++){
+                var p=new V(Tile*(i+.1f+.8f*(float)dice.NextDouble()),0,Tile*(j+.1f+.8f*(float)dice.NextDouble()));
+                float pick=(float)dice.NextDouble();
+                if(Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z))<40||Clearing(p)||Road(p)<.77f||Site(p,40)>=0)continue;
+                int lake=Pool(p);
+                if(lake>=0&&!Lakes[lake].bog&&Lakes[lake].Radius(p.x,p.z)<.7f)continue;
+                int type=lake>=0?4:pick<.27f?0:pick<.64f?1:pick<.81f?2:pick<.91f?3:4;
+                Add(p,type);
+                if(dice.NextDouble()>.11)break;
             }
         }
-        for(int i=0;i<1300;i++){
-            var p=new V(R(-39,39),0,R(-32,62));
-            if(i<440)p=new V(R(-13,13),0,R(-12,46));
-            if(Path(p)||Clearing(p)){
-                float s=R(.034f,.19f);
-                if(R()<.32f)g.Bar(p,p+Dir(R(0,6.28f))*s*4,.04f,.033f,Pick(bark));
-                else g.Ball(p,new V(s,s*.32f,s*.8f),Pick(rock),5,3);
-            }
+        for(int i=3;i<Roads.Count;i+=5){
+            var road=Roads[i];var n=Vector2.Perpendicular((road.b-road.a).normalized);
+            Vector2 v=road.b+n*(i%2==1?-5:5);
+            V p=new(v.x,0,v.y);
+            if(p.sqrMagnitude<46*46||Clearing(p)||Road(p)<.7f||Pool(p)>=0)continue;
+            Add(p,i%4==0?2:i%3==0?0:1);
         }
-        // Mud, chips and reflecting pools in the wheel ruts.
-        for(int i=0;i<245;i++){
-            var z=R(-11,46);
-            var p=new V(z>12?Road(z)+R(-1.6f,1.6f):R(-9,9),-.007f,z);
-            var s=R(.1f,1.21f); bool puddle=R()<.25f;
-            g.Ball(p,new V(s,.005f,s*.46f),puddle?"5e6568":Pick(bark),7,2);
-            if(puddle)for(int j=0;j<4;j++){
-                var a=p+new V(R(-.45f,.45f)*s,.007f,R(-.23f,.23f)*s);
-                g.Tri(a,a+V.right*s*R(.12f,.58f),a+V.forward*.042f,j%2==0?"b6aa95":"829196");
-            }
-        }
-        g.Make(scene,"Глина, колеи и лужи");
-        g=new Geo();
-        for(int i=0;i<3200;i++){
-            float z=R(-37,69);
-            V p=new V(i<700?Road(z)+R(-6,6):R(-47,47),0,z);
-            if(Clearing(p,R(-1,.2f))||Path(p,R(-.55f,.13f)))continue;
-            float size=R(.17f,.74f); 
-            for(int j=0;j<8;j++){
-                float angle=R(0,6.28f);
-                V axis=Dir(angle)*size*R(.4f,1), side=Dir(angle+1.57f)*size*.122f;
-                V tip=p+axis+up*size*R(.33f,.98f),mid=p+axis*.5f+up*size*.57f;
-                string shade=Pick(leaf);
-                g.Tri(p,mid-side,mid+side,shade);
-                g.Tri(mid-side,tip,mid+side,shade);
-            }
-        }
-        g.Make(scene,"Папоротники");
-        g=new Geo();
-        // Intentional landmarks on each route, then a reproducible stand of trees.
-        V[] chosen={new(-3.4f,0,14.4f),new(5.3f,0,15.2f),new(-2,0,20),new(6.6f,0,23),
-             new(-4.3f,0,30),new(-7.3f,0,35),new(-6,0,39),new(16,0,44),new(-16,0,3.8f),new(15,0,-3.6f),new(22,0,4)};
-        for(int i=0;i<chosen.Length;i++){ Pine(g,chosen[i],R(14,22),true); Node(chosen[i],i%3==1?0:1); }
-        for(int i=0;i<3700;i++){
-            var p=new V(R(-88,88),0,R(-72,110));
-            if(Clearing(p,.45f)||Path(p,.4f)||(Mathf.Abs(p.x)<25 && p.z> -36 && p.z< -12 || p.z>28 && p.z<60 && p.x> -5.3f && p.x<17))continue;
-            bool far=Mathf.Abs(p.x)>44||p.z< -34||p.z>66;
-            if(!far&&trunks.Exists(q=>(q-p).sqrMagnitude<10))continue;
-            if(far&&i>1970)continue;
-            float h=R(11,25)+(far?R(2,18):0);
-            Pine(g,p,h,!far);
-            if(!far&&R()<.14f&&nodes.Count<82) Node(p,R()<.37f?1:0);
-            if(i%90==0){g.Make(scene,"Ельник");g=new Geo();}
-        }
-        g.Make(scene,"Бор");
-        g=new Geo();
-        for(int j=0;j<110;j++){
-            float a=6.283f*j/110f;
-            V p=Dir(a)*R(87,125)+V.forward*13;
-            g.Rod(p-up*6,p+up*R(19,54)+Dir(a+.3f)*11,27,R(1,10),Pick(rock),7);
-        }
-        for(int i=0;i<340;i++){
-            V p=new(R(-51,51),0,R(-43,72));
-            if(Path(p,.8f)||Clearing(p,.8f))continue;
-            bool edge=Mathf.Abs(p.x)>39||p.z< -30||p.z>61;
-            float w=edge?R(3,8):R(.18f,.89f);
-            float h=w*R(.55f,1.52f);
-            g.Ball(p,new V(w,h,w*.92f),Pick(rock),7,5);
-            g.Ball(p+up*h*.7f,new V(w*.78f,h*.34f,w*.72f),Pick(leaf),6,4);
-            if(h>.45f) Solid(p,w*.80f,h);
-        }
-        g.Make(scene,"Мшистые валуны");
-        V[] scrap={new(-3.8f,0,24),new(-1,0,45),new(-3,0,50),new(3,0,46),new(6,0,48),new(16,0,-2),new(-17,0,-2),new(26,0,1.8f)};
-        foreach(var p in scrap)Node(p,2);
-        V[] resin={new(-4,0,40),new(2.4f,0,48),new(-1.9f,0,52),new(-5,0,54),new(32,0,-2),new(-30,0,1.8f),new(28,0,3)};
-        foreach(var p in resin)Node(p,3);
+        PhysicsNear(null);
     }
-    void Solid(V p,float r,float h){
-        var b=scene.gameObject.AddComponent<BoxCollider>();
-        b.center=p+up*h*.5f;b.size=new V(r*1.6f,h,r*1.6f);
+    void Add(V p,int kind,bool snap=true){
+        if(snap)p=Ground(p);
+        if(Pool(p)>=0&&snap&&kind==4)p.y=Mathf.Max(p.y,Lakes[Pool(p)].origin.y-.035f);
+        Cell key=CellAt(p);
+        if(!points.TryGetValue(key,out var list))points.Add(key,list=new List<int>());
+        foreach(int id in list)if((nodes[id].p-p).sqrMagnitude<7)return;
+        list.Add(nodes.Count);
+        nodes.Add(new Deposit{p=p,kind=kind});
     }
-    void Pine(Geo g,V p,float h,bool near)
+    static Cell CellAt(V p)=>District.Cell(p);
+    static V Base(Cell c)=>new(c.x*Tile,0,c.y*Tile);
+    static int Seed(Cell q)=>unchecked(q.x*674621^q.y*5618057^184321);
+    static Transform Child(Transform parent,string name)
     {
-        float w=near?.38f+h*.008f:.39f;
-        V tilt=Dir(R(0,6.28f))*R(.12f,1.6f);
-        V At(float v)=>p+up*h*v+tilt*v*v;
-        g.Rod(p,At(.89f),w,.08f,Pick(bark),near?9:5);
-        if(near){
-            trunks.Add(p); Solid(p,w,6);
-            for(int j=0;j<12;j++){
-                var a=Dir(j*.524f);
-                float y=R(1.4f,7);
-                if(j%2==0)g.Tri(p+a*1.35f,At(.08f)+a*w,p+Dir(j*.524f+.7f)*w,Pick(bark));
-                g.Tri(p+a*w*1.06f,p+Dir(j*.524f+.29f)*w*1.04f,At(y/h)+a*w,Pick(bark));
-                if(j%3==0){
-                    V start=At(.18f+.06f*j/3);
-                    V end=start+a*R(.75f,1.72f)+up*R(-.86f,.45f);
-                    g.Rod(start,end,.12f,.023f,Pick(bark),5);
-                    g.Rod(V.Lerp(start,end,.63f),end+a*.42f+up*.32f,.048f,0,Pick(bark),4);
+        Transform child=new GameObject(name).transform;
+        child.SetParent(parent,false);return child;
+    }
+    static void Drop(Object obj){if(!obj)return;if(Application.isPlaying)Object.Destroy(obj);else Object.DestroyImmediate(obj);}
+    static void Clear(Transform root){
+        root.gameObject.SetActive(false);
+        foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))Drop(f.sharedMesh);
+        foreach(var c in root.GetComponentsInChildren<MeshCollider>(true))Drop(c.sharedMesh);
+        Drop(root.gameObject);
+    }
+    public int Nearby(Contract.Crew p,byte[] hits)
+    {
+        float best=3.55f;int found=-1;
+        V direction=Quaternion.Euler(0,p.yaw,0)*V.forward;
+        Cell cell=CellAt(p.p);
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+            if(!points.TryGetValue(cell+new Cell(x,z),out var list))continue;
+            foreach(int i in list){
+                if(hits[i]==0)continue;
+                V d=nodes[i].p-p.p;
+                if(Mathf.Abs(d.y)>2)continue;
+                d.y=0;float dist=d.magnitude;
+                if(dist>2.95f)continue;
+                float dot=V.Dot(direction,d.normalized);
+                if(dot<.24f&&dist>1.3f)continue;
+                float score=dist+.56f*(1-dot);
+                if(score<best){best=score;found=i;}
+            }
+        }
+        return found;
+    }
+    public void PhysicsNear(Contract.Crew[] party)
+    {
+        bool change=!init||party==null;init=true;
+        for(int i=0;i<tracked.Length;i++){
+            Cell cell=party==null&&i==0?Cell.zero:party?[i]==null?new Cell(-100,-100):CellAt(party[i].p);
+            if(tracked[i]!=cell){change=true;tracked[i]=cell;}
+        }
+        if(!change)return;
+        needed.Clear();
+        foreach(Cell c in tracked){
+            if(c.x== -100)continue;
+            for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)needed.Add(c+new Cell(x,z));
+        }
+        expired.Clear();
+        foreach(var pair in solid)if(!needed.Contains(pair.Key)){Clear(pair.Value);expired.Add(pair.Key);}
+        foreach(Cell q in expired)solid.Remove(q);
+        foreach(Cell q in needed)LoadSolid(q);
+        Physics.SyncTransforms();
+    }
+    bool LoadSolid(Cell q)
+    {
+        if(solid.ContainsKey(q))return false;
+        var t=solid[q]=Child(scene,"Грунт "+q);
+        var g=solidScratch;g.Reset();
+        Surface(q,g,true,null);
+        Forest(q,g,true,false);
+        g.Collider(t);
+        return true;
+    }
+    // A sniper can see beyond the normal collision ring. Cover the whole shot,
+    // including the adjacent cell when the sight line grazes a corner.
+    public void CoverShot(V eye,V aim)
+    {
+        bool changed=false;
+        for(int d=44;d<=160;d+=8){
+            V point=eye+aim*d;
+            for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
+                changed|=LoadSolid(CellAt(point+new V(7*i,0,7*j)));
+        }
+        if(changed)Physics.SyncTransforms();
+    }
+    public void Render(V eye,byte[] hits,float dt)
+    {
+        Cell center=CellAt(eye);
+        if(center!=focus){
+            bool first=(center-focus).sqrMagnitude>4;
+            focus=center;
+            queue.Clear();
+            expired.Clear();
+            foreach(var pair in view){
+                Cell d=pair.Key-center;
+                if(d.sqrMagnitude>20){Unload(pair.Key);expired.Add(pair.Key);}
+            }
+            foreach(Cell q in expired)view.Remove(q);
+            for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
+                Cell delta=new(x,z),q=center+delta;
+                if(delta.sqrMagnitude>20)continue;
+                bool full=delta.sqrMagnitude<=6;
+                if(!view.TryGetValue(q,out var tile)||tile.detailed!=full)queue.Add((q,full));
+            }
+            queue.Sort((a,b)=>(b.c-center).sqrMagnitude.CompareTo((a.c-center).sqrMagnitude));
+            if(first)while(queue.Count>0&&(queue[queue.Count-1].c-center).sqrMagnitude<=2)LoadNext();
+        }
+        for(int i=0;i<2&&queue.Count>0;i++){bool close=queue[queue.Count-1].detailed;LoadNext();if(close)break;}
+        foreach(var pair in view){
+            if(!points.TryGetValue(pair.Key,out var ids))continue;
+            foreach(int slot in ids){
+                var t=nodes[slot].art;bool active=hits==null||hits[slot]>0;
+                if(t&&t.gameObject.activeSelf!=active)t.gameObject.SetActive(active);
+            }
+        }
+    }
+    void Unload(Cell key){
+        if(points.TryGetValue(key,out var ids))foreach(int i in ids)nodes[i].art=null;
+        Clear(view[key].root);
+    }
+    void LoadNext(){
+        var task=queue[queue.Count-1];queue.RemoveAt(queue.Count-1);
+        var q=task.c;
+        if(view.ContainsKey(q))Unload(q);
+        Transform t=Child(scene,"Квартал "+q);
+        view[q]=new TileView(t,task.detailed);
+        var g=visualScratch;var water=liquidScratch;g.Reset();water.Reset();
+        rng=new System.Random(Seed(q));
+        Surface(q,g,false,water);
+        Forest(q,g,false,task.detailed);
+        if(task.detailed)Undergrowth(q,g);
+        g.Make(t,"Сосняк");
+        if(!water.Empty){
+            var r=water.Make(t,"Затон").GetComponent<MeshRenderer>();
+            r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        if(points.TryGetValue(q,out var ids))foreach(int id in ids){
+            var d=nodes[id];
+            d.art=harvest[d.kind].Make(t,Names[d.kind]);d.art.position=d.p;
+        }
+    }
+    void Surface(Cell q,Geo g,bool physics,Geo water)
+    {
+        V origin=Base(q);
+        for(int x=0;x<Tile;x+=District.Grid)for(int z=0;z<Tile;z+=District.Grid){
+            V a=Ground(origin+new V(x,0,z)),b=Ground(a+V.right*District.Grid),c=Ground(b+V.forward*District.Grid),d=Ground(a+V.forward*District.Grid);
+            V mid=(a+c)*.5f;
+            if(physics){g.Tri(a,c,b,"555555");g.Tri(a,d,c,"555555");continue;}
+            bool trail=Road(mid)<R(-.68f,.55f)||Clearing(mid);
+            var tint=trail?earth:ground;
+            int pool=Pool(mid,.15f);
+            string baseShade=pool>=0?"52473b":Pick(tint);
+            g.Tri(a,c,b,baseShade);g.Tri(a,d,c,R()<.37f?baseShade:Pick(tint));
+            if(pool>=0){
+                Basin l=Lakes[pool];
+                if(Mathf.Min(Mathf.Min(a.y,b.y),Mathf.Min(c.y,d.y))<l.origin.y){
+                    a.y=b.y=c.y=d.y=l.origin.y;
+                    water.Quad(a,d,c,b,l.bog?"~395354":"~305067");
                 }
             }
         }
-        int tiers=near?7:4;
-        for(int t=0;t<tiers;t++){
-            float v=t/(float)tiers;
-            float m=.35f+.56f*v;
-            float rad=h*R(.118f,.178f)*(1-v*.68f);
-            V tip=At(Mathf.Min(1.03f,m+.17f));
-            int k=near?12:7;
-            float start=R(0,6);
-            string baseColor=Pick(conifer);
-            V Point(int j,float r,float y)=>At(m)+Dir(start+j*6.283185f/k)*rad*r+up*y*rad;
-            for(int j=0;j<k;j++){
-                V a=Point(j,.48f,0),b=Point(j+1,.48f,0);
-                V mid=Point(j,R(.78f,1.20f),R(-.58f,-.14f));
-                string col=R()<.56f?baseColor:Pick(conifer);
-                g.Tri(tip,a,b,col); g.Tri(a,b,mid,col);
-                if(near){
-                    g.Tri(tip,mid,b,col);
-                    V spur=Point(j,.78f,-.13f);
-                    V tangent=Dir(start+j*6.283185f/k+1.57f)*rad;
-                    g.Tri(tip,Point(j,.27f,-.16f),mid,baseColor);
-                    g.Tri(spur,mid+tangent*.21f-up*rad*.07f,a,baseColor);
-                    g.Tri(tip,spur-tangent*.18f,mid,col);
-                    g.Tri(spur-tangent*.16f,mid-tangent*.15f,a,col);
-                    g.Tri(a,b,At(m-.05f),"21372f");
+    }
+    bool Exclude(V p,Cell q)
+    {
+        if(Clearing(p)||Road(p)<.72f)return true;
+        if(points.TryGetValue(q,out var ids))foreach(int id in ids)if((p-nodes[id].p).sqrMagnitude<6.2f)return true;
+        return false;
+    }
+    void Forest(Cell q,Geo g,bool physics,bool detailed)
+    {
+        var origin=Base(q);
+        rng=new System.Random(Seed(q)+38);
+        // Keep placement draws independent of quality. Collisions use the exact same tree list.
+        for(int row=0;row<9;row++)for(int col=0;col<9;col++){
+            V p=Ground(origin+new V((col+R(.15f,.85f))*Tile/9,0,(row+R(.15f,.85f))*Tile/9));
+            float scale=R(.59f,1.42f),type=R(),yaw=R(0,360);int j=rng.Next(fir.Length);
+            if(Exclude(p,q))continue;
+            int pool=Pool(p);bool bog=pool>=0&&Lakes[pool].bog;
+            if(pool>=0&&(!bog||type<.58f))continue;
+            if(type<.07f)continue;
+            bool stone=type<.165f;
+            float radius=stone?.74f*scale:.42f*scale;
+            if(physics){
+                float h=stone?scale*.97f:6;
+                g.Box(p+up*(h*.5f-.3f),new V(radius*2,h+.58f,radius*2),"777777");
+            } else if(stone){
+                g.Ball(p,new V(scale,scale*1.1f,scale*.94f),rock[j%rock.Length],7,4);
+                g.Ball(p+up*scale*.72f,new V(scale*.73f,scale*.44f,scale*.72f),leaf[j],6,4);
+            } else if(bog||type>.924f){
+                V top=p+up*(scale*10)+Dir(yaw);
+                g.Rod(p-up*.38f,top,.49f*scale,.082f,"36292d",6);
+                for(int k=0;k<6;k++){
+                    var a=V.Lerp(p,top,.34f+.09f*k);
+                    var v=a+Dir(k*2.7f+yaw)*(1+scale)+up*.52f;
+                    g.Rod(a,v,.124f,.043f,"433336",5);g.Rod(v,v+up*scale,.06f,0,"352833",4);
+                }
+            } else g.Stamp((detailed?fir:spruce)[j],p-up*.29f,scale,Quaternion.Euler(0,yaw,0));
+        }
+        if(points.TryGetValue(q,out var list))foreach(int k in list){
+            var n=nodes[k];
+            if(n.kind>=2)continue;
+            if(physics)g.Box(n.p+up*2.7f,new V(.94f,6,.94f),"554444");
+            else g.Stamp((detailed?fir:spruce)[k%6],n.p-up*.15f,1,Quaternion.identity);
+        }
+    }
+    void Undergrowth(Cell q,Geo g){
+        V origin=Base(q);
+        for(int i=0;i<470;i++){
+            var p=Ground(origin+new V(R(0,Tile),0,R(0,Tile)));
+            if(Clearing(p))continue;
+            int pool=Pool(p,.07f);
+            float road=Road(p),s=R(.18f,.67f);
+            if(pool>=0){
+                float level=Lakes[pool].origin.y;
+                if(p.y<level-.48f){
+                    if(i%5==1)continue;
+                    V a=new(p.x,level+.015f,p.z);
+                    if(i%5==0)g.Rod(a,a+up*.012f,.28f,.29f,"55653b",7);
+                    else g.Tri(a,a+V.right*R(.25f,1.68f),a+V.forward*.054f,"678691");
+                    continue;
+                }
+                for(int n=0;n<4;n++){
+                    var a=p+Dir(n)*.16f;var b=a+up*R(.6f,1.22f);
+                    g.Tri(a-V.right*.056f,a+V.right*.048f,b,Pick(leaf));
+                    g.Rod(b,b+up*.16f,.028f,.023f,"704434",4);
+                }
+            }else if(road<0){
+                if(i%3==0)g.Ball(p,new V(s*.33f,s*.18f,s*.27f),Pick(rock),5,3);
+                else g.Bar(p+up*.034f,p+Dir(R(0,6))*s,.026f,.042f,Pick(bark));
+            }else{
+                for(int n=0;n<6;n++){
+                    float a=R(0,6.283f);
+                    var v=Dir(a)*s*R(.4f,1);var side=Dir(a+1.57f)*s*.112f;
+                    var mid=p+v*.49f+up*s*.56f;
+                    g.Quad(p,mid-side,p+v+up*s*R(.35f,.86f),mid+side,Pick(leaf));
                 }
             }
         }
-    }
-    void Node(V p,int kind)
-    {
-        var g=new Geo();
-        if(kind<=1){
-            // Reflective tape and cuts follow the trunk all the way around.
-            g.Rod(up*.96f,up*1.16f,.61f,.60f,kind==0?"!ffa129":"!0cd5b8",10);
-            g.Rod(up*.99f,up*1.03f,.618f,.614f,"392834",10);
-            for(int i=0;i<7;i++){
-                V a=Dir(i*.898f)*.56f+up*R(1.26f,1.54f);
-                if(kind==1){
-                    V bend=Dir(i*.898f+1.57f)*.11f, top=a+up*R(.22f,.72f)+bend;
-                    g.Rod(a,top,.048f,.031f,"!29eecb",5);
-                    g.Rod(top,top+up*.28f-bend,.033f,0,"!29eecb",5);
-                    g.Rod(a,a-up*.58f-bend*.38f,.036f,.029f,"!05cbaa",5);
-                    g.Ball(a-up*.57f,new V(.126f,.22f,.13f),"!05cbaa",6,4);
-                    g.Ball(a-up*.54f+Dir(i*.898f)*.092f,V.one*.06f,"!9affeb",5,3);
-                } else g.Bar(a,a+up*.22f+Dir(i*.898f+1.57f)*.14f,.052f,.06f,"ffbf61");
-            }
-        } else {
-            g.Box(up*.29f,new V(1.15f,.58f,.78f),"45323a");
-            for(int i=0;i<4;i++)g.Box(up*(.12f+.135f*i),new V(1.18f,.118f,.8f),i%2==1?"986048":"724234");
-            for(int j=-1;j<=1;j+=2){
-                V off=V.right*j*.43f;
-                g.Box(off+up*.31f,new V(.096f,.64f,.85f),"35323b");
-                g.Box(off+up*.5f,new V(.053f,.082f,.87f),"!ffca52");
-            }
-            if(kind==3)for(int j=0;j<12;j++){
-                V a=new(R(-.45f,.45f),.55f,R(-.32f,.32f));
-                V b=a+up*R(.15f,.55f)+V.right*R(-.16f,.16f);
-                g.Rod(a,b,.18f,.08f,j%2==0?"50265f":"261d37",5);
-                g.Rod(b,b+up*.12f,.08f,0,"!bd52ff",5);
-            } else {
-                g.Box(up*.74f,new V(1.19f,.32f,.81f),"db8735");
-                g.Box(up*.74f,new V(.61f,.14f,.83f),"!ffce61");
-            }
-
-        }
-        var art=g.Make(scene,Names[kind]);art.position=p;
-        nodes.Add(new Deposit{p=p,kind=kind,art=art});
     }
 }

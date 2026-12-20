@@ -10,7 +10,7 @@ Shader "Pine/Ink" {
  #pragma fragment frag
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
- float _Night,_Twilight,_Grid,_Torch,_Burst;
+ float _Night,_Twilight,_Grid,_Torch,_Burst,_Rain,_Optics;
  float3 _Enemy,_Mist,_Aim;
  float4 _Lamps[12];
  int _Count;
@@ -27,8 +27,18 @@ Shader "Pine/Ink" {
    float ink=smoothstep(.017,.077,diff)*(.94-.94*smoothstep(3,43,front));
    float3 world=ComputeWorldSpacePosition(uv,SampleSceneDepth(uv),UNITY_MATRIX_I_VP);
    float3 dir=normalize(world-_WorldSpaceCameraPos);
+   float rain=0;
+   if(_Rain>.01&&z>3.){
+     float2 sheet=float2(uv.x*_ScreenParams.x/_ScreenParams.y+uv.y*.14,uv.y);
+     sheet*=float2(262.,13.);
+     sheet.y-=_Time.y*16.+hash(float2(floor(sheet.x),13.1))*49.;
+     float2 local=frac(sheet);
+     float seed=hash(floor(sheet));
+     rain=smoothstep(.91,1.,seed)*(1.-smoothstep(.04,.27,abs(local.x-.5)))*smoothstep(0.,.47,local.y)
+         *(1.-smoothstep(.45,.8,local.y))*smoothstep(3.,16.,z)*.34*_Rain*(1.-_Optics*.67);
+   }
    if(z>195 && front>100){
-     float3 sky=lerp(float3(.45,.64,.76),float3(.025,.037,.12),_Night);
+     float3 sky=lerp(float3(.34,.47,.59),float3(.017,.028,.08),_Night);
      sky=lerp(sky,float3(.48,.30,.57),_Twilight*.86);
      float3 horizon=lerp(_Mist,float3(1,.70,.48),_Twilight*.87);
      float3 col=lerp(horizon,sky,saturate(dir.y*1.72));
@@ -39,7 +49,9 @@ Shader "Pine/Ink" {
      col+=step(.977,hash(floor(star)))*smoothstep(.15,.03,length(frac(star)-.5))*_Night*.62;
      float sun=length(dir-normalize(float3(.4,.51,1.)));
      col+=float3(1,.86,.54)*(1.-smoothstep(.064,.066,sun)+.28*exp(-sun*6.));
-     return float4(col*col,1);
+     col=lerp(col,_Mist*(.95-.31*saturate(dir.y)),_Rain*.86);
+     col=lerp(col,_Mist,1.-smoothstep(.008,.088,dir.y));
+     return float4(col*col+rain*.34,1);
    }
    float glow=0;
    if(_Grid>0&&z>.5){
@@ -63,7 +75,9 @@ Shader "Pine/Ink" {
    }
    glow=min(.87,glow);
    float a=ink+(1.-ink)*glow;
-   return float4(lerp(float3(.002,.001,.005),float3(1.48,.65,.16),glow/max(.0001,a)),a);
+   float3 lit=lerp(float3(.002,.001,.005),float3(1.48,.65,.16),glow/max(.0001,a));
+   float alpha=a+rain*(1.-a);
+   return float4((lit*a+rain*(1.-a)*float3(.47,.61,.73))/max(.0001,alpha),alpha);
  }
  ENDHLSL
  }

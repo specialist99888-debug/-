@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using System.Collections.Generic;
 
-// Meshes share a single material. Vertex RGB is authored in sRGB, A encodes emission.
+// Meshes share a single material. Vertex RGB is authored in sRGB, A encodes water (0.44) or emission (1).
 public sealed class Geo
 {
     readonly List<Vector3> pos = new(), norm = new();
@@ -14,9 +14,9 @@ public sealed class Geo
     {
         if(swatch.TryGetValue(text,out var c)) return c;
         bool glow = text[0]=='!';
-        if(!ColorUtility.TryParseHtmlString("#"+text.TrimStart('!','#'), out Color rgb)) rgb=Color.magenta;
+        if(!ColorUtility.TryParseHtmlString("#"+text.TrimStart('!','#','~'), out Color rgb)) rgb=Color.magenta;
         c=rgb;
-        c.a=(byte)(glow?255:0);
+        c.a=(byte)(glow?255:text[0]=='~'?112:0);
         if(swatch.Count<4096) swatch[text]=c;
         return c;
     }
@@ -87,6 +87,21 @@ public sealed class Geo
             }
         }
     }
+    public void Reset(){pos.Clear();norm.Clear();col.Clear();idx.Clear();}
+    public bool Empty=>pos.Count==0;
+    public void Stamp(Geo model,Vector3 at,float scale,Quaternion turn)
+    {
+        int begin=pos.Count;
+        for(int i=0;i<model.pos.Count;i++)
+            V(at+turn*(model.pos[i]*scale),turn*model.norm[i],model.col[i]);
+        for(int i=0;i<model.idx.Count;i++)idx.Add(begin+model.idx[i]);
+    }
+    public void Collider(Transform parent){
+        if(Empty)return;
+        var mesh=new Mesh{name="Рельеф и стволы",indexFormat=pos.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
+        mesh.SetVertices(pos);mesh.SetTriangles(idx,0);
+        parent.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
+    }
     public Transform Make(Transform parent,string name)
     {
         var t=new GameObject(name).transform;
@@ -103,4 +118,3 @@ public sealed class Geo
         return t;
     }
 }
-

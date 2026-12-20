@@ -56,6 +56,9 @@ public static class CrewLoopback
                     foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
                         if (mf.sharedMesh && !EditorUtility.IsPersistent(mf.sharedMesh))
                             transient.Add(mf.sharedMesh);
+                    foreach (var collider in root.GetComponentsInChildren<MeshCollider>(true))
+                        if (collider.sharedMesh && !EditorUtility.IsPersistent(collider.sharedMesh))
+                            transient.Add(collider.sharedMesh);
                     foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
                     {
                         var mat = renderer.sharedMaterial;
@@ -76,17 +79,20 @@ public static class CrewLoopback
     sealed class Suite : IDisposable
     {
         const int N = Contract.Limit;
+        const int Quota = 1900 + 5*650;
         readonly Contract game;
+        readonly CharacterController[] bodies;
         readonly ResinNet host = new ResinNet();
         readonly ResinNet[] sockets = new ResinNet[N-1];
         readonly ResinNet[] slots = new ResinNet[N];
         readonly Contract[] worlds = new Contract[N];
         readonly int[] inputs = new int[N], received = new int[N];
         readonly Stopwatch clock = new Stopwatch();
-        int joins, round;
+        int joins, round, largestPacket;
 
         public Suite(ResinField field, CharacterController[] bodies)
         {
+            this.bodies = bodies;
             game = new Contract(field, bodies);
             // Only the authority simulates physics. Replicas share the immutable map layout,
             // each with their own mutable crew, deposit health and economy.
@@ -107,6 +113,7 @@ public static class CrewLoopback
 
         void PumpUntil(Func<bool> done, string phase)
         {
+            clock.Restart();
             while (!done())
             {
                 if (clock.ElapsedMilliseconds > 3000) throw new TimeoutException("Loopback timeout in " + phase);
@@ -166,7 +173,7 @@ public static class CrewLoopback
             }
             PumpUntil(() => joins == N-1, "handshake");
             Physics.SyncTransforms();
-            Confirm("roster", c => c.crew.All(p => p != null) && c.target == 2800 && c.cash == 90);
+            Confirm("roster", c => c.crew.All(p => p != null) && c.target == Quota && c.cash == 90);
         }
 
         // Every checkpoint must arrive in all five replicas and serialize back byte for byte.
@@ -174,6 +181,8 @@ public static class CrewLoopback
         {
             Require(expected(game), phase + " on host");
             var snapshot = game.Snapshot();
+            Require(snapshot.Length <= 8192, "snapshot exceeds transport bound");
+            largestPacket = Math.Max(largestPacket, snapshot.Length);
             round++;
             host.Broadcast(snapshot);
             PumpUntil(() => received.Skip(1).All(n => n >= round), phase);
@@ -182,10 +191,16 @@ public static class CrewLoopback
                     phase + " mismatch on client " + id);
         }
 
-        void Submit(int id, Op action, float yaw = 0, bool move = false, float pitch = 0)
+        void Submit(int id, Op action, float yaw = 0, bool move = false, float pitch = 0,
+            int select = -1, bool held = false, bool aim = false)
         {
+            if (id == 0)
+            {
+                game.InputFor(0, 0, move ? 1 : 0, yaw, pitch, move, select, action, held, aim);
+                return;
+            }
             int before = inputs[id];
-            slots[id].Send(0, Contract.Command(0, move ? 1 : 0, yaw, pitch, move, -1, action));
+            slots[id].Send(0, Contract.Command(0, move ? 1 : 0, yaw, pitch, move, select, action, held, aim));
             PumpUntil(() => inputs[id] == before + 1, action + " from " + id);
         }
 
@@ -201,6 +216,59 @@ public static class CrewLoopback
             Require(p.Near(destination, stop), "client " + id + " stopped at " + p.p + " before " + destination);
         }
 
+        void Tick(int frames)
+        {
+            for (int i=0; i<frames; ++i) game.Step(.05f);
+        }
+
+        // Reposition in the test fixture between distant checkpoints. No movement
+        // or money override is transported, and every interaction goes through InputFor.
+        void Place(int id, V destination)
+        {
+            var player=game.crew[id];
+            var body=bodies[id];
+            body.enabled=false;
+            player.p=body.transform.position=destination + V.up*.13f;
+            player.fall=player.speed=0;
+            body.enabled=true;
+        }
+
+        void Stations()
+        {
+            for (int stage=0;stage<2;stage++)
+            {
+                for (int i=0;i<N;i++) Place(i,District.Sites[i]+Outposts.Approach(i,stage));
+                Physics.SyncTransforms();
+                Tick(4);
+                Confirm("six outposts "+stage,c=>c.crew.Select((p,i)=>District.Site(p.p)==i).All(at=>at));
+                for (int i=0;i<N;i++)
+                    Submit(i,Op.Use,select:Contract.JobTool(i,stage),held:true);
+                Tick(15);
+                Confirm("concurrent work "+stage, c=>c.crew.Select((p,i)=>
+                    p.task==c.hits.Length+2*i+stage && p.progress>.68f && p.progress<.82f).All(valid=>valid));
+                Tick(56);
+                for (int i=0;i<N;i++) Submit(i,Op.None);
+                Confirm("completed panels "+stage,c=>c.stations.All(v=>v==stage+1)&&c.crew.All(p=>p.task<0));
+            }
+            Confirm("regional bonuses", c=>c.Completed==6 && c.cash==1200 && c.Price(0)==60 && c.Price(3)==220);
+            Submit(4,Op.SignalPing);
+            Confirm("powered radio relay",c=>c.crew[4].signal==5 && c.crew[4].receiver==8);
+            bool AnyEncounter(Contract c)=>c.crew.Any(p=>c.Danger(p).Length>0);
+            for (int i=0; i<240 && !AnyEncounter(game); i++) Tick(1);
+            Confirm("active creature and warning",AnyEncounter);
+            // Bring everyone back to the yard after the long-distance replication checks.
+            Place(0,new V(0,0,-6));Place(1,new V(-2,0,2));Place(2,new V(2,0,2));
+            Place(3,new V(-3,0,0));Place(4,new V(2,0,-8));Place(5,new V(-3,0,-8));
+            Physics.SyncTransforms(); Tick(10);
+            Confirm("regroup",c=>!AnyEncounter(c) && c.crew.All(p=>p.Near(V.zero,12)));
+        }
+
+        void AtHeart(int id,Op action,bool scope=false)
+        {
+            V ray=game.Heart-game.crew[id].p-V.up*1.52f;
+            Submit(id,action,Heading(ray),pitch:-Mathf.Atan2(ray.y,Contract.Flat(ray))*Mathf.Rad2Deg,aim:scope);
+        }
+
         public string Execute()
         {
             clock.Start();
@@ -210,7 +278,7 @@ public static class CrewLoopback
             game.Step(.5f);
             Confirm("crew lobby", c => c.gathering && c.time==0 && c.crew[1].yaw==0 && c.crew[1].speed==0);
             game.gathering=false;
-            Confirm("host starts", c=>!c.gathering && c.target==2800);
+            Confirm("host starts", c=>!c.gathering && c.target==Quota);
             // Everyone sends a distinct look command to verify input routing by network ID.
             for (int id = 1; id < N; id++) Submit(id, Op.None, 15 * id);
             Confirm("input routing", c =>
@@ -223,29 +291,79 @@ public static class CrewLoopback
             V tree = game.map.nodes[node].p;
             RunTo(1, tree, 2.45f);
             Confirm("outbound movement", c => c.crew[1].Near(tree, 2.45f) && c.crew[1].stamina < 100);
-            Submit(1, Op.Use, Heading(tree - game.crew[1].p));
+            float yaw=Heading(tree-game.crew[1].p);
+            Submit(1,Op.Use,yaw,select:0,held:true);
+            Tick(4);
+            Confirm("wrong tool",c=>c.hits[node]==1 && c.crew[1].task<0 && c.crew[1].cargo==0);
+            Submit(1,Op.Use,yaw,select:4,held:true);
+            Tick(10);
+            Confirm("harvesting",c=>c.hits[node]==1 && c.crew[1].task==node &&
+                c.crew[1].tool==4 && c.crew[1].progress>.49f && c.crew[1].progress<.51f);
+            Submit(1,Op.None,yaw);
+            Tick(2);
+            Confirm("released early",c=>c.hits[node]==1 && c.crew[1].task<0 && c.crew[1].progress==0);
+            Submit(1,Op.Use,yaw,select:4,held:true);
+            Tick(15);
+            Submit(1,Op.None,yaw,held:true);
+            Tick(25);
+            Submit(1,Op.None,yaw);
             Confirm("resin collection", c => c.hits[node] == 0 && c.crew[1].tar == 1 &&
-                c.crew[1].cargo == 1 && c.crew[1].haul == 65 && c.cash == 90);
+                c.crew[1].cargo == 1 && c.crew[1].load[1] == 1 && c.crew[1].haul == 65 && c.cash == 90);
             RunTo(1, Contract.Dock, 2.4f);
             Submit(1, Op.Use);
-            Confirm("sale", c => c.cash == 155 && c.crew[1].cargo == 0 && c.crew[1].haul == 0);
+            Confirm("sale", c => c.cash == 155 && c.crew[1].cargo == 0 && c.crew[1].haul == 0 && c.crew[1].load[1]==0);
             Submit(1, Op.Gun);
-            Confirm("purchase", c => c.cash == 5 && c.crew[1].weapon == 2 && c.crew[1].ammo == 12);
+            Confirm("shotgun purchase", c => c.cash == 5 && c.crew[1].weapon == 2 && c.crew[1].shellGun &&
+                c.crew[1].tube==6 && c.crew[1].ammo == 12);
             Submit(1, Op.Deposit);
-            Confirm("debt payment", c => c.cash == 0 && c.paid == 5 && c.target == 2800);
+            Confirm("debt payment", c => c.cash == 0 && c.paid == 5 && c.target == Quota);
+            Submit(1,Op.SignalPing);
+            Confirm("unpowered relay",c=>c.crew[1].signal==5 && c.crew[1].receiver==44);
 
-            // Skip the day wait, not the transition. A second client blinds the boss for the shooter.
+            Stations();
+            Submit(1,Op.None,select:2);
+            Submit(3,Op.Rifle);
+            Confirm("rifle purchase", c=>c.cash==890 && c.crew[3].longGun && c.crew[3].weapon==3 &&
+                c.crew[3].mag==5 && c.crew[3].rounds==15 && !c.crew[3].shellGun && c.crew[1].tool==2);
+            Submit(3,Op.Attack,aim:true);
+            Confirm("scoped shot",c=>c.crew[3].scoped && c.crew[3].mag==4 &&
+                c.crew[3].rounds==14 && c.crew[1].ammo==12);
+            Submit(3,Op.Reload);
+            Tick(12);
+            Confirm("reloading",c=>!c.crew[3].scoped && c.crew[3].reload>0 && c.crew[3].mag==4);
+            Tick(28);
+            Confirm("reloaded",c=>c.crew[3].reload==0 && c.crew[3].mag==5 && c.crew[3].rounds==14);
+
+            // Skip the day wait, not the transition. Place the bear in clear view of two shooters.
             game.time = Contract.Dusk - .01f;
             game.Step(.02f);
-            Confirm("nightfall", c => c.night && c.hunting && c.bossHP == 426 && c.Price(1) == 130);
-            RunTo(2, new V(2.48f, 0, 10), .55f);
-            Submit(2, Op.Flash, Heading(game.bear - game.crew[2].p));
-            Confirm("partner flash", c => c.stun > 0 && c.crew[2].flashes == 2 && c.crew[1].flashes == 3);
-            var ray = game.bear + V.up * 3.05f - game.crew[1].p;
-            Submit(1, Op.Attack, Heading(ray), false, -Mathf.Atan2(ray.y, Contract.Flat(ray)) * Mathf.Rad2Deg);
-            Confirm("partner shot", c => c.bossHP == 374 && c.crew[1].ammo == 11);
+            Confirm("nightfall",c=>c.night && c.hunting && c.bossHP==c.bossMax &&
+                c.bossMax==4800+2400*(N-1) && c.Price(1)==130);
+            game.bear=V.forward*14;
+            game.face=V.back;
+            float vitality=game.bossHP;
+            AtHeart(1,Op.Attack);
+            Confirm("armor",c=>c.bossHP==vitality && c.crew[1].ammo==11 && c.crew[1].tube==5);
+            Tick(19);
+            AtHeart(2,Op.Flash);
+            Confirm("partner flash",c=>c.stun>3 && c.ward>0 && c.crew[2].flashes==2 && c.crew[1].flashes==3);
+            for (int i=0;i<3;i++)
+            {
+                if(i>0) Tick(19);
+                AtHeart(1,Op.Attack);
+            }
+            Confirm("survives three shotgun hits", c=>c.hunting && c.bossHP<vitality &&
+                c.bossHP>vitality*.95f && c.wound>0 && c.crew[1].ammo==8 && c.crew[1].tube==2);
+            float after=game.bossHP;
+            AtHeart(3,Op.Attack,true);
+            Confirm("scoped heart hit",c=>Mathf.Abs(after-c.bossHP-108)<.01f && c.crew[3].scoped &&
+                c.crew[3].mag==4 && c.crew[3].rounds==13 && c.crew[1].ammo==8);
+            Tick(43);
+            AtHeart(2,Op.Flash);
+            Confirm("flash resistance",c=>c.hunting && c.stun==0 && c.ward>0 && c.crew[2].flashes==1);
             return $"PASS loopback 127.0.0.1, host + {joins} clients, {inputs.Sum()} commands, " +
-                $"{received.Sum()} exact snapshot deliveries. Movement, resin, sale, gun, debt, night, flash + shot.";
+                $"{received.Sum()} exact snapshot deliveries, max {largestPacket} bytes. " +
+                "Movement, hold/release, sale, debt, six sites, relay, creature, guns, reload, armor and flashes.";
         }
     }
 }

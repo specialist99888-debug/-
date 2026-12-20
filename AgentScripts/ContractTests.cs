@@ -32,9 +32,13 @@ public static class ContractTests
                 go.transform.SetParent(root.transform, false);
                 var body = bodies[i] = go.AddComponent<CharacterController>();
                 body.enabled = false;
-                body.height = 1.85f;
-                body.center = V.up * .925f;
-                body.radius = .36f;
+                body.height = 1.84f;
+                body.center = V.up * .92f;
+                body.radius = .35f;
+                body.slopeLimit = 56;
+                body.stepOffset = .34f;
+                body.skinWidth = .032f;
+                body.minMoveDistance = 0;
             }
             Physics.SyncTransforms();
             return new Suite(field, bodies).Execute();
@@ -50,6 +54,9 @@ public static class ContractTests
                     foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
                         if (mf.sharedMesh && !EditorUtility.IsPersistent(mf.sharedMesh))
                             transient.Add(mf.sharedMesh);
+                    foreach (var mc in root.GetComponentsInChildren<MeshCollider>(true))
+                        if (mc.sharedMesh && !EditorUtility.IsPersistent(mc.sharedMesh))
+                            transient.Add(mc.sharedMesh);
                     foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
                     {
                         var mat = renderer.sharedMaterial;
@@ -83,14 +90,17 @@ public static class ContractTests
 
         public string Execute()
         {
+            Lockers();
             Harvest();
             Supply();
             Crew();
+            Equipment();
             Combat();
+            Stations();
             Wipe();
             Settlement();
             return $"PASS {checks} checks, {field.nodes.Count} deposits. Solo, six crew, harvest, power, " +
-                "supplies, rescue, threat, flash, weapons, defeat, quota, evacuation and deadline.";
+                "supplies, rescue, contest, armour, flash, guns and reloads, all six jobs, defeat and evacuation.";
         }
 
         void Check(bool ok, string description)
@@ -107,25 +117,34 @@ public static class ContractTests
             Physics.SyncTransforms();
         }
 
-        void Place(V position)
+        void Place(V position, int id=0)
         {
-            bodies[0].enabled = false;
-            player.p = position + V.up * .1f;
-            player.fall = player.pitch = player.yaw = 0;
-            bodies[0].transform.position = player.p;
-            bodies[0].enabled = true;
+            var p=game.crew[id];
+            bodies[id].enabled = false;
+            p.p = position + V.up * .1f;
+            p.fall = p.pitch = p.yaw = 0;
+            bodies[id].transform.position = p.p;
+            bodies[id].enabled = true;
+            field.PhysicsNear(game.crew);
             Physics.SyncTransforms();
         }
 
         void Act(Op op) => game.Do(0, op);
-        void At(int slot) => Place(field.nodes[slot].p - V.forward * 1.1f);
+        void At(int slot) => Place(field.nodes[slot].p - V.forward * 1.45f);
+        void Input(int tool,Op op=Op.None,bool held=false,bool aim=false,float walk=0)
+            =>game.InputFor(0,0,walk,0,0,false,tool,op,held,aim);
+        void Tick(int frames)
+        {
+            for(int i=0;i<frames;i++)game.Step(.05f);
+        }
+        static bool Close(float a,float b)=>Mathf.Abs(a-b)<.01f;
 
         // Cross real transitions with a small physics tick instead of simulating whole days.
         void Dusk()
         {
             game.time = Contract.Dusk - .01f;
             game.Step(.02f);
-            Check(game.night && game.hunting && game.bossHP == game.bossMax, "fresh night encounter");
+            Check(game.night && game.hunting && (game.day!=1||game.bossHP==game.bossMax), "night encounter");
         }
         void Dawn()
         {
@@ -134,165 +153,430 @@ public static class ContractTests
             Check(!game.night && game.time == 0, "day transition");
         }
 
+        // Invoke the same authority input path used for keyboard and network commands.
+        void HoldResource(int slot,int tool)
+        {
+            int k=field.nodes[slot].kind;
+            int value=game.Price(k), haul=player.haul, cargo=player.cargo, count=player.load[k];
+            At(slot);
+            Check(game.Find(player)==slot&&game.hits[slot]==1,"resource selection "+k);
+            Check(game.WorkTool(slot)==tool&&game.Duration(slot)>=1.2f,"tool / timing "+k);
+            Input(tool==0?4:0,Op.Use,true);
+            Check(player.task<0&&game.hits[slot]==1,"wrong tool rejected "+k);
+            Input(tool,Op.Use,true);
+            Tick(10);
+            Check(player.task==slot&&Close(player.progress,.5f)&&game.hits[slot]==1,"hold in progress "+k);
+            Input(tool);
+            Tick(1);
+            Check(player.task<0&&player.progress==0&&player.haul==haul,"release cancels work "+k);
+            Input(tool,k==0?Op.Attack:Op.Use,true);
+            Tick(5);
+            Input(tool,held:true,walk:-1);
+            Tick(1);
+            Check(player.task<0&&game.hits[slot]==1,"movement cancels work "+k);
+            Input(tool);
+            At(slot);
+            Input(tool,Op.Use,true);
+            Tick(5);
+            Input(tool==0?4:0,held:true);
+            Check(player.task<0&&game.hits[slot]==1,"tool change cancels work "+k);
+            Input(tool,Op.Use,true);
+            Tick(10);
+            Input(tool,Op.Use,true);
+            Check(Close(player.progress,.5f),"repeated input preserves progress "+k);
+            Tick(44);
+            Input(tool);
+            Check(player.task<0&&game.hits[slot]==0&&player.haul==haul+value&&
+                player.cargo==cargo+1&&player.load[k]==count+1,"single award "+k);
+        }
+
+        void Lockers(){
+            Start();
+            for(int i=0;i<District.Camps.Length;i++){
+                var spot=District.Camps[i];
+                Check(District.Road(spot)>6&&District.Pool(spot)<0&&Close(District.Height(spot.x,spot.z),spot.y),"dry locker "+i);
+                game.InitHorrors();
+                Place(spot-V.forward*1.65f);
+                Check(game.Locker(player)==i,"locker approach "+i);
+                Input(0,Op.Use,true);
+                Check(player.task<0,"sealed without wrench");
+                player.hp=34;player.charge=18;int before=player.flashes;
+                Input(5,Op.Use,true);
+                Check(player.task==game.FirstLocker+i,"locker task");
+                Tick(60);
+                Check(game.Opened(i)&&player.hp==62&&Close(player.charge,60)&&player.flashes==before+1,"emergency supplies "+i);
+                Input(5,Op.Use,true);
+                Check(player.task<0&&game.Locker(player)==-1,"locker only once");
+            }
+            var client=new Contract(field,bodies);
+            using(var reader=new System.IO.BinaryReader(new System.IO.MemoryStream(game.Snapshot()))){
+                reader.ReadByte();client.ReadSnapshot(reader);
+            }
+            Check(client.looted==ushort.MaxValue,"all sixteen shared lockers transmitted");
+        }
+
         void Harvest()
         {
             Start();
-            Check(game.target == 900 && game.cash == 90 && player.Capacity == 5, "solo contract");
-            int wood = field.nodes.FindIndex(n => n.kind == 0);
-            int resin = field.nodes.FindIndex(n => n.kind == 1);
-            int scrap = field.nodes.FindIndex(n => n.kind == 2);
-            int black = field.nodes.FindIndex(n => n.kind == 3);
-            Check(wood >= 0 && resin >= 0 && scrap >= 0 && black >= 0, "all material types exist");
-            At(wood);
-            Check(game.Find(player) == wood && game.hits[wood] == 2, "axe target");
-            Act(Op.Attack);
-            Act(Op.Attack);
-            Check(game.hits[wood] == 1 && player.cargo == 0, "second strike on cooldown ignored");
-            game.Step(.41f);
-            At(wood);
-            Act(Op.Attack);
-            Check(game.hits[wood] == 0 && player.timber == 1 && player.haul == 30, "two chops for timber");
+            Check(game.target==1900&&game.cash==90&&player.Capacity==7,"solo contract");
+            int[] first=new int[5];
+            for(int i=0;i<5;i++){
+                first[i]=field.nodes.FindIndex(n=>n.kind==i);
+                Check(first[i]>=0,"missing resource "+i);
+            }
+            HoldResource(first[0],0);
+            Check(player.timber==1&&player.haul==30,"timber");
             Place(Contract.Engine);
-            game.fuel = 0;
+            game.fuel=0;
             Act(Op.Use);
-            Check(game.fuel == 58 && player.cargo == 0 && player.timber == 0 && player.haul == 0, "timber fuel");
-            game.Step(.41f);
-            At(resin);
-            Act(Op.Use);
-            Check(player.tar == 1 && player.haul == 65 && game.hits[resin] == 0, "day resin");
-            game.Step(.41f);
+            Check(game.fuel==58&&player.cargo==0&&player.timber==0&&player.load[0]==0&&player.haul==0,"timber fuel");
+            HoldResource(first[1],4);
+            Check(player.tar==1&&player.haul==65,"day resin");
+            At(first[2]);
+            player.cargo=player.Capacity;
+            Input(5,Op.Use,true);
+            Check(player.task<0&&game.hits[first[2]]==1,"full pack leaves deposit untouched");
+            player.cargo=1;
+            HoldResource(first[2],5);
+            HoldResource(first[4],7);
+            Check(player.haul==270&&player.cargo==3&&player.tar==1,"parts and sample");
+            game.InitHorrors();
             Dusk();
-            Check(game.Price(0) == 30 && game.Price(1) == 130 && game.Price(2) == 90 &&
-                  game.Price(3) == 290 && game.fuel < 58, "night pricing and consumption");
-            At(black);
-            Act(Op.Use);
-            Check(player.haul == 355 && player.tar == 2, "night resin, earlier haul keeps its price");
+            Check(game.Price(0)==30&&game.Price(1)==130&&game.Price(2)==90&&
+                  game.Price(3)==290&&game.Price(4)==115&&game.fuel<58,"night prices and consumption");
+            HoldResource(first[3],6);
+            Check(player.haul==560&&player.tar==2,"previous haul keeps its price");
             Place(Contract.Dock);
             Act(Op.Use);
             Act(Op.Use);
-            Check(game.cash == 445 && player.cargo == 0 && player.haul == 0 && player.tar == 0, "sale once");
-            game.Step(.41f);
-            At(scrap);
-            player.cargo = player.Capacity;
-            Act(Op.Use);
-            Check(game.hits[scrap] == 1 && player.haul == 0, "full pack leaves deposit untouched");
-            player.cargo = 0;
-            Act(Op.Use);
-            Check(player.cargo == 1 && player.haul == 90, "parts collected");
-            player.flashes = 0;
-            player.charge = 20;
+            Check(game.cash==650&&player.cargo==0&&player.haul==0&&player.tar==0&&
+                  Array.TrueForAll(player.load,n=>n==0),"sale once, cargo cleared");
+            player.flashes=0;
+            player.charge=20;
             Dawn();
-            Check(game.day == 2 && game.hits[wood] == 2 && game.hits[black] == 1 &&
-                  player.charge == 100 && player.flashes == 2, "dawn refills items and resets deposits");
+            Check(game.day==2&&Array.TrueForAll(game.hits,h=>h==1)&&
+                  player.charge==100&&player.flashes==2,"dawn refills items and resets deposits");
         }
 
         void Supply()
         {
             Start();
-            game.cash = 1600;
+            game.cash=1600;
             Act(Op.Gun);
             Act(Op.Deposit);
-            Check(game.cash == 1600 && game.paid == 0 && player.weapon == 0, "terminal range");
+            Check(game.cash==1600&&game.paid==0&&player.weapon==0,"terminal range");
             Place(Contract.Dock);
             Act(Op.Ammo);
             Act(Op.Med);
             Act(Op.Diesel);
-            Check(game.cash == 1600, "no useless ammo, medicine or fuel charges");
+            Check(game.cash==1600,"no useless ammo, medicine or fuel charges");
             Act(Op.Flood);
             Act(Op.Flood);
-            Check(game.cash == 1420 && game.lampOn && !game.charger, "one floodlight purchase");
+            Check(game.cash==1420&&game.lampOn&&!game.charger,"one floodlight purchase");
             Place(Contract.Engine);
             Act(Op.Power);
-            player.charge = 50;
-            game.Step(.25f);
-            Check(!game.lampOn && game.charger && player.charge == 54, "switch to charger");
+            player.charge=50;
+            Tick(5);
+            Check(!game.lampOn&&game.charger&&Close(player.charge,54),"switch to charger");
             Place(Contract.Dock);
             Act(Op.Servo);
-            Check(game.lampOn && game.charger, "power upgrade supplies both lines");
-            game.fuel = 0;
-            Check(!game.lampOn && !game.charger, "generator outage");
+            Check(game.lampOn&&game.charger,"power upgrade supplies both lines");
+            game.fuel=0;
+            Check(!game.lampOn&&!game.charger,"generator outage");
             Act(Op.Diesel);
-            player.hp = 63;
+            player.hp=63;
             Act(Op.Med);
             Act(Op.Backpack);
             Act(Op.Cells);
-            Check(game.fuel == 100 && game.charger && player.hp == 100 &&
-                  player.Capacity == 8 && player.flashes == 6, "supplies");
+            Check(game.fuel==100&&game.charger&&player.hp==100&&player.Capacity==12&&player.flashes==6,"supplies");
             Act(Op.Gun);
             Act(Op.Ammo);
+            Check(player.ammo==24&&player.rounds==0,"ammunition only for owned guns");
             Act(Op.Rifle);
-            Check(player.weapon == 3 && player.tool == 3 && player.ammo == 66, "weapon progression");
-            game.cash = 1;
             Act(Op.Ammo);
-            Check(player.ammo == 66 && game.cash == 1, "insufficient funds");
+            Check(player.tool==3&&player.ammo==36&&player.rounds==23,"independent ammo stocks");
+            game.cash=1;
+            Act(Op.Ammo);
+            Check(player.ammo==36&&player.rounds==23&&game.cash==1,"insufficient funds");
         }
 
         void Crew()
         {
             Start(6);
-            Check(game.peak == 6 && game.target == 2800, "six-player quota");
+            Check(game.peak==6&&game.target==5150,"six-player quota");
             game.Remove(5);
-            Check(game.crew[5] == null && !bodies[5].enabled && game.target == 2800, "departure keeps quota");
-            game.Add(5, "Return");
-            game.crew[1].hp = 0;
-            Check(game.Rescue(player) == 1, "adjacent teammate needs help");
+            Check(game.crew[5]==null&&!bodies[5].enabled&&game.target==5150,"departure keeps quota");
+            game.Add(5,"Return");
+            game.crew[1].hp=0;
+            Check(game.Rescue(player)==1,"adjacent teammate needs help");
             Act(Op.Use);
-            Check(game.crew[1].hp == 50 && game.Rescue(player) == -1, "revive");
-            game.crew[3].tar = 2;
+            Check(game.crew[1].hp==50&&game.Rescue(player)==-1,"revive");
+            game.crew[3].tar=2;
             Dusk();
-            Check(game.bossMax == 426 && game.prey == 3, "six-player boss targets resin carrier");
+            Check(game.bossMax==16800&&game.prey==3,"six-player boss targets resin carrier");
+
+            Start(2);
+            int slot=field.nodes.FindIndex(n=>n.kind==1);
+            V tree=field.nodes[slot].p;
+            for(int i=0;i<2;i++){
+                Place(tree+new V(i==0?-.75f:.75f,0,-1.5f),i);
+                game.InputFor(i,0,0,0,0,false,4,Op.Use,true);
+            }
+            Check(player.task==slot&&game.crew[1].task==slot,"two players target the same resin");
+            Tick(40);
+            Check(player.task<0&&game.crew[1].task<0&&game.hits[slot]==0&&
+                player.haul+game.crew[1].haul==65&&player.cargo+game.crew[1].cargo==1,"one harvest for two workers");
+        }
+
+        void Equipment()
+        {
+            Start();
+            Input(2);
+            Input(3,aim:true);
+            Check(player.tool==0&&!player.scoped,"no free weapons");
+            Input(1);
+            Check(player.Lamp,"hand lamp");
+            Act(Op.Lamp);
+            Check(!player.Lamp&&player.tool==0,"stow hand lamp");
+            Act(Op.Lamp);
+            Input(7);
+            Check(player.Lamp&&player.beam,"headlamp with sample tool");
+            Act(Op.Lamp);
+            Place(Contract.Dock);
+            game.cash=460;
+            Act(Op.Rifle);
+            Check(player.longGun&&!player.shellGun&&player.tool==3&&player.Stock==15&&
+                  player.Loaded==5&&game.cash==150,"rifle is independent of shotgun");
+            Act(Op.Gun);
+            Check(player.shellGun&&player.tool==2&&player.Stock==12&&player.Loaded==6&&game.cash==0,"shotgun purchase");
+            Place(V.zero);
+            Input(2,Op.Attack,aim:true);
+            Act(Op.Attack);
+            Check(!player.scoped&&player.tube==5&&player.ammo==11&&player.cool>.8f,"shotgun cooldown");
+            Act(Op.Reload);
+            Check(Close(player.reload,2.45f),"shotgun reload duration");
+            Tick(20);
+            Act(Op.Attack);
+            Check(player.tube==5&&player.reload>0,"cannot fire during shotgun reload");
+            Tick(30);
+            Check(player.tube==6&&player.ammo==11&&player.reload==0,"tube reload preserves total");
+            Input(3,Op.Attack,aim:true);
+            Check(player.scoped&&player.mag==4&&player.rounds==14&&player.cool>1.3f,"scoped bolt action");
+            Input(3,Op.Reload);
+            Check(Close(player.reload,1.75f)&&!player.scoped,"rifle reload duration");
+            Tick(5);
+            Input(2);
+            Check(player.reload==0&&player.tube==6&&player.mag==4,"switch cancels reload");
+            Input(3,Op.Reload);
+            Tick(36);
+            Check(player.reload==0&&player.mag==5&&player.rounds==14&&player.ammo==11,"rifle magazine reload");
+            for(int i=0;i<5;i++){
+                Act(Op.Attack);
+                Tick(28);
+            }
+            Act(Op.Attack);
+            Check(player.reload>0&&player.mag==0&&player.rounds==9,"empty click starts reload");
+            Tick(36);
+            Check(player.mag==5&&player.rounds==9,"automatic reload");
+            for(int i=0;i<5;i++){
+                Act(Op.Attack);
+                Tick(28);
+            }
+            Act(Op.Reload);
+            Tick(36);
+            Check(player.mag==4&&player.rounds==4,"partial magazine with last rounds");
+            for(int i=0;i<4;i++){
+                Act(Op.Attack);
+                Tick(28);
+            }
+            Act(Op.Attack);
+            Check(player.mag==0&&player.rounds==0&&player.reload==0&&player.ammo==11,"empty rifle never consumes shells");
+        }
+
+        void Aim(Op action,bool scope=false)
+        {
+            V ray=game.Heart-player.p-V.up*1.52f;
+            float pitch=-Mathf.Atan2(ray.y,Contract.Flat(ray))*Mathf.Rad2Deg;
+            float yaw=Mathf.Atan2(ray.x,ray.z)*Mathf.Rad2Deg;
+            game.InputFor(0,0,0,yaw,pitch,false,-1,action,false,scope);
         }
 
         void Combat()
         {
             Start();
             Place(Contract.Dock);
-            game.cash = 150;
+            game.cash=150;
             Act(Op.Gun);
-            Check(player.ammo == 12 && game.cash == 0, "shotgun purchase");
             Place(V.zero);
             Dusk();
-            game.bear = V.forward * 12;
-            Act(Op.Attack);
-            Check(game.bossHP == 136 && player.ammo == 11, "intact armour blocks shot");
-            Act(Op.Flash);
-            Act(Op.Flash);
-            Check(game.stun > 4 && player.flashes == 2, "flash exposes briefly, cooldown active");
-            for (int i = 0; i < 3; i++)
-            {
-                game.Step(.38f);
-                game.Step(.38f);
-                Act(Op.Attack);
+            game.bear=V.forward*8;
+            game.face=V.back;
+            Aim(Op.Attack);
+            Check(game.bossHP==4800&&player.ammo==11,"intact armour blocks shot");
+            Tick(18);
+            Aim(Op.Flash);
+            Aim(Op.Flash);
+            Check(Close(game.stun,2.95f)&&Close(game.ward,12.8f)&&player.flashes==2,"brief exposure and flash cooldown");
+            for(int i=0;i<3;i++){
+                if(i>0)Tick(18);
+                float life=game.bossHP;
+                Aim(Op.Attack);
+                Check(life>game.bossHP&&life-game.bossHP<=58.01f,"shotgun heart hit "+i);
             }
-            Check(!game.hunting && game.kills == 1 && player.ammo == 8 && game.cash == 180, "bear reward");
+            Check(game.hunting&&game.kills==0&&game.bossHP>game.bossMax*.96f&&
+                  player.ammo==8&&game.cash==0,"three point-blank shots cannot kill the bear");
+            Tick(28);
+            Check(game.stun==0&&game.withdraw>2&&game.ward>9,"damage earns a retreat");
+            Aim(Op.Flash);
+            Check(game.stun==0&&player.flashes==1,"cannot chain flashes");
+            float hp=game.bossHP;
+            Aim(Op.Attack);
+            Check(game.bossHP==hp&&player.ammo==7,"armour restored");
+
             Start();
+            Place(Contract.Dock);
+            game.cash=460;
+            Act(Op.Gun);
+            Act(Op.Rifle);
+            Place(V.zero);
             Dusk();
-            player.tool = 1;
-            game.bear = player.p + V.forward * 15;
-            game.rest = 6;
-            for (int i = 0; i < 13; i++) game.Step(.25f);
-            Check(game.stun > 0 && player.charge < 100 && player.flashes == 3, "sustained lamp exposure");
+            game.bear=V.forward*22;
+            game.face=V.back;
+            Aim(Op.Flash);
+            Check(game.stun>0,"flash at 22 metres");
+            Place(-V.forward*15);
+            Input(2);
+            Aim(Op.Attack);
+            Check(game.bossHP==4800&&player.ammo==11,"shotgun out of range");
+            Tick(18);
+            Input(3);
+            Aim(Op.Attack,true);
+            Check(game.bossHP==4692&&player.mag==4&&player.ammo==11,"scoped rifle reaches beyond 31 metres");
+            Tick(28);
+            Aim(Op.Attack,true);
+            Check(game.bossHP==4600&&game.wound==200,"solo exposure damage cap");
+            Dawn();
+            Dusk();
+            Check(game.bossHP==4780&&game.wound==0&&game.ward==0,"partial regeneration, damage carries over");
+            // Start the final encounter one hit from death to cover the rare trophy branch.
+            game.bossHP=20;
+            game.bear=V.forward*3;
+            game.face=V.back;
+            // Skipping to dusk advances the clock, but not individual weapon and flash timers.
+            Tick(28);
+            Check(player.blind<=0&&player.cool<=0,"equipment ready after skipped day");
+            Aim(Op.Flash);
+            Check(game.stun>0,"trophy shot has a fresh exposure");
+            Aim(Op.Attack,true);
+            Check(!game.hunting&&game.kills==1&&game.cash==900,"one trophy for a kill");
+            Dawn();
+            game.time=Contract.Dusk-.01f;
+            Tick(1);
+            Check(game.night&&!game.hunting&&game.cash==900,"killed bear stays dead");
+
+            Start();
+            Place(V.back*11);
+            Dusk();
+            Input(1);
+            game.bear=player.p+V.forward*15;
+            game.rest=6;
+            Tick(66);
+            Check(game.stun>0&&player.charge<100&&player.flashes==3,"sustained lamp exposure");
+        }
+
+        void Activate(int site)
+        {
+            // SiteTests separately checks physical reachability in the built structures.
+            game.InitHorrors();
+            int cash=game.cash,completed=game.Completed;
+            for(int step=0;step<2;step++){
+                Place(District.Sites[site]+Outposts.Approach(site,step));
+                int tool=step==1?0:site==4?7:5;
+                Check(game.NearbyJob(player)==site,"active panel "+site+"/"+step);
+                if(step==0){
+                    Input(0,Op.Use,true);
+                    Check(player.task<0,"wrong job equipment "+site);
+                }
+                Input(tool,Op.Use,true);
+                Tick(60);
+                Check(player.task==game.hits.Length+site*2+step&&game.stations[site]==step&&
+                    game.cash==cash,"job must finish before payout "+site+"/"+step);
+                Tick(13);
+                Input(tool);
+                Check(player.task<0&&game.stations[site]==step+1&&game.cash==cash+200*step&&
+                    game.Completed==completed+step,"one job payout "+site+"/"+step);
+            }
+            Act(Op.Use);
+            Check(game.NearbyJob(player)<0&&game.cash==cash+200,"completed job locked "+site);
+        }
+
+        void Stations()
+        {
+            Start();
+            player.charge=5;
+            Act(Op.SignalPing);
+            Check(player.signal==0&&player.charge==5,"ping requires six charge");
+            player.charge=100;
+            Act(Op.SignalPing);
+            Act(Op.SignalPing);
+            Check(player.signal==5&&player.receiver==44&&player.charge==94,"temporary bearing and radio cooldown");
+            Tick(105);
+            Check(player.signal==0&&player.receiver>38,"bearing expires");
+            int wood=field.nodes.FindIndex(n=>n.kind==0);
+            HoldResource(wood,0);
+            Activate(0);
+            Check(game.Price(0)==60&&player.haul==30,"sawmill preserves old price");
+            HoldResource(field.nodes.FindIndex(n=>n.kind==0&&n.p.z>20),0);
+            Check(player.premiumWood==1&&player.haul==90,"sawmill pays new price");
+            Place(Contract.Engine);
+            game.fuel=0;
+            Act(Op.Use);
+            Check(player.haul==30&&player.timber==1&&player.load[0]==1&&player.premiumWood==0,"burn premium wood once");
+            Activate(1);
+            player.charge=10;
+            Tick(10);
+            Check(Close(player.charge,18),"village charger");
+            Activate(2);
+            Check(game.Price(3)==220&&!game.CanBoard,"mine bonus and unpaid debt");
+            Activate(3);
+            Tick(150);
+            Check(player.receiver==0,"initial radio cooldown elapsed");
+            Act(Op.SignalPing);
+            Check(player.signal==5&&player.receiver==8,"radio upgrade");
+            Activate(4);
+            Activate(5);
+            Check(game.Completed==6&&game.cash==1290,"all station payouts");
+            Place(V.zero);
+            Dusk();
+            Check(game.Price(3)==440&&game.Price(0)==60,"stacked night and station prices");
+            float fuel=game.fuel;
+            Tick(20);
+            Check(Close(fuel-game.fuel,.17f),"dam halves generator fuel burn");
+            game.bear=V.forward*10;
+            game.face=V.back;
+            Aim(Op.Flash);
+            Check(Close(game.stun,3.7f),"laboratory flash upgrade");
         }
 
         void Wipe()
         {
             Start();
             Dusk();
-            player.hp = 20;
-            game.bear = player.p + V.forward * 4;
-            game.rest = 0;
+            player.hp=20;
+            game.bear=player.p+V.forward*4;
+            game.face=V.back;
+            game.rest=0;
             game.Step(.03f);
-            Check(game.windup > 0 && player.hp == 20, "attack warning");
-            game.windup = .01f;
-            game.Step(.03f);
-            game.Step(.03f);
-            Check(player.Dead && game.state == Result.Wiped && !game.live, "last worker falls");
+            Check(game.windup>0&&player.hp==20,"attack warning");
+            game.windup=.01f;
+            Tick(2);
+            Check(player.Dead&&game.state==Result.Wiped&&!game.live,"last worker falls");
             Start();
             Dusk();
-            game.time = Contract.Length - .001f;
+            game.time=Contract.Length-.001f;
             player.hp=0;
             game.Step(.02f);
-            Check(player.Dead && game.state == Result.Wiped,"dawn must not rescue a wiped crew");
+            Check(player.Dead&&game.state==Result.Wiped,"dawn must not rescue a wiped crew");
         }
 
         void Settlement()
@@ -300,26 +584,51 @@ public static class ContractTests
             Start();
             Place(Contract.Dock);
             Act(Op.Deposit);
-            Check(game.paid == 90 && game.cash == 0, "partial debt payment");
-            game.cash = game.target - game.paid + 45;
+            Check(game.paid==90&&game.cash==0,"partial debt payment");
+            game.cash=game.target-game.paid+45;
             Act(Op.Deposit);
             Act(Op.Deposit);
-            Check(game.paid == game.target && game.cash == 45, "no debt overpayment");
-            for (int i = 0; i < 3; i++) { Dusk(); Dawn(); }
-            Check(game.day == 3 && game.state == Result.Evacuation && game.live, "freighter after third night");
+            Check(game.paid==game.target&&game.cash==45&&!game.CanBoard,"no overpayment or debt-only escape");
+            Activate(1);
+            Activate(4);
+            Place(Contract.Dock);
+            for(int i=0;i<3;i++){Dusk();Dawn();}
+            Check(game.day==3&&game.state==Result.Evacuation&&game.live,"freighter after third night");
+            Place(Contract.Pier);
+            Tick(110);
+            Act(Op.Use);
+            Check(game.state==Result.Evacuation&&!game.CanBoard&&game.Completed==2,"paid crew needs a third site");
+            Activate(5);
+            Check(game.CanBoard&&game.Completed==3,"any three sites and paid quota");
+            Act(Op.Use);
+            Check(game.state==Result.Evacuation,"no extraction away from the pier");
             Place(Contract.Pier);
             Act(Op.Use);
-            Check(game.state == Result.Escaped && !game.live, "paid crew boards");
+            Check(game.state==Result.Escaped&&!game.live,"paid crew boards");
+
             Start();
-            game.day = 3;
+            game.stations[0]=game.stations[1]=game.stations[2]=2;
+            game.paid=game.target;
+            game.day=3;
             Dawn();
             Place(Contract.Pier);
             Act(Op.Use);
-            game.time = 89.95f;
+            Check(game.state==Result.Evacuation&&game.CanBoard,"wait for freighter to land");
+            Tick(101);
+            Act(Op.Use);
+            Check(game.state==Result.Escaped,"boarding after landing");
+
+            Start();
+            game.stations[0]=game.stations[1]=game.stations[2]=2;
+            game.day=3;
+            Dawn();
+            Place(Contract.Pier);
+            game.time=Contract.Boarding-.05f;
+            Act(Op.Use);
             game.Step(.02f);
-            Check(game.state == Result.Evacuation, "unpaid crew cannot board early");
+            Check(game.state==Result.Evacuation&&!game.CanBoard,"unpaid crew cannot board");
             game.Step(.04f);
-            Check(game.state == Result.Defaulted && !game.live, "missed 90-second deadline");
+            Check(game.state==Result.Defaulted&&!game.live&&Contract.Boarding==210,"missed boarding deadline");
         }
     }
 }

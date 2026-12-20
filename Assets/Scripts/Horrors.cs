@@ -1,0 +1,383 @@
+using System.IO;
+using UnityEngine;
+using V = UnityEngine.Vector3;
+
+public sealed partial class Contract
+{
+    // One potential encounter per explorer. The server alone chooses encounters,
+    // advances their tell / attack / recovery windows and grants salvage.
+    enum Species : byte { Watcher, Rattle, Drowned, Moth }
+    enum Hunt : byte { Dormant, Surface, Chase, Listen, Brace, Dash, Recover, Blind, Retreat, Collapse }
+
+    sealed class Horror
+    {
+        public Species species;
+        public Hunt mode;
+        public V pos;
+        public float yaw, left, impact;
+        public float hp, age, attention, fear, quiet, blocked;
+        public int visits,focus;
+        public float Chest => species switch {
+            Species.Watcher => 2.17f, Species.Rattle => .85f, Species.Drowned => 1.24f, _ => 1.84f };
+        public V Body => pos + V.up*Chest;
+        public V Facing => Quaternion.Euler(0,yaw,0)*V.forward;
+        public bool Active => mode!=Hunt.Dormant && mode!=Hunt.Collapse;
+        public void Set(Hunt action,float duration=0) { mode=action; left=duration; }
+    }
+
+    readonly Horror[] horrors=new Horror[Limit];
+    readonly System.Random encounterDice=new System.Random();
+    static readonly string[] speciesNames={"Дозорный","Щелкун","Топляк","Моль"};
+    static readonly string[] arrival={"whisper","knock","splash","rustle"};
+    static readonly string[] avoid={
+        "Дозорный   /   Не отводите взгляд",
+        "Щелкун   /   Остановитесь и не шумите",
+        "Топляк   /   Бегите на сушу",
+        "Моль   /   Погасите фонарь"
+    };
+    float wildlifeClock;
+
+    public void InitHorrors()
+    {
+        wildlifeClock=0;
+        for(int i=0;i<Limit;i++)horrors[i]=new Horror{left=10+i*2.7f};
+    }
+    static bool Bog(V p)=>District.Wet(p)||District.Marsh(p);
+    bool Refuge(V p)=>Flat(p)<(powered?15f:8f);
+    static V FlatDir(V v) { v.y=0; return v.normalized; }
+    static float Heading(V dir)=>Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg;
+    static V AtEyes(Crew p)=>p.p+V.up*1.52f;
+
+    // Rays originate inside the worker capsule and stop at the silhouette.
+    // Avoid seeing or shooting through the mine walls and the camp's buildings.
+    static bool Visible(V from,V to)
+    {
+        V delta=to-from;
+        float len=delta.magnitude;
+        return len<.15f||!Physics.Raycast(from,delta/len,len-.1f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+    }
+    static bool Looking(Crew p,Horror h,float threshold)
+    {
+        var eye=AtEyes(p);
+        return V.Dot(p.Aim,(h.Body-eye).normalized)>=threshold&&Visible(eye,h.Body);
+    }
+    static bool InRange(Crew p,Horror h,float distance)
+    {
+        return (p.p-h.pos).sqrMagnitude<distance*distance&&Visible(AtEyes(p),h.Body);
+    }
+    static bool TooCloseToWall(V floor,float elevation)
+    {
+        return Physics.CheckSphere(floor+V.up*elevation,.29f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+    }
+
+    Species SpeciesFor(Crew p,Horror h)
+    {
+        if(Bog(p.p))return Species.Drowned;
+        for(int s=0;s<District.Sites.Length;s++){
+            if(!p.Near(District.Sites[s],82))continue;
+            if(s==4)return Species.Moth;
+            if(s==2)return Species.Rattle;
+            return Species.Watcher;
+        }
+        // The first encounter outside the fence teaches the gaze mechanic.
+        if(h.visits==0)return Species.Watcher;
+        if(p.Lamp&&encounterDice.Next(3)==0)return Species.Moth;
+        return h.species==Species.Watcher?Species.Rattle:Species.Watcher;
+    }
+
+    void TryEncounter(int id,Horror h,Crew p)
+    {
+        h.left=2;
+        if(Flat(p.p)<29 || (hunting&&p.Near(bear,28)))return;
+        int nearby=0;
+        for(int i=0;i<Limit;i++){
+            Horror other=horrors[i];
+            if(i!=id&&other.Active&&p.Near(other.pos,48))nearby++;
+        }
+        if(nearby>=(night&&peak>=3?2:1)){h.left=12+id;return;}
+        h.species=SpeciesFor(p,h);
+        bool water=h.species==Species.Drowned;
+        for(int k=0;k<12;k++){
+            // Stagger the approach. No emergence under a teammate's feet.
+            float bearing=p.yaw+((k+id)%2==0?1:-1)*encounterDice.Next(17,k<6?64:146);
+            float reach=water?encounterDice.Next(7,15):encounterDice.Next(13,25);
+            V where=p.p+Quaternion.Euler(0,bearing,0)*V.forward*reach;
+            if(Flat(where)<20||Mathf.Abs(where.x)>1198||Mathf.Abs(where.z)>1198)continue;
+            V spot=District.Ground(where);
+            if(water!=Bog(spot))continue;
+            if(Mathf.Abs(spot.y-p.p.y)>7||TooCloseToWall(spot,.8f)||TooCloseToWall(spot,h.Chest))continue;
+            bool clear=true;
+            foreach(var ally in crew)if(ally!=null&&ally.Near(spot,6)){clear=false;break;}
+            if(!clear)continue;
+            if(k<8&&!Visible(AtEyes(p),spot+V.up*h.Chest))continue;
+            h.pos=spot;h.yaw=Heading(p.p-spot);h.visits++;h.focus=id;
+            h.hp=h.species switch { Species.Watcher=>110, Species.Rattle=>88, Species.Drowned=>94, _=>54 };
+            h.age=h.quiet=h.fear=h.impact=h.attention=h.blocked=0;
+            h.Set(Hunt.Surface,1.35f);
+            Tell(id,"",arrival[(int)h.species]);
+            return;
+        }
+    }
+
+    void Hide(Horror h)
+    {
+        h.Set(Hunt.Dormant,night?encounterDice.Next(25,41):encounterDice.Next(33,65));
+        h.impact=0;
+    }
+
+    // Probe the next short segment at body height. NPCs try both shoulders
+    // around a tree, but committed dashes stop at solid cover.
+    bool Advance(Horror h,V dir,float distance,bool committed=false)
+    {
+        for(int i=0;i<(committed?1:5);i++){
+            float side=(i%2==0?-1:1)*((i+1)/2)*41;
+            V step=Quaternion.Euler(0,side,0)*dir*distance;
+            V pos=h.pos+step;
+            if(Mathf.Abs(pos.x)>1199||Mathf.Abs(pos.z)>1199||Refuge(pos))continue;
+            V dst=District.Ground(pos);
+            if(h.species==Species.Drowned&&!Bog(dst))continue;
+            if(Mathf.Abs(h.pos.y-dst.y)>.58f)continue;
+            float pivot=h.species==Species.Moth?1.77f:.86f;
+            V ray=dst-h.pos;
+            if(Physics.SphereCast(h.pos+V.up*pivot,.27f,ray.normalized,out _,ray.magnitude,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
+            h.pos=dst;h.yaw=Heading(step);
+            return true;
+        }
+        return false;
+    }
+
+    void Harm(int id,Crew p,Horror h)
+    {
+        float loss=h.species switch { Species.Watcher=>26,Species.Rattle=>23,Species.Drowned=>18,_=>9 };
+        p.hp=Mathf.Max(0,p.hp-loss-(night?4:0));
+        p.panic=.62f;
+        if(h.species==Species.Drowned)p.stamina=Mathf.Max(0,p.stamina-38);
+        if(h.species==Species.Moth){
+            p.charge=Mathf.Max(0,p.charge-42);
+            if(p.charge<=0){p.beam=false;if(p.tool==1)p.tool=0;}
+        }
+        Tell(id,p.Dead?"Нужна помощь":speciesNames[(int)h.species]+"   −"+(int)(loss+(night?4:0))+" ОЗ","hurt");
+        h.Set(Hunt.Recover,2.95f);
+    }
+
+    static bool Noisy(Crew p)=>p.speed>.8f||p.cool>.05f||p.reload>0||p.task>=0;
+
+    // A teammate can draw attention away by sprinting or lighting a lamp.
+    // Once the wind-up starts, the strike stays committed to its bearing.
+    int PickVictim(Horror h)
+    {
+        int result=h.focus;
+        if(h.mode!=Hunt.Chase&&h.mode!=Hunt.Listen&&h.mode!=Hunt.Surface)return result;
+        float best=35;
+        for(int i=0;i<Limit;i++){
+            Crew candidate=crew[i];
+            if(candidate==null||candidate.Dead||Refuge(candidate.p))continue;
+            float d=Flat(candidate.p-h.pos);
+            if(d>32)continue;
+            if(h.species==Species.Rattle&&!Noisy(candidate))continue;
+            if(h.species==Species.Drowned&&!Bog(candidate.p))continue;
+            if(h.species==Species.Moth&&!candidate.Lamp)continue;
+            if(i==h.focus)d-=3;
+            if(d>=best)continue;
+            if(i!=h.focus&&h.species!=Species.Rattle&&!Visible(AtEyes(candidate),h.Body))continue;
+            result=i;best=d;
+        }
+        return result;
+    }
+
+    bool Repelled(Horror h,Crew target,float dt)
+    {
+        if(h.species==Species.Watcher){
+            bool seen=false,lit=false;
+            foreach(var p in crew){
+                if(p==null||p.Dead||!p.Near(h.pos,34)||!Looking(p,h,.81f))continue;
+                seen=true;
+                if(p.Lamp&&p.Near(h.pos,24)&&V.Dot(p.Aim,(h.Body-AtEyes(p)).normalized)>.93f)lit=true;
+            }
+            if(seen){
+                h.fear+=dt*(lit?5:1);
+                if(h.fear>=7.5f)h.Set(Hunt.Retreat,2.35f);
+                else h.Set(Hunt.Listen);
+                return true;
+            }
+            h.fear=Mathf.Max(0,h.fear-2*dt);
+        }
+        if(h.species==Species.Rattle&&h.mode!=Hunt.Dash){
+            // A gunshot, active tool or sprint gives away a position. Walking is quiet.
+            h.attention=Noisy(target)?1.3f:Mathf.Max(0,h.attention-dt);
+            if(h.attention<=0&&h.mode!=Hunt.Brace){
+                h.quiet+=dt;
+                if(h.quiet>5.5f)h.Set(Hunt.Retreat,2);
+                else h.Set(Hunt.Listen);
+                return true;
+            }
+        }
+        if(h.species==Species.Drowned&&!Bog(target.p)){
+            h.Set(Hunt.Retreat,1.4f);
+            return true;
+        }
+        if(h.species==Species.Moth&&!target.Lamp){
+            h.quiet+=dt;
+            if(h.quiet>2.65f)h.Set(Hunt.Retreat,1.9f);
+            else h.Set(Hunt.Listen);
+            return true;
+        }
+        h.quiet=0;
+        return false;
+    }
+
+    void TickHorror(int id,float dt)
+    {
+        Horror h=horrors[id];
+        Crew p=crew[id];
+        h.left-=dt;h.impact=Mathf.Max(0,h.impact-dt);
+        if(state!=Result.Live||p==null){if(h.mode!=Hunt.Dormant)Hide(h);return;}
+        if(h.mode==Hunt.Dormant){if(h.left<=0&&!p.Dead)TryEncounter(id,h,p);return;}
+        if(h.mode==Hunt.Collapse){if(h.left<=0)Hide(h);return;}
+        id=h.focus=PickVictim(h);
+        p=crew[id];
+        if(p==null||p.Dead){Hide(h);return;}
+        V delta=p.p-h.pos;
+        float dist=Flat(delta);
+        if(dist>58){Hide(h);return;}
+        V dir=FlatDir(delta);
+        h.age+=dt;
+        if(h.mode==Hunt.Retreat){
+            if(h.left<=0){Hide(h);return;}
+            if(h.species!=Species.Drowned)Advance(h,-dir,dt*7.9f);
+            return;
+        }
+        if(Refuge(p.p)||Refuge(h.pos)||h.age>46||h.blocked>2.5f){
+            h.Set(Hunt.Retreat,2.1f);return;
+        }
+        if(h.mode==Hunt.Blind||h.mode==Hunt.Surface||h.mode==Hunt.Recover){
+            if(h.left>0)return;
+            if(h.mode==Hunt.Blind){h.Set(Hunt.Retreat,2.2f);return;}
+            h.Set(Hunt.Chase);
+        }
+        if(Repelled(h,p,dt))return;
+        if(h.mode==Hunt.Dash){
+            if(InRange(p,h,2.35f))Harm(id,p,h);
+            else if(h.left<=0||!Advance(h,h.Facing,dt*14,true))h.Set(Hunt.Recover,2.7f);
+            return;
+        }
+        if(h.mode==Hunt.Brace){
+            if(h.left>0)return;
+            if(h.species==Species.Rattle){h.Set(Hunt.Dash,.65f);return;}
+            float reach=h.species==Species.Drowned?4.7f:3.98f;
+            if(InRange(p,h,reach)&&V.Dot(dir,h.Facing)>.25f)Harm(id,p,h);
+            else h.Set(Hunt.Recover,1.8f);
+            return;
+        }
+        h.Set(Hunt.Chase);
+        h.yaw=Heading(dir);
+        float start=h.species switch{Species.Rattle=>8.3f,Species.Drowned=>3.55f,_=>2.93f};
+        if(InRange(p,h,start)){
+            h.Set(Hunt.Brace,h.species==Species.Rattle?.93f:1.04f);
+            Tell(id,"",h.species==Species.Drowned?"splash":"screech");
+            return;
+        }
+        float pace=h.species switch{ Species.Watcher=>5.3f, Species.Rattle=>5.7f,Species.Drowned=>3.55f,_=>6.25f };
+        if(Advance(h,dir,pace*(night?1.11f:1)*dt))h.blocked=0;
+        else h.blocked+=dt;
+    }
+
+    public void StepHorrors(float dt)
+    {
+        if(!live||gathering)return;
+        // Bound physics queries under long frames and keep server movement independent of FPS.
+        wildlifeClock=Mathf.Min(.25f,wildlifeClock+dt);
+        while(wildlifeClock>=.05f){
+            for(int i=0;i<Limit;i++)TickHorror(i,.05f);
+            wildlifeClock-=.05f;
+        }
+    }
+
+    public void FlashHorrors(Crew p)
+    {
+        foreach(var h in horrors)
+            if(h.Active&&p.Near(h.pos,24)&&Looking(p,h,.57f))h.Set(Hunt.Blind,stations[4]==2?5.5f:3.8f);
+    }
+
+    public bool ShootHorror(Crew shooter,int id)
+    {
+        int tool=shooter.tool;
+        if(tool!=0&&tool!=2&&tool!=3)return false;
+        Horror nearest=null;
+        float depth=tool==0?3.5f:tool==2?31:155;
+        V eye=AtEyes(shooter), aim=shooter.Aim;
+        bool critical=false;
+        foreach(var h in horrors){
+            if(!h.Active)continue;
+            float baseR=h.species==Species.Moth?.51f:h.species==Species.Watcher?.485f:.625f;
+            float height=h.species switch{ Species.Watcher=>3.13f, Species.Rattle=>1.15f, Species.Drowned=>1.92f, _=>1.99f };
+            // Rifle checks individual head and torso volumes. The shotgun has
+            // wider spread, but pellets lose energy rapidly with distance.
+            for(int j=0;j<3;j++){
+                V a=h.pos+V.up*(j==0?height:j==1?h.Chest:h.Chest*(h.species==Species.Moth?.89f:.56f));
+                if(h.species==Species.Rattle&&j==0)a+=h.Facing*.61f;
+                V d=a-eye;
+                float z=V.Dot(d,aim);
+                if(z<=0||z>=depth)continue;
+                float r=(j==0?baseR*.76f:baseR)+(tool==0?.58f:tool==2?.048f*z:0);
+                if((d-z*aim).sqrMagnitude>r*r||!Visible(eye,a))continue;
+                nearest=h;depth=z;critical=j==0;break;
+            }
+        }
+        if(nearest==null)return false;
+        float damage=tool==0?31:tool==2?Mathf.Lerp(85,15,Mathf.InverseLerp(6,31,depth)):critical?151:79;
+        nearest.hp-=damage;nearest.impact=.22f;
+        if(nearest.hp<=0){
+            nearest.Set(Hunt.Collapse,1.35f);
+            int reward=nearest.species==Species.Moth?20:35;
+            cash+=reward;
+            Tell(id,speciesNames[(int)nearest.species]+"   +"+reward+" кр.","loot");
+        } else {
+            if(nearest.mode!=Hunt.Blind&&nearest.mode!=Hunt.Retreat)nearest.Set(Hunt.Recover,tool==0?.38f:.73f);
+            Tell(id,speciesNames[(int)nearest.species]+"   −"+Mathf.RoundToInt(damage),"");
+        }
+        return true;
+    }
+
+    public string Danger(Crew p)
+    {
+        if(p==null||p.Dead)return "";
+        Horror near=null;float best=26;
+        foreach(var h in horrors){
+            if(!h.Active||h.mode==Hunt.Retreat)continue;
+            float d=Flat(h.pos-p.p);
+            if(d<best){best=d;near=h;}
+        }
+        if(near==null)return "";
+        if(near.mode==Hunt.Blind)return "Вспышка оглушила тварь";
+        if(near.mode==Hunt.Brace||near.mode==Hunt.Dash)
+            return near.species==Species.Watcher?"Обернитесь!":near.species==Species.Moth?"Сейчас!  Погасите свет":"Рывок!  В сторону";
+        return avoid[(int)near.species];
+    }
+
+    public void WriteHorrors(BinaryWriter w)
+    {
+        foreach(var h in horrors){
+            w.Write((byte)h.mode);
+            if(h.mode==Hunt.Dormant)continue;
+            w.Write((byte)h.species);
+            w.Write(h.pos.x);w.Write(h.pos.y);w.Write(h.pos.z);
+            w.Write(h.yaw);w.Write(h.left);w.Write(h.impact);
+        }
+    }
+
+    public void ReadHorrors(BinaryReader r)
+    {
+        foreach(var h in horrors){
+            h.mode=(Hunt)r.ReadByte();
+            if(h.mode==Hunt.Dormant)continue;
+            h.species=(Species)r.ReadByte();
+            h.pos=new V(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+            h.yaw=r.ReadSingle();h.left=r.ReadSingle();h.impact=r.ReadSingle();
+            if(h.mode>Hunt.Collapse||h.species>Species.Moth||!(h.pos.sqrMagnitude<5000000f)||
+               !(Mathf.Abs(h.yaw)<=360 && Mathf.Abs(h.left)<300&&h.impact>=0&&h.impact<=1))
+                throw new InvalidDataException("Состояние существа вне диапазона");
+        }
+    }
+}

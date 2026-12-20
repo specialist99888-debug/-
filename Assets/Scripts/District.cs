@@ -1,0 +1,187 @@
+using UnityEngine;
+using System.Collections.Generic;
+using V=UnityEngine.Vector3;
+
+// X east, Z north. Height and routes must agree on every machine and in all streaming cells.
+public static class District
+{
+    public const int Limit=1200, Tile=48, Grid=3;
+    public static readonly string[] Names={"Старая лесопилка","Затопленный посёлок","Шахта «Глубина»","Радиовышка","Карантинная лаборатория","Заброшенная дамба"};
+    public static readonly V[] Sites={new(-184,6,208),new(264,-4,116),new(-535,36,512),new(132,48,796),new(-428,12,-332),new(656,11,-284)};
+    // Remnants of the survey crew, deliberately omitted from the public map.
+    public static readonly V[] Camps={
+        new(-89,0,95),new(153,0,38),new(-222,0,-177),new(67,0,96),
+        new(208,0,-190),new(-409,0,340),new(74,0,252),new(452,0,156),
+        new(-59,0,553),new(506,0,-343),new(-408,0,-397),new(-247,0,616),
+        new(-630,0,-138),new(347,0,-792),new(697,0,631),new(-743,0,676)
+    };
+    public static int CampAt(V p,float distance){
+        for(int i=0;i<Camps.Length;i++){
+            float x=p.x-Camps[i].x,z=p.z-Camps[i].z;
+            if(x*x+z*z<distance*distance)return i;
+        }
+        return -1;
+    }
+    // Water is laid at the local shoreline plane. Forest floor dips beneath it.
+    public readonly struct Basin {
+        public readonly V origin;
+        public readonly float rx,rz;
+        public readonly bool bog;
+        public Basin(float x,float z,float y,float a,float b,bool swamp=false){origin=new V(x,y,z);rx=a;rz=b;bog=swamp;}
+        public float Radius(float x,float z){
+            float a=(x-origin.x)/rx,b=(z-origin.z)/rz;
+            float m=a*a+b*b;
+            if(m>2.7f)return 3;
+            return Mathf.Sqrt(m)+.07f*Mathf.Sin(x*.063f+z*.048f)+.05f*Mathf.Sin(z*.109f-x*.033f);
+        }
+    }
+    public static readonly Basin[] Lakes={
+        new(283,143,-3.88f,121,99),new(-286,436,9,119,76),new(665,-141,11.98f,141,150),
+        new(-704,-503,20,155,122),new(504,694,11,166,107),new(-391,931,26,125,98),
+        new(882,-721,21,139,92),new(68,-505,8,105,126),new(-963,68,24,71,141),
+        new(-135,-122,0,85,74,true),new(382,-104,3,111,85,true),new(-732,261,21,127,95,true),
+        new(99,511,14,129,83,true),new(843,361,12,100,146,true),new(-215,-827,18,142,101,true)
+    };
+    public static int Site(V p,float distance=46){
+        for(int i=0;i<Sites.Length;i++)if(Mathf.Max(Mathf.Abs(p.x-Sites[i].x),Mathf.Abs(p.z-Sites[i].z))<distance)return i;
+        return -1;
+    }
+    public static bool Clearing(V p){
+        if(Mathf.Abs(p.x)<14.6f&&Mathf.Abs(p.z)<14.6f)return true;
+        if(Mathf.Abs(p.x)<25&&p.z>=-37&&p.z<-12)return true;
+        return Site(p,35)>=0||CampAt(p,6.6f)>=0;
+    }
+    public static int Pool(V p,float tolerance=0){
+        if(Mathf.Abs(p.x-656)<46&&p.z< -270)return -1;
+        for(int i=0;i<Lakes.Length;i++)
+            if(Lakes[i].Radius(p.x,p.z)<1+tolerance)return i;
+        return -1;
+    }
+    public static bool Wet(V p){
+        int i=Pool(p,.11f);
+        return i>=0&&Height(p.x,p.z)<Lakes[i].origin.y-.01f&&p.y<Lakes[i].origin.y+.08f;
+    }
+    public static bool Marsh(V p){int i=Pool(p);return i>=0&&Lakes[i].bog;}
+    public static float Depth(V p){int i=Pool(p,.12f);return i<0?0:Mathf.Max(0,Lakes[i].origin.y-p.y);}
+    // Pre-index winding trails. Neighbouring cells see the same segments across their borders.
+    public readonly struct Span {
+        public readonly Vector2 a,b;
+        public readonly float width;
+        public Span(Vector2 a,Vector2 b,float width){this.a=a;this.b=b;this.width=width;}
+        public float Distance(Vector2 p){
+            var v=b-a;
+            return (p-a-v*Mathf.Clamp01(Vector2.Dot(p-a,v)/Mathf.Max(v.sqrMagnitude,.01f))).magnitude-width;
+        }
+    }
+    public static readonly List<Span> Roads=new();
+    static readonly Dictionary<Vector2Int,List<Span>> sections=new();
+    public static Vector2Int Cell(V p)=>new(Mathf.FloorToInt(p.x/Tile),Mathf.FloorToInt(p.z/Tile));
+    static District()
+    {
+        for(int i=0;i<Camps.Length;i++)Camps[i].y=BaseHeight(Camps[i].x,Camps[i].z);
+        Path(3,0,0, 0,36,-42,75, -98,84,-136,149,-184,168,-184,208);
+        Path(2.6f,0,0,42,0,98,36,157,24,217,46,264,75,264,116);
+        Path(2.2f,0,0,-49,0,-105,38,-180,17,-237,-73,-231,-188,-308,-257,-402,-385,-428,-370,-428,-332);
+        Path(2.5f,-184,208,-245,228,-321,287,-418,329,-459,399,-540,447,-535,512);
+        Path(2.1f,0,36,53,96,55,194,-12,314,-20,415,-73,553,32,658,132,747,132,796);
+        Path(2.7f,0,0,0,-75,88,-110,199,-201,296,-245,412,-222,505,-329,620,-349,656,-325,656,-284);
+        Path(1.7f,157,24,196,-54,199,-201,139,-308,9,-279,-120,-310,-231,-188);
+        Path(1.6f,-418,329,-519,225,-453,72,-237,-73,-320,-135,-503,-202,-631,-124);
+        Path(1.85f,-184,208,-117,239,55,194,88,254,182,289,313,282,443,145,418,45,264,75);
+        Path(1.7f,132,747,303,641,267,443,369,372,313,282);
+        Path(1.6f,-535,512,-428,635,-237,607,-73,553,32,658,-28,818);
+        Path(1.9f,443,145,568,58,652,61,853,-50,857,-248,656,-325);
+        Path(1.45f,412,-222,428,-420,311,-565,333,-792,180,-821,-26,-670,-264,-620,-402,-385);
+        Path(1.4f,-459,399,-631,483,-757,676,-937,594,-913,340,-786,152,-631,-124,-804,-213);
+        Path(1.35f,-117,239,-156,343,-20,415,88,254,53,96);
+        Path(1.4f,-428,635,-674,825,-529,961);
+        Path(1.5f,313,282,582,359,656,493,707,622,849,614,971,879);
+        Path(1.5f,88,-110,99,-38,42,0,0,36, -49,0,-79,-54);
+        Path(1.4f,-180,17,-167,96,-98,84,-105,38);
+    }
+    static void Path(float w,params int[] pts)
+    {
+        for(int j=0;j+3<pts.Length;j+=2){
+            Vector2 a=new(pts[j],pts[j+1]),b=new(pts[j+2],pts[j+3]);
+            float d=(b-a).magnitude;
+            var side=Vector2.Perpendicular((b-a).normalized);int count=Mathf.CeilToInt(d/8);
+            Vector2 start=a;
+            for(int k=1;k<=count;k++){
+                float f=(float)k/count;
+                var end=Vector2.Lerp(a,b,f)+side*(Mathf.Sin(f*6.283185f)*Mathf.Min(d*.042f,6));
+                Span seg=new(start,end,w); Roads.Add(seg);
+                var cell=Cell(new V(start.x,0,start.y));
+                for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++){
+                    Vector2Int q=cell+new Vector2Int(u,v);
+                    if(!sections.TryGetValue(q,out var list))sections[q]=list=new List<Span>();
+                    list.Add(seg);
+                }
+                start=end;
+            }
+        }
+    }
+    public static float Road(V p)
+    {
+        float min=100;
+        if(sections.TryGetValue(Cell(p),out var list)){
+            Vector2 point=new(p.x,p.z);
+            for(int i=0;i<list.Count;i++) min=Mathf.Min(min,list[i].Distance(point));
+        }
+        return min;
+    }
+    const int Mid=480;
+    static readonly float[,] cache=new float[Mid*2+1,Mid*2+1];
+    static readonly bool[,] known=new bool[Mid*2+1,Mid*2+1];
+    public static float Level(int x,int z)
+    {
+        int i=x+Mid,j=z+Mid;
+        if((uint)i>Mid*2||(uint)j>Mid*2)return 0;
+        if(known[i,j])return cache[i,j];
+        known[i,j]=true;
+        return cache[i,j]=Sample(x*Grid,z*Grid);
+    }
+    public static float Height(float x,float z)
+    {
+        float a=x/Grid,b=z/Grid;
+        int i=Mathf.FloorToInt(a),j=Mathf.FloorToInt(b);
+        a-=i;b-=j;
+        float lo=Level(i,j),hi=Level(i+1,j+1);
+        return a>b ? (1-a)*lo+(a-b)*Level(i+1,j)+b*hi
+                   : (1-b)*lo+(b-a)*Level(i,j+1)+a*hi;
+    }
+    public static V Ground(V p)=>new V(p.x,Height(p.x,p.z),p.z);
+    static float Smooth(float a,float b,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,x));
+    static float Sample(float x,float z)
+    {
+        float h=BaseHeight(x,z);
+        var p=new V(x,0,z);
+        int i=CampAt(p,19);
+        if(i<0)return h;
+        var center=Camps[i];
+        return Mathf.Lerp(center.y,h,Smooth(7,19,Contract.Flat(p-center)));
+    }
+    static float BaseHeight(float x,float z)
+    {
+        float radius=Mathf.Max(Mathf.Abs(x),Mathf.Abs(z));
+        if(radius<=38)return 0;
+        float h=6+Smooth(85,780,radius)*16+9*Mathf.Sin(x*.015f+z*.009f)+5*Mathf.Sin(x*.035f-z*.013f)+
+            9*Mathf.Cos(z*.024f+x*.007f)+1.6f*Mathf.Sin(z*.077f)*Mathf.Sin(x*.081f)+.51f*Mathf.Sin(x*.19f-z*.174f);
+        h=h*Smooth(38,140,radius)+Smooth(1104,1216,radius)*75;
+        for(int i=0;i<Lakes.Length;i++){
+            var l=Lakes[i];
+            float r=l.Radius(x,z);
+            if(r>1.6f)continue;
+            float floor=l.origin.y-(l.bog?.35f:1.04f)*Smooth(1,.72f,r);
+            float bank=Mathf.Lerp(floor,Mathf.Max(h,l.origin.y+2.45f),Smooth(.96f,1.56f,r));
+            h=Mathf.Lerp(bank,h,Smooth(1.25f,1.6f,r));
+        }
+        foreach(var p in Sites){
+            float d=Mathf.Max(Mathf.Abs(p.x-x),Mathf.Abs(p.z-z));
+            if(d>=144)continue;
+            if(d<39)return p.y;
+            h=Mathf.Lerp(p.y,h,Smooth(39,144,d));
+        }
+        return h;
+    }
+
+}

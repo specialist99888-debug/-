@@ -1,0 +1,264 @@
+using UnityEngine;
+using V = UnityEngine.Vector3;
+
+using static ShiftArt;
+
+public sealed partial class Contract
+{
+    sealed partial class HorrorPuppet
+    {
+        void Rattle()
+        {
+            // A blind, slate-plated runner. The pinnae rattle and split just
+            // before a dash; no eye sockets or lights to suggest it can see.
+            const string shell="847467", exposed="9d3e2b", flesh="5f2626";
+            Geo g=new();
+            g.Ball(V.zero,new V(.498f,.415f,.985f),Ash,12,7);
+            g.Ball(Y*.128f+Z*.298f,new V(.562f,.514f,.632f),Tar,11,7);
+            g.Rod(-Z*.674f,Z*.52f,.28f,.42f,flesh,9);
+            for(int j=0;j<8;j++){
+                float taper=1-j*.079f;
+                V p=new V(0,.63f-.042f*j,.56f-j*.182f);
+                g.Rod(p-Y*.05f,p+Y*.29f*taper-Z*.172f,.094f*taper,0,Pale,5);
+                for(int s=-1;s<=1;s+=2){
+                    V side=p+new V(s*.54f*taper,-.245f,-.044f);
+                    V keel=side+new V(-s*.214f,-.535f*taper,.083f);
+                    g.Rod(p,side,.109f*taper,.071f,shell,6);
+                    g.Rod(side,keel,.09f,.033f,shell,6);
+                    g.Rod(side+X*.043f*s,side+new V(.057f*s,-.22f,-.056f),.034f,0,exposed,4);
+                    Lock(g,p-Y*.043f,side-Z*.29f,Z*.16f,Y*.085f,shell,Iron);
+                }
+            }
+            g.Make(torso,"Stripped ribs");
+            g=new Geo();
+            V last=V.zero;
+            for(int j=1;j<=6;j++){
+                V a=new V(.11f*Mathf.Sin(j),.13f*j-.02f*j*j,-.23f*j);
+                g.Rod(last,a,.128f-j*.017f,.11f-j*.017f,j%2==0?Iron:Tar,6);
+                if(j>=4)g.Rod(a,a+Y*.14f-Z*.069f,.044f,0,Pale,4);
+                last=a;
+            }
+            tail=g.Make(torso,"Spine tail");tail.localPosition=-Z*.74f;
+            head.localPosition=new V(0,.243f,.711f);
+            g=new Geo();var lower=new Geo();
+            g.Ball(V.zero,new V(.433f,.382f,.41f),flesh,10,7);
+            g.Ball(Z*.207f+Y*.127f,new V(.412f,.348f,.499f),Pale,10,6);
+            g.Ball(Z*.348f-Y*.044f,new V(.412f,.201f,.465f),Tar,11,6);
+            lower.Ball(Z*.28f-Y*.101f,new V(.376f,.174f,.474f),flesh);
+            lower.Ball(Z*.321f-Y*.044f,new V(.351f,.096f,.44f),Tar,9,5);
+            lower.Ball(Z*.3f+Y*.012f,new V(.205f,.087f,.298f),exposed,7,5);
+            for(int i=-5;i<=5;i++){
+                float u=i/5f;
+                V tooth=new V(u*.335f,-.126f,.779f-u*u*.346f);
+                g.Rod(tooth,tooth+new V(-u*.049f,-(i%2==0?.21f:.14f),.006f),.047f,0,Pale,5);
+                V fang=new V(.307f*u,-.08f,.741f-.36f*u*u);
+                lower.Rod(fang,fang+new V(-.038f*u,i%2==0?.209f:.29f,.02f),.053f,0,Pale,5);
+            }
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;
+                for(int j=0;j<4;j++){
+                    V a=new V(s*.331f,.11f+j*.059f,.445f-j*.079f);
+                    g.Rod(a,a+new V(s*.091f,.123f,-.048f),.044f,.017f,Iron,5);
+                    Lock(g,a,a+new V(.16f*s,-.28f,-.093f),Z*.04f,X*s*.074f,shell,Ash);
+                }
+                g.Rod(Z*.7f+X*s*.068f+Y*.12f,new V(s*.126f,.411f,.342f),.035f,.021f,Iron,5);
+                Geo ear=new Geo();
+                for(int k=0;k<6;k++){
+                    V a=new V(.279f*s,.563f-.061f*k,-.079f*k);
+                    V b=new V(.445f*s,.802f-.065f*k,-.119f*k);
+                    ear.Tri(V.zero,a,b,exposed);
+                    ear.Rod(V.zero,b,.055f,.015f,k%2==0?Pale:Iron,5);
+                    ear.Rod(b*.42f,b*.56f,.039f,.028f,Amber,4);
+                }
+                tips[i]=ear.Make(head,"Listening fan");tips[i].localPosition=new V(.298f*s,.156f,.04f);
+            }
+            g.Make(head,"Blind skull");
+            jaw=lower.Make(head,"Snapping hinge");jaw.localPosition=new V(0,-.256f,.026f);
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;
+                for(int j=0;j<2;j++){
+                    float a=j==0?1:-1;
+                    V elbow=new V(.25f*s,-.422f,-a*.275f),toe=new V(.17f*s,-.91f,a*.239f);
+                    g=new Geo();
+                    g.Rod(V.zero,elbow,.194f,.112f,Ash,8);
+                    g.Rod(elbow,toe,.113f,.076f,Tar,7);
+                    g.Ball(elbow,new V(.134f,.119f,.129f),shell,7,4);
+                    g.Rod(elbow+X*.105f*s,toe+X*.058f*s,.05f,.033f,shell,5);
+                    for(int k=-1;k<=1;k++)Finger(g,toe,toe+new V(.075f*k,.023f,.159f),toe+new V(k*.09f,-.056f,.262f),.057f,Iron);
+                    Transform leg=g.Make(torso,"Talon");
+                    leg.localPosition=new V(.281f*s,.059f,.492f*a);
+                    if(j==0)arms[i]=leg;else feet[i]=leg;
+                }
+            }
+        }
+
+        // Brass pressure suit, sealed with black tar. Hook lunges forward out
+        // of a wet sleeve. The ripple sits on the pool plane even during dives.
+        void Drowned()
+        {
+            const string brass="cb8342", lead="4e594d", hide="263833", glass="0d2330", reed="516433";
+            Geo g=new();
+            g.Ball(V.zero,new V(.512f,.646f,.37f),hide,11,7);
+            g.Rod(-Y*.49f,Y*.317f,.34f,.489f,hide,10);
+            g.Rod(-Y*.451f,-Y*.34f,.399f,.407f,Iron,9);
+            g.Box(Z*.393f-Y*.384f,new V(.259f,.122f,.062f),brass);
+            for(int i=0;i<12;i++){
+                float a=i*Mathf.PI/6;
+                V radial=new V(Mathf.Cos(a),0,Mathf.Sin(a)),side=new V(-radial.z,0,radial.x);
+                V top=radial*.327f-Y*.286f;
+                Lock(g,top,radial*.443f-Y*(.73f+.07f*(i%4)),side*.134f,radial*.08f,hide,Tar);
+                if(i%2==0)g.Rod(top+radial*.035f,top+Y*.403f,.021f,.017f,lead,5);
+            }
+            g.Box(Z*.458f+Y*.072f,new V(.39f,.313f,.156f),Rusted);
+            for(int j=-2;j<=2;j++)
+                g.Box(new V(.059f*j,.077f,.544f),new V(.038f,.226f,.034f),j==0?Aqua:Tar);
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;
+                V tank=-Z*.375f+X*.245f*s;
+                g.Rod(tank-Y*.348f,tank+Y*.486f,.13f,.145f,Rusted,9);
+                g.Rod(tank+Y*.464f,tank+Y*.61f,.151f,.049f,brass,8);
+                V hose=tank+Y*.589f;
+                for(int j=1;j<=9;j++){
+                    V next=tank+new V(s*.28f*Mathf.Sin(j*.372f),.54f+.25f*Mathf.Sin(j*.4f),.072f*j);
+                    g.Rod(hose,next,.059f,.058f,j%2==0?Ash:Tar,7);
+                    hose=next;
+                }
+            }
+            g.Make(torso,"Ballast and tanks");
+            head.localPosition=new V(0,.777f,.114f);
+            g=new Geo();
+            g.Ball(V.zero,new V(.448f,.46f,.438f),Rusted,12,8);
+            g.Rod(-Y*.429f,-Y*.313f,.445f,.445f,brass,12);
+            g.Rod(Z*.187f,Z*.446f,.41f,.378f,brass,14);
+            g.Rod(Z*.438f,Z*.469f,.328f,.328f,glass,14);
+            for(int j=0;j<12;j++){
+                float a=j*Mathf.PI/6;
+                V n=new V(Mathf.Cos(a),Mathf.Sin(a),0);
+                g.Rod(n*.35f+Z*.443f,n*.35f+Z*.488f,.025f,.02f,Iron,6);
+            }
+            for(int i=-1;i<=1;i+=2){
+                V a=X*.132f*i+Y*.059f+Z*.471f;
+                g.Ball(a,new V(.086f,.061f,.016f),Aqua,8,4);
+                g.Rod(a,a-Y*(i<0?.12f:.211f),.036f,0,Aqua,4);
+                g.Rod(new V(i*.32f,0,0),new V(i*.531f,0,0),.146f,.136f,brass,8);
+            }
+            for(int j=-1;j<=1;j++){
+                float x=j*.229f,t=.33f-j*j*.091f;
+                g.Rod(X*x-Y*t+Z*.492f,X*x+Y*t+Z*.492f,.018f,.018f,Iron,6);
+            }
+            g.Rod(new V(-.32f,-.055f,.488f),new V(.32f,-.055f,.488f),.018f,.018f,Iron,6);
+            for(int j=0;j<8;j++){
+                float x=.212f+j*.042f,y=.37f-j*.045f;
+                V a=new V(x,y,.173f+.055f*(j%3)),b=a+new V(.112f,-.421f-.078f*(j%5),.179f);
+                Lock(g,a,b,X*.059f,Z*.086f,reed,hide);
+            }
+            g.Make(head,"Pitted brass helmet");
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;
+                g=new Geo();
+                V elbow=new V(.148f*s,-.509f,-.125f),palm=new V(.093f*s,-.984f,.127f);
+                g.Ball(V.zero,V.one*.239f,lead,8,5);
+                g.Rod(V.zero,elbow,.181f,.129f,hide,8);
+                g.Rod(elbow,palm,.157f,.093f,hide,7);
+                g.Rod(V.Lerp(elbow,palm,.631f),V.Lerp(elbow,palm,.861f),.129f,.115f,brass,8);
+                g.Ball(palm,new V(.136f,.155f,.132f),Tar,8,5);
+                for(int j=-1;j<=2;j++)
+                    Finger(g,palm+Z*.048f*j,palm-Y*.174f+Z*.064f*j,palm+new V(-s*.082f,-.309f,.065f*j+.074f),.048f,hide);
+                arms[i]=g.Make(torso,"Diver arm");arms[i].localPosition=new V(.464f*s,.327f,0);
+                g=new Geo();
+                g.Rod(V.zero,-Y*.65f,.157f,.101f,hide);
+                g.Box(-Y*.641f+Z*.079f,new V(.258f,.135f,.436f),Iron);
+                feet[i]=g.Make(torso,"Lead boot");feet[i].localPosition=new V(.198f*s,-.414f,0);
+            }
+            g=new Geo();
+            V link=new V(.13f,-.93f,.191f);
+            g.Rod(link,link-Y*.431f,.039f,.039f,Iron,7);
+            for(int j=0;j<5;j++)g.Ball(link-Y*(.091f*j),new V(.064f,.038f,.051f),brass,6,3);
+            V start=link-Y*.401f;
+            for(int j=1;j<=8;j++){
+                float a=j*.472f;
+                V end=link+new V(.183f*(Mathf.Cos(a)-1),-.401f-.174f*Mathf.Sin(a),0);
+                g.Rod(start,end,.057f,.055f,j<6?Iron:Pale,7);start=end;
+            }
+            g.Rod(start,start+new V(.138f,.091f,0),.066f,0,Pale,6);
+            hook=g.Make(arms[0],"Gaff");
+            g=new Geo();
+            g.Rod(V.zero,-Y*1.86f,.028f,.028f,Iron,6);
+            for(int j=0;j<15;j++)g.Ball(-Y*(.124f*j),new V(.044f,.054f,.041f),j%2==0?Rusted:lead,6,3);
+            chain=g.Make(arms[0],"Chain");chain.localPosition=link;
+            g=new Geo();
+            for(int ring=0;ring<2;ring++)
+                for(int j=0;j<26;j++){
+                    if((j+ring)%4==1)continue;
+                    float a=j*Mathf.PI/13,r=.708f+.442f*ring;
+                    V radial=new V(Mathf.Cos(a),0,Mathf.Sin(a)),next=new V(Mathf.Cos(a+.24f),0,Mathf.Sin(a+.24f));
+                    g.Quad(radial*r,radial*(r+.048f),next*(r+.024f),next*r,j%7==0?Aqua:"70a698");
+                }
+            wake=g.Make(root,"Wake");
+        }
+
+        // Four independent, ribbed wings with broken hems, false eyes on the
+        // upper pair and long forked swallowtails trailing the lower pair.
+        void Moth()
+        {
+            const string velvet="241937", dust="674470", vein="c6a592", core="!ba64ff";
+            Geo g=new();
+            g.Ball(V.zero,new V(.224f,.34f,.234f),velvet,9,6);
+            for(int j=0;j<7;j++){
+                V a=new V(0,-.226f-j*.101f,-.084f*j);
+                g.Ball(a,new V(.176f-.014f*j,.131f,.123f),j%2==0?dust:Tar,9,4);
+                g.Ball(a+Z*.124f,new V(.068f,.047f,.051f),core,7,4);
+            }
+            for(int k=-1;k<=1;k+=2)
+                for(int j=0;j<3;j++){
+                    V a=new V(.148f*k,.07f-.111f*j,.13f);
+                    V b=a+new V((.186f+.032f*j)*k,-.188f,.152f);
+                    Finger(g,a,b,b+new V(-k*.137f,-.193f,.19f-.046f*j),.052f,Tar);
+                }
+            g.Make(torso,"Chrysalis");
+            head.localPosition=new V(0,.203f,.121f);
+            g=new Geo();g.Ball(V.zero,V.one*.213f,Iron,9,6);
+            for(int s=-1;s<=1;s+=2){
+                V a=new V(.157f*s,.038f,.136f);
+                g.Ball(a,new V(.128f,.161f,.115f),Tar,8,6);
+                for(int j=0;j<3;j++)for(int k=0;k<3;k++){
+                    V point=a+new V((k-1)*.059f,(j-1)*.068f,.105f-.009f*(k-1)*(k-1));
+                    g.Ball(point,V.one*.028f,(j==1&&k==1)?Yellow:core,5,3);
+                }
+                V feeler=new V(.372f*s,.517f,-.159f);
+                g.Rod(a,feeler,.031f,.013f,vein,6);
+                for(int j=0;j<6;j++){
+                    V b=V.Lerp(a,feeler,.39f+j*.103f);
+                    g.Rod(b,b+new V(s*.127f,.031f,-.032f),.015f,0,vein,4);
+                }
+                Finger(g,a,a-Y*.186f,a+new V(-.141f*s,-.286f,.207f),.049f,Ash);
+            }
+            g.Make(head,"Compound eyes");
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;
+                for(int k=0;k<2;k++){
+                    V[] contour=k==0?
+                        new V[]{new(.27f,.42f,0),new(.67f,.81f,0),new(1.34f,.98f,0),new(1.62f,.72f,0),new(1.31f,.66f,0),new(1.48f,.51f,0),new(1.15f,.46f,0),new(1.22f,.28f,0),new(1.01f,.31f,0),new(.82f,.06f,0),new(.36f,-.09f,0)}:
+                        new V[]{new(.49f,.11f,0),new(.92f,.12f,0),new(1.29f,-.18f,0),new(.89f,-.19f,0),new(1.02f,-.47f,0),new(.86f,-.42f,0),new(.89f,-1.35f,0),new(.54f,-.629f,0),new(.27f,-.83f,0),new(.18f,-.401f,0)};
+                    g=new Geo();
+                    for(int j=1;j<contour.Length;j++){
+                        V a=contour[j-1],b=contour[j];a.x*=s;b.x*=s;
+                        g.Tri(V.zero,a,b,j%2==0?velvet:Ash);
+                        g.Quad(a*.76f+Z*.007f,b*.76f+Z*.007f,b*.906f+Z*.007f,a*.906f+Z*.007f,dust);
+                        g.Rod(V.zero,a,.021f,.009f,Iron,4);
+                        g.Rod(a,b,.012f,.008f,vein,4);
+                    }
+                    V mark=k==0?new V(.806f*s,.511f,.023f):new V(.611f*s,-.231f,.023f);
+                    float radius=k==0?.21f:.136f;
+                    g.Ball(mark,new V(radius,radius,.026f),vein,10,4);
+                    g.Ball(mark+Z*.018f,new V(radius*.9f,radius*.9f,.026f),Tar,10,4);
+                    g.Ball(mark+Z*.034f,new V(radius*.52f,radius*.71f,.021f),core,9,4);
+                    g.Ball(mark+Z*.053f,new V(radius*.125f,radius*.65f,.018f),Tar,8,4);
+                    var wing=g.Make(torso,"Wing");
+                    wing.localPosition=new V(s*.137f,k==0?.131f:-.081f,k==0?0:-.075f);
+                    if(k==0)arms[i]=wing;else tips[i]=wing;
+                }
+            }
+        }
+    }
+}

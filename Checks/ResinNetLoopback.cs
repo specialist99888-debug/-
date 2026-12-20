@@ -39,7 +39,7 @@ static class ResinNetLoopback
         socket.Write(new byte[] { 6, 0, 66 }, 0, 3);
         host.Poll();
         Check(connected == 0, "partial hello");
-        socket.Write(new byte[] { 82, 83, 1, 208, 144 }, 0, 5);
+        socket.Write(new byte[] { 82, 83, 2, 208, 144 }, 0, 5);
         WaitFor(() => connected == 1, "fragmented hello");
         socket.Write(new byte[] { 0xff, 0xff }, 0, 2);
         WaitFor(() => disconnected == 1, "oversize packet");

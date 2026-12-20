@@ -1,12 +1,12 @@
 # Run from PowerShell 7 after a Windows build.
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$folder=Join-Path $root 'Builds/Windows'
+$folder=Join-Path $root 'Builds/Windows-0.2'
 $guide=([System.IO.File]::ReadAllText("$root/README.md") -split '## Для разработки')[0]
-$guide=$guide.Replace('Builds/Windows/BlackResin.exe','BlackResin.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
+$guide=$guide.Replace('Builds/Windows-0.2/BlackResin.exe','BlackResin.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
 $guide | Set-Content -LiteralPath "$folder/Как играть.txt" -Encoding utf8BOM
 $items=@("BlackResin.exe","UnityPlayer.dll","UnityCrashHandler64.exe","BlackResin_Data","D3D12","MonoBleedingEdge","Как играть.txt")
-$archive=Join-Path $root 'Builds/BlackResin-Windows-0.1.zip'
+$archive=Join-Path $root 'Builds/BlackResin-Windows-0.2.zip'
 $files=@(foreach($name in $items){
     $path=Join-Path $folder $name
     if(!(Test-Path -LiteralPath $path)){throw "missing $name"}

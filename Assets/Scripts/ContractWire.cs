@@ -6,30 +6,32 @@ using V=UnityEngine.Vector3;
 public sealed partial class Contract
 {
     // Clients submit intent only. Collision, resource allocation, AI and money live on the host.
-    public void InputFor(int id,float x,float z,float yaw,float pitch,bool run,int select,ActionId op)
+    public void InputFor(int id,float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
         var p=crew[id];
         if(p==null||gathering||!live||p.Dead)return;
         p.strafe=x;p.move=z;p.yaw=yaw;p.pitch=pitch;p.sprint=run;
-        if(select>=0&&select<=Math.Max(1,p.weapon))p.tool=select;
+        if(CanUse(p,select)&&select!=p.tool){p.tool=select;p.reload=0;p.task=-1;p.progress=0;}
+        p.holding=held;
+        p.scoped=aim&&p.tool==3&&p.reload<=0;
         if(op!=ActionId.None)Do(id,op);
     }
-    public static byte[] Command(float x,float z,float yaw,float pitch,bool run,int select,ActionId op)
+    public static byte[] Command(float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
         using var buffer=new MemoryStream(11);
         using var w=new BinaryWriter(buffer);
         w.Write((sbyte)x);w.Write((sbyte)z);w.Write((short)(Mathf.Repeat(yaw+180,360)*100-18000));w.Write((short)(pitch*100));
-        w.Write(run);w.Write((sbyte)select);w.Write((byte)op);
+        w.Write(run);w.Write((sbyte)select);w.Write((byte)op);w.Write(held);w.Write(aim);
         return buffer.ToArray();
     }
     public void ReadInput(int id,byte[] data)
     {
-        if(id<=0||id>=Limit||data.Length!=9)return;
+        if(id<=0||id>=Limit||data.Length!=11)return;
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||op>ActionId.Servo)return;
-        InputFor(id,x,z,yaw,pitch,run,select,op);
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||op>ActionId.SignalPing)return;
+        InputFor(id,x,z,yaw,pitch,run,select,op,r.ReadBoolean(),r.ReadBoolean());
     }
     static void Write(BinaryWriter w,V p){w.Write(p.x);w.Write(p.y);w.Write(p.z);}
     static V Read(BinaryReader r)=>new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
@@ -40,13 +42,20 @@ public sealed partial class Contract
         w.Write((byte)1);w.Write(gathering);w.Write((byte)state);w.Write(time);w.Write(day);w.Write(cash);w.Write(paid);w.Write(target);w.Write(kills);
         w.Write(flood);w.Write(charging);w.Write(boosted);w.Write(fuel);w.Write(bossHP);w.Write(bossMax);
         w.Write(stun);w.Write(windup);w.Write(scorch);Write(w,bear);Write(w,face);w.Write(prey);
-        w.Write(bulletin);w.Write(news);w.Write(hits.Length);w.Write(hits);
+        w.Write(bulletin);w.Write(news);w.Write(hits.Length);
+        for(int i=0;i<hits.Length;i+=8){
+            byte bits=0;for(int j=0;j<8&&i+j<hits.Length;j++)bits|=(byte)(hits[i+j]<<j);
+            w.Write(bits);
+        }
+        w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);
         foreach(var p in crew){
             w.Write(p!=null);if(p==null)continue;
             w.Write(p.name); Write(w,p.p);w.Write(p.yaw);w.Write(p.pitch);w.Write(p.speed);w.Write(p.hp);w.Write(p.stamina);
             w.Write(p.charge);w.Write(p.cool);w.Write(p.blind);w.Write(p.panic);
             w.Write(p.tool);w.Write(p.weapon);w.Write(p.ammo);w.Write(p.flashes);w.Write(p.cargo);w.Write(p.haul);
             w.Write(p.timber);w.Write(p.tar);w.Write(p.beam);w.Write(p.pack);
+            w.Write(p.shellGun);w.Write(p.longGun);w.Write(p.scoped);w.Write(p.tube);w.Write(p.rounds);w.Write(p.mag);
+            w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.signal);w.Write(p.receiver);w.Write(p.load);
         }
         return buffer.ToArray();
     }
@@ -56,7 +65,13 @@ public sealed partial class Contract
         flood=r.ReadBoolean();charging=r.ReadBoolean();boosted=r.ReadBoolean();fuel=r.ReadSingle();bossHP=r.ReadSingle();bossMax=r.ReadSingle();
         stun=r.ReadSingle();windup=r.ReadSingle();scorch=r.ReadSingle();bear=Read(r);face=Read(r);prey=r.ReadInt32();
         bulletin=r.ReadString();news=r.ReadSingle();
-        if(r.ReadInt32()!=hits.Length||r.Read(hits,0,hits.Length)!=hits.Length||prey<0||prey>=Limit)throw new InvalidDataException();
+        if(r.ReadInt32()!=hits.Length||prey<0||prey>=Limit)throw new InvalidDataException();
+        for(int i=0;i<hits.Length;i+=8){
+            int bits=r.ReadByte();for(int j=0;j<8&&i+j<hits.Length;j++)hits[i+j]=(byte)((bits>>j)&1);
+        }
+        ward=r.ReadSingle();wound=r.ReadSingle();withdraw=r.ReadSingle();stalk=r.ReadSingle();
+        for(int s=0;s<stations.Length;s++){stations[s]=r.ReadByte();if(stations[s]>2)throw new InvalidDataException();}
+        looted=r.ReadUInt16();ReadHorrors(r);
         for(int i=0;i<Limit;i++){
             if(!r.ReadBoolean()){crew[i]=null;continue;}
             var p=crew[i]??=new Crew();
@@ -64,7 +79,10 @@ public sealed partial class Contract
             p.hp=r.ReadSingle();p.stamina=r.ReadSingle();p.charge=r.ReadSingle();p.cool=r.ReadSingle();p.blind=r.ReadSingle();p.panic=r.ReadSingle();
             p.tool=r.ReadInt32();p.weapon=r.ReadInt32();p.ammo=r.ReadInt32();p.flashes=r.ReadInt32();p.cargo=r.ReadInt32();p.haul=r.ReadInt32();
             p.timber=r.ReadInt32();p.tar=r.ReadInt32();p.beam=r.ReadBoolean();p.pack=r.ReadBoolean();
-            if(p.tool<0||p.tool>3||p.weapon<0||p.weapon>3||!(p.p.sqrMagnitude<10000))throw new InvalidDataException();
+            p.shellGun=r.ReadBoolean();p.longGun=r.ReadBoolean();p.scoped=r.ReadBoolean();p.tube=r.ReadInt32();p.rounds=r.ReadInt32();p.mag=r.ReadInt32();
+            p.task=r.ReadInt32();p.progress=r.ReadSingle();p.reload=r.ReadSingle();p.signal=r.ReadSingle();p.receiver=r.ReadSingle();
+            if(r.Read(p.load,0,5)!=5||p.tool<0||p.tool>7||p.weapon<0||p.weapon>3||p.task< -1||
+                p.task>=FirstLocker+District.Camps.Length||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();
         }
     }
 }

@@ -65,7 +65,9 @@ public sealed class WorkerArt
 {
     public Transform root;
     readonly Transform body, head, eyes, cargo;
-    readonly Transform[] legs = new Transform[2], arms = new Transform[2], equipment = new Transform[4];
+    readonly Transform[] legs = new Transform[2], arms = new Transform[2], equipment = new Transform[EquipmentModels.Count];
+    readonly Transform[] moving = new Transform[EquipmentModels.Count];
+    float action;
     int equipped = -1;
     float step;
     public WorkerArt(Transform parent,int slot=0)
@@ -133,9 +135,10 @@ public sealed class WorkerArt
         }
         coat.Make(body,"Belt & frame");
         eyes = Face(head,slot);
-        for (int i=0;i<4;i++)
+        for (int i=0;i<equipment.Length;i++)
         {
-            equipment[i]=SmallTool(arms[1],i);
+            equipment[i]=SmallTool(body,i);
+            moving[i]=EquipmentModels.ActionPart(equipment[i],i);
             equipment[i].gameObject.SetActive(false);
         }
         Pose(0,0,0,false,false);
@@ -292,21 +295,27 @@ public sealed class WorkerArt
             g.Rod(new V(0,-.161f,.232f),new V(0,-.161f,.254f),.159f,.159f,"!fff0ae",12);
             Press(g,new V(0,0,0),new V(.073f,.069f,.28f),.021f,Coal);
         }
-        else
-        {
-            g.Box(new V(0,.013f,-.025f),new V(.127f,.161f,.366f),tool==2?"954527":Safety);
-            g.Rod(V.zero,new V(0,.045f,.628f),.054f,.041f,Coal);
-            g.Rod(new V(0,.045f,.505f),new V(0,.045f,.607f),.055f,.055f,tool==2?Bolt:"!64ffec");
-            g.Bar(new V(0,0,0),new V(.092f,-.025f,-.417f),.101f,.124f,Leather);
-        }
-        Transform t=g.Make(parent,"Kit");
-        t.localPosition=new V(0,-.467f,.207f);
-        return t;
+        else EquipmentModels.Tool(g,tool,false);
+        return g.Make(parent,EquipmentModels.Names[tool]);
+    }
+
+    /// <summary>Pose intensity for a tool use, between zero (idle) and one (impact).</summary>
+    public void Act(float swing) => action=Mathf.Clamp01(swing);
+
+    static readonly V grip=new V(0,-.469f,.195f);
+
+    // Arms on these small workers have a rigid elbow. Align the shoulder-to-palm
+    // vector to the desired grip point, with modest sleeve stretch for long guns.
+    static void Reach(Transform arm,V point)
+    {
+        V dir=point-arm.localPosition;
+        arm.localRotation=Q.FromToRotation(grip,dir);
+        arm.localScale=V.one*Mathf.Clamp(dir.magnitude/grip.magnitude,.87f,1.15f);
     }
 
     public void Pose(float time,float pace,int tool,bool down,bool carrying)
     {
-        tool=Mathf.Clamp(tool,0,3);
+        tool=Mathf.Clamp(tool,0,equipment.Length-1);
         if(equipped!=tool)
         {
             if(equipped>=0) equipment[equipped].gameObject.SetActive(false);
@@ -318,9 +327,11 @@ public sealed class WorkerArt
         step+=Time.deltaTime*(6+pace*6);
         float walk=Mathf.Sin(step)*pace, bounce=(1-Mathf.Cos(step*2))*.034f*pace;
         float breath=.009f*Mathf.Sin(time*2.7f);
+        bool gun=tool==2||tool==3;
+        float work=down?0:action;
         body.localPosition=new V(0,down?.37f:.68f+bounce+breath,0);
-        body.localRotation=Q.Euler(down?56:4+pace*13,walk*8,-walk*6);
-        head.localRotation=Q.Euler(-2-pace*9,Mathf.Sin(time*1.61f)*6-walk*5,walk*5);
+        body.localRotation=Q.Euler(down?56:4+pace*13,walk*8+(gun&&!down?19+10*work:0),-walk*6);
+        head.localRotation=Q.Euler(-2-pace*9,Mathf.Sin(time*1.61f)*6-walk*5-(gun&&!down?17:0),walk*5);
         float blink=Mathf.Clamp01(Mathf.Abs(Mathf.Repeat(time,4.2f)-3.66f)*21);
         eyes.localScale=new V(1,down?.09f:.06f+.94f*blink,1);
         for(int j=0;j<2;j++)
@@ -328,12 +339,35 @@ public sealed class WorkerArt
             float s=j*2-1;
             legs[j].localPosition=new V(s*.152f,down?.296f:.648f+bounce,0);
             legs[j].localRotation=Q.Euler(down?66:walk*s*48+3,8*s,s*2);
-            float reach=(tool==0?13:tool==1?34:49);
-            float swing=j==0 && tool<2 ? 49 : 16;
-            float lift=j==0 && tool<2 ? 6 : reach;
-            arms[j].localRotation=Q.Euler(down?8:-lift-s*walk*swing-pace*14,
-                tool>=2?-s*26:0,s*(down?37:11));
+            float lift=j==0?6:(tool==0||tool==6?13:34)+work*27;
+            arms[j].localRotation=Q.Euler(down?8:-lift-s*walk*(j==0?49:16)-pace*14,0,s*(down?37:11));
+            arms[j].localScale=V.one;
         }
-        equipment[tool].localRotation=Q.Inverse(arms[1].localRotation)*Q.Euler(tool==0?-5:0,-11,tool==0?-14:0);
+
+        Transform held=equipment[tool];
+        EquipmentModels.Articulate(moving[tool],tool,work,work);
+        held.gameObject.SetActive(!down);
+        if(down)return;
+        if(gun)
+        {
+            // Moving from low-ready to the firing stance turns the body as well
+            // as the rifle. The supporting hand follows the pump along its rail.
+            Q aim=Q.Euler(6-15*work+walk*4,-47+15*work,-4-work*2);
+            V palm=new V(.167f,.123f+work*.08f+walk*.02f,.344f-.022f*work);
+            V stockGrip=new V(.021f,-.094f,-.036f);
+            V leftGrip=tool==2?new V(-.049f,-.09f,.285f-work*.077f):new V(-.044f,-.071f,.235f);
+            held.localRotation=aim;
+            held.localPosition=palm-aim*stockGrip;
+            Reach(arms[1],palm);
+            Reach(arms[0],held.localPosition+aim*leftGrip);
+        }
+        else
+        {
+            bool strike=tool==0||tool==6;
+            float tilt=tool switch { 0=>-5,1=>0,5=>14,6=>-6,7=>32,_=>8 };
+            held.localPosition=arms[1].localPosition+arms[1].localRotation*grip;
+            held.localRotation=Q.Euler(tilt+(strike?72:31)*work,-11-22*work,
+                (strike?-14:0)+work*(tool==5?50:9));
+        }
     }
 }
