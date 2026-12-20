@@ -1,0 +1,284 @@
+using V = UnityEngine.Vector3;
+using Q = UnityEngine.Quaternion;
+using UnityEngine;
+using static ShiftArt;
+
+/// <summary>The warden is a slouched biped. Its wrists graze the ground on each stride.</summary>
+public sealed class BearArt
+{
+    public Transform root;
+    readonly Transform chest, head, jaw, heart;
+    readonly Transform[] shoulders=new Transform[2], forearms=new Transform[2], legs=new Transform[2];
+    readonly System.Random noise=new System.Random(977);
+    const string Pitch="0d0e19", Hide="191927", Shadow="12121f", Mane="242336";
+    const string Ember="!f47115", Hot="!ffbd38", Teeth="!fff9e6";
+    float stride, lunge, shock;
+
+    public BearArt(Transform parent)
+    {
+        root=Joint(parent,"Хозяин",V.zero);
+        chest=Joint(root,"Hackles",new V(0,5.84f,0));
+        head=Joint(chest,"Skull",new V(0,1.56f,1.45f));
+        jaw=Face();
+        heart=Body();
+        for(int i=0;i<2;i++)
+        {
+            float s=i*2-1;
+            legs[i]=Haunch(s);
+            shoulders[i]=UpperArm(s);
+            forearms[i]=Claws(shoulders[i],s);
+        }
+        Pose(0,0,false,false);
+    }
+
+    float R(float min,float max) => min+(float)noise.NextDouble()*(max-min);
+
+    // Veils of torn, overlapping fur. Every strand tapers to a point and folds
+    // over a ridge, breaking up the silhouette in front, profile and back views.
+    void Ruff(Geo g,V center,V radius,float latitude,float length,int count,float lift=0)
+    {
+        for(int i=0;i<count;i++)
+        {
+            float a=(i+R(-.26f,.26f))*Mathf.PI*2/count;
+            V outwards=new V(Mathf.Cos(a),0,Mathf.Sin(a));
+            V tangent=new V(-outwards.z,0,outwards.x);
+            float h=Mathf.Clamp(latitude+R(-.092f,.092f),-.94f,.94f);
+            float r=Mathf.Sqrt(1-h*h);
+            V start=center+V.Scale(outwards*r+V.up*h,radius)*.934f;
+            V width=V.Scale(tangent,radius)*r*R(3.9f,5.8f)/count;
+            V ridge=outwards*length*R(.25f,.54f)+V.up*R(.02f,.14f)*length;
+            V tip=start+(outwards*R(.31f,.83f)+tangent*R(-.24f,.24f)
+                +V.up*(R(-1.25f,-.79f)+lift))*length;
+            Lock(g,start,tip,width,ridge,noise.Next(5)==0?Mane:Hide,noise.Next(3)==0?Pitch:Shadow);
+        }
+    }
+
+    // Slits in the bark have a dark lip and a hot central vein.
+    static void Scar(Geo g,V a,V b,V c,float size)
+    {
+        V dir=(c-a).normalized;
+        V right=new V(dir.y,-dir.x,0)*size;
+        V z=V.forward*.029f;
+        g.Quad(a,b+right*1.6f,c,b-right*1.63f,"612d1c");
+        g.Quad(a+z,b+right+z,c+z,b-right+z,Ember);
+        g.Quad(V.Lerp(a,b,.31f)+z*2,b+right*.57f+z*2,V.Lerp(c,b,.44f)+z*2,b-right*.39f+z*2,Hot);
+        g.Tri(b+z,c+right*1.91f,V.Lerp(b,c,.4f)+z,Ember);
+    }
+
+    Transform Body()
+    {
+        var g=new Geo();
+        V ribs=new V(0,.01f,-.23f), radii=new V(2.44f,2.4f,1.78f);
+        g.Ball(ribs,radii,Hide,15,10);
+        g.Ball(new V(0,.79f,-.881f),new V(2.21f,1.97f,1.74f),Shadow,13,9);
+        g.Ball(new V(0,-1.47f,-.347f),new V(1.71f,1.82f,1.48f),Shadow,13,9);
+        Ruff(g,ribs,radii,.68f,1.22f,16,1.27f);
+        Ruff(g,ribs,radii,.33f,1.68f,22,.58f);
+        Ruff(g,ribs,radii,-.03f,1.1f,21,.14f);
+        Ruff(g,ribs,radii,-.27f,.84f,21);
+        Ruff(g,new V(0,-1.51f,-.35f),new V(1.74f,1.86f,1.5f),-.05f,.82f,19);
+        Ruff(g,new V(0,-1.51f,-.35f),new V(1.74f,1.86f,1.5f),-.41f,.84f,17);
+        for(int i=0;i<18;i++)
+        {
+            float a=R(-1.2f,1.2f);
+            V p=new V(R(-1.4f,1.4f),1.87f-.58f*Mathf.Abs(a),-.91f+a);
+            V tip=p+new V(p.x*.31f,R(.63f,1.31f),R(-1.8f,-.3f));
+            Lock(g,p,tip,new V(.37f,-.087f,.08f),new V(0,.78f,.21f),Hide,Mane);
+        }
+        Scar(g,new V(-1.6f,-.1f,1.53f),new V(-1.21f,-.64f,1.81f),new V(-.82f,-.94f,1.75f),.13f);
+        Scar(g,new V(-1.48f,-.79f,1.48f),new V(-1.03f,-1.09f,1.72f),new V(-.94f,-1.56f,1.411f),.083f);
+        Scar(g,new V(.43f,-1.81f,1.24f),new V(.83f,-1.06f,1.75f),new V(1.55f,-.62f,1.524f),.116f);
+        Scar(g,new V(.96f,-1.39f,1.41f),new V(1.35f,-1.76f,1.19f),new V(1.27f,-2.61f,.864f),.146f);
+        g.Make(chest,"Black pine pelt");
+
+        var fire=new Geo();
+        fire.Ball(V.zero,new V(.85f,.94f,.39f),"792b18",8,5);
+        fire.Ball(V.forward*.144f,new V(.672f,.807f,.42f),Ember,7,5);
+        fire.Ball(V.forward*.32f,new V(.483f,.522f,.351f),Hot,7,5);
+        fire.Ball(V.forward*.5f,new V(.22f,.312f,.24f),"!ffefa4",7,5);
+        for(int i=0;i<10;i++)
+        {
+            float a=(i+.5f)*.62832f;
+            V n=new V(Mathf.Cos(a),Mathf.Sin(a),0), t=new V(-n.y,n.x,0);
+            Lock(fire,n*.624f+V.forward*.25f,n*R(1.09f,1.46f)+V.forward*.13f,
+                t*.094f,V.forward*.117f,i%2==0?Hot:Ember,"983214");
+            Lock(fire,n*.881f+V.forward*.13f,n*.541f+V.forward*.56f,
+                t*.126f,V.forward*.31f,Hide,"5e2a1c");
+        }
+        var breach=fire.Make(chest,"Heartwood");
+        breach.localPosition=new V(.05f,-1.058f,1.745f);
+        return breach;
+    }
+
+    Transform Face()
+    {
+        var g=new Geo();
+        V center=new V(0,.153f,0), size=new V(1.495f,1.257f,1.209f);
+        g.Ball(center,size,Shadow,16,10);
+        Ruff(g,center,size,.6f,.63f,21,1.39f);
+        Ruff(g,center,size,.08f,.655f,20,.61f);
+        Ruff(g,center,size,-.32f,.657f,18);
+        for(int i=-1;i<=1;i+=2)
+        {
+            float s=i;
+            // Small round ears, broad cheek tufts and a brow over each eye.
+            V ear=new V(1.164f*s,1.08f,-.056f);
+            g.Ball(ear,new V(.478f,.537f,.312f),Pitch,11,7,Q.Euler(0,0,-s*28));
+            g.Ball(ear+new V(.02f*s,.015f,.074f),new V(.356f,.411f,.267f),"312332",10,7,Q.Euler(0,0,-s*28));
+            g.Ball(ear+new V(.024f*s,.017f,.116f),new V(.271f,.317f,.251f),"180f21",10,7);
+            for(int j=0;j<4;j++)
+            {
+                V a=new V(s*.86f,.65f-j*.281f,.68f);
+                V tip=a+new V(s*(1.103f-.081f*j),-.41f-.161f*j,-.4f);
+                Lock(g,a,tip,new V(.08f,.317f,.04f),new V(.253f*s,.039f,.32f),Hide,Pitch);
+            }
+            V eye=new V(.604f*s,.46f,1.124f);
+            g.Ball(eye,new V(.428f,.334f,.216f),"080814",11,7,Q.Euler(0,26*s,21*s));
+            g.Ball(eye+new V(.061f*s,.004f,.198f),new V(.175f,.175f,.127f),"!fffff6",12,8);
+            Lock(g,new V(.223f*s,.646f,1.289f),new V(1.539f*s,1.043f,.591f),
+                new V(.04f*s,.071f,.038f),new V(.104f*s,.071f,.14f),Hide,Pitch);
+        }
+        g.Ball(new V(0,.051f,1.066f),new V(.815f,.48f,.632f),Hide,12,8);
+        g.Ball(new V(0,.112f,1.606f),new V(.417f,.232f,.239f),"070811",10,6);
+        for(int i=-1;i<=1;i+=2)
+            g.Ball(new V(.177f*i,.069f,1.798f),new V(.064f,.053f,.031f),"251e2c",6,4);
+
+        // Dark mouth cavity behind two staggered rows of pointed teeth.
+        g.Ball(new V(0,-.655f,1.057f),new V(.814f,.873f,.571f),"060610",13,9);
+        var lower=new Geo();
+        lower.Ball(new V(0,-.311f,.45f),new V(.832f,.39f,.744f),Pitch,11,7);
+        lower.Ball(new V(0,-.081f,.512f),new V(.727f,.176f,.591f),"090711",11,6);
+        for(int i=-4;i<=4;i++)
+        {
+            float u=i*.154f, e=Mathf.Abs(i)/4f;
+            V a=new V(u,-.19f+.106f*e,1.796f-.325f*e*e);
+            V b=new V(u,-.239f+.066f*e,1.227f-.332f*e*e);
+            V upperTip=a+new V(-u*.15f,i==-3||i==3?-.651f:R(-.438f,-.31f),-.055f);
+            V lowerTip=b+new V(-u*.19f,i==-3||i==3?.424f:R(.234f,.33f),.033f);
+            Tooth(g,a,upperTip,.122f);
+            Tooth(lower,b,lowerTip,.114f);
+        }
+        for(int i=-1;i<=1;i+=2)
+        {
+            g.Rod(new V(.688f*i,-.126f,1.466f),new V(.751f*i,-1.12f,1.269f),.057f,.02f,"55414a",5);
+            g.Rod(new V(.689f*i,-.166f,1.467f),new V(.678f*i,-.76f,1.483f),.028f,0,Teeth,5);
+        }
+        g.Make(head,"Cold eyes");
+        var jnt=lower.Make(head,"Snarl");
+        jnt.localPosition=new V(0,-.881f,.676f);
+        return jnt;
+    }
+
+    static void Tooth(Geo g,V a,V tip,float r)
+    {
+        V l=a-V.right*r,h=a+V.right*r,k=a+V.forward*.114f,p=a-V.forward*.261f;
+        g.Tri(l,h,tip,Teeth);
+        g.Tri(l,k,tip,Teeth);
+        g.Tri(h,tip,k,Teeth);
+        g.Tri(l,tip,p,Teeth);
+        g.Tri(h,p,tip,Teeth);
+        g.Quad(l,k,h,p,Teeth);
+    }
+
+    Transform Haunch(float s)
+    {
+        var g=new Geo();
+        V c=new V(.11f*s,-.736f,-.129f),r=new V(1.055f,1.42f,1.122f);
+        g.Ball(c,r,Shadow,12,8);
+        Ruff(g,c,r,.096f,.96f,16);
+        Ruff(g,c,r,-.284f,.781f,15);
+        V hock=new V(.239f*s,-2.97f,.11f);
+        g.Rod(hock,c,.632f,.83f,Hide,9);
+        g.Ball(hock,new V(.78f,.612f,1.102f),Pitch);
+        for(int i=0;i<4;i++)
+        {
+            V toe=hock+new V(i*.342f-.52f,-.142f,.674f);
+            g.Ball(toe,new V(.241f,.369f,.545f),Shadow,7,5);
+            g.Rod(toe+V.forward*.313f,toe+new V(.057f*s,-.22f,.789f),.132f,0,"6f5960",5);
+        }
+        var t=g.Make(root,"Haunch");
+        t.localPosition=new V(1.029f*s,3.54f,-.52f);
+        return t;
+    }
+
+    Transform UpperArm(float s)
+    {
+        var g=new Geo();
+        V a=new V(0,-.28f,0),r=new V(1.081f,1.521f,1.185f);
+        g.Ball(a,r,Hide,12,7);
+        g.Rod(a,new V(.981f*s,-2.72f,.213f),1.03f,.674f,Shadow,9);
+        Ruff(g,a,r,.67f,1.19f,15,1.11f);
+        Ruff(g,a,r,.28f,1.22f,14,.63f);
+        Ruff(g,a,r,-.15f,1.096f,15);
+        Ruff(g,new V(.58f*s,-1.348f,.03f),r*.785f,-.276f,.856f,14);
+        if(s<0) Scar(g,new V(s*.1f,.558f,1.08f),new V(.754f*s,-.29f,1.232f),
+            new V(.876f*s,-1.33f,1.176f),.134f);
+        var t=g.Make(chest,"Shoulder");
+        t.localPosition=new V(2.237f*s,.385f,-.019f);
+        return t;
+    }
+
+    Transform Claws(Transform parent,float s)
+    {
+        var g=new Geo();
+        V elbow=new V(0,-.33f,.027f),radius=new V(.853f,1.021f,.962f);
+        V palm=new V(.21f*s,-1.97f,.618f);
+        g.Ball(elbow,radius,Hide);
+        g.Rod(elbow,palm,.802f,.634f,Shadow,9);
+        Ruff(g,elbow,radius,.06f,.816f,15);
+        Ruff(g,new V(.099f*s,-.877f,.24f),radius*.84f,-.237f,.796f,14);
+        g.Ball(palm,new V(.838f,.832f,.733f),Pitch,10,7);
+        for(int j=0;j<4;j++)
+        {
+            float q=j-1.5f;
+            V knuckle=palm+new V(.358f*q,-.284f,.255f);
+            V finger=knuckle+new V(.079f*q,-.374f+.077f*q*q,.248f);
+            V curl=finger+new V(-.041f*q,-.303f,.211f);
+            V tip=curl+new V(-.16f*s,-.377f+.073f*q*q,-.16f);
+            g.Ball(knuckle,new V(.279f,.34f,.364f),Hide,7,4);
+            g.Rod(knuckle,finger,.224f,.182f,Shadow,7);
+            g.Rod(finger,curl,.167f,.099f,"61515a",6);
+            g.Rod(curl,tip,.101f,0,"ac8a7a",6);
+        }
+        V thumb=palm+new V(-.63f*s,0,.137f);
+        g.Rod(thumb,thumb+new V(-.4f*s,-.322f,.321f),.231f,.203f,Shadow,7);
+        g.Rod(thumb+new V(-.4f*s,-.322f,.321f),thumb+new V(-.398f*s,-.92f,.677f),.174f,0,"ac8a7a",6);
+        if(s>0) Scar(g,new V(-.41f,.36f,.776f),new V(.224f,-.37f,1.022f),
+            new V(.42f,-1.26f,1.21f),.097f);
+        var t=g.Make(parent,"Reach");
+        t.localPosition=new V(.981f*s,-2.659f,.22f);
+        return t;
+    }
+
+    public void Pose(float time,float pace,bool exposed,bool strike)
+    {
+        float speed=Mathf.Clamp01(pace);
+        float dt=Time.deltaTime;
+        stride+=dt*(1.64f+speed*2.7f);
+        lunge=Mathf.MoveTowards(lunge,strike?1:0,dt*(strike?5.4f:2.22f));
+        shock=Mathf.MoveTowards(shock,exposed?1:0,dt*4.5f);
+        float walk=Mathf.Sin(stride)*speed;
+        float breath=Mathf.Sin(time*1.89f);
+        float tilt=Mathf.Sin(time*.94f);
+        float recoil=shock*(1+.1f*Mathf.Sin(time*15));
+        float shrug=.092f*breath+speed*.116f*Mathf.Cos(stride*2);
+        chest.localPosition=new V(.14f*walk,5.84f+shrug-.44f*lunge+.117f*shock,lunge*.554f);
+        chest.localRotation=Q.Euler(3+speed*5+12*lunge-13*shock,walk*8,-walk*3.5f);
+        head.localPosition=new V(.064f*tilt,1.56f+.05f*breath,.13f*lunge+1.45f);
+        head.localRotation=Q.Euler(13-5*speed+3*breath-4*recoil,-walk*6+5*tilt+14*shock,
+            11*tilt-23*shock+2*walk);
+        jaw.localRotation=Q.Euler(6+3*breath+14*lunge+8*shock,0,0);
+        if(heart.gameObject.activeSelf!=exposed) heart.gameObject.SetActive(exposed);
+        heart.localScale=V.one*(.92f+.107f*Mathf.Sin(time*11));
+        for(int i=0;i<2;i++)
+        {
+            float s=i*2-1;
+            float throwArm=lunge*(i==0?1:.49f);
+            shoulders[i].localRotation=Q.Euler(-9-s*walk*23-89*throwArm+7*recoil,
+                -s*(12*throwArm+5),s*(3+11*recoil-14*throwArm));
+            forearms[i].localRotation=Q.Euler(-8-s*walk*12-18*throwArm,-6*s,5*s*recoil);
+            legs[i].localPosition=new V(1.029f*s,3.54f+.124f*Mathf.Max(0,s*walk),-.52f);
+            legs[i].localRotation=Q.Euler(s*walk*23,s*9,0);
+        }
+    }
+}

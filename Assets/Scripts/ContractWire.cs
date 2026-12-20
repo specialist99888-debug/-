@@ -1,0 +1,70 @@
+using System;
+using System.IO;
+using UnityEngine;
+using V=UnityEngine.Vector3;
+
+public sealed partial class Contract
+{
+    // Clients submit intent only. Collision, resource allocation, AI and money live on the host.
+    public void InputFor(int id,float x,float z,float yaw,float pitch,bool run,int select,ActionId op)
+    {
+        var p=crew[id];
+        if(p==null||gathering||!live||p.Dead)return;
+        p.strafe=x;p.move=z;p.yaw=yaw;p.pitch=pitch;p.sprint=run;
+        if(select>=0&&select<=Math.Max(1,p.weapon))p.tool=select;
+        if(op!=ActionId.None)Do(id,op);
+    }
+    public static byte[] Command(float x,float z,float yaw,float pitch,bool run,int select,ActionId op)
+    {
+        using var buffer=new MemoryStream(11);
+        using var w=new BinaryWriter(buffer);
+        w.Write((sbyte)x);w.Write((sbyte)z);w.Write((short)(Mathf.Repeat(yaw+180,360)*100-18000));w.Write((short)(pitch*100));
+        w.Write(run);w.Write((sbyte)select);w.Write((byte)op);
+        return buffer.ToArray();
+    }
+    public void ReadInput(int id,byte[] data)
+    {
+        if(id<=0||id>=Limit||data.Length!=9)return;
+        using var r=new BinaryReader(new MemoryStream(data));
+        float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
+        bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||op>ActionId.Servo)return;
+        InputFor(id,x,z,yaw,pitch,run,select,op);
+    }
+    static void Write(BinaryWriter w,V p){w.Write(p.x);w.Write(p.y);w.Write(p.z);}
+    static V Read(BinaryReader r)=>new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
+    public byte[] Snapshot()
+    {
+        using var buffer=new MemoryStream(1100);
+        using var w=new BinaryWriter(buffer);
+        w.Write((byte)1);w.Write(gathering);w.Write((byte)state);w.Write(time);w.Write(day);w.Write(cash);w.Write(paid);w.Write(target);w.Write(kills);
+        w.Write(flood);w.Write(charging);w.Write(boosted);w.Write(fuel);w.Write(bossHP);w.Write(bossMax);
+        w.Write(stun);w.Write(windup);w.Write(scorch);Write(w,bear);Write(w,face);w.Write(prey);
+        w.Write(bulletin);w.Write(news);w.Write(hits.Length);w.Write(hits);
+        foreach(var p in crew){
+            w.Write(p!=null);if(p==null)continue;
+            w.Write(p.name); Write(w,p.p);w.Write(p.yaw);w.Write(p.pitch);w.Write(p.speed);w.Write(p.hp);w.Write(p.stamina);
+            w.Write(p.charge);w.Write(p.cool);w.Write(p.blind);w.Write(p.panic);
+            w.Write(p.tool);w.Write(p.weapon);w.Write(p.ammo);w.Write(p.flashes);w.Write(p.cargo);w.Write(p.haul);
+            w.Write(p.timber);w.Write(p.tar);w.Write(p.beam);w.Write(p.pack);
+        }
+        return buffer.ToArray();
+    }
+    public void ReadSnapshot(BinaryReader r)
+    {
+        gathering=r.ReadBoolean();state=(Result)r.ReadByte();time=r.ReadSingle();day=r.ReadInt32();cash=r.ReadInt32();paid=r.ReadInt32();target=r.ReadInt32();kills=r.ReadInt32();
+        flood=r.ReadBoolean();charging=r.ReadBoolean();boosted=r.ReadBoolean();fuel=r.ReadSingle();bossHP=r.ReadSingle();bossMax=r.ReadSingle();
+        stun=r.ReadSingle();windup=r.ReadSingle();scorch=r.ReadSingle();bear=Read(r);face=Read(r);prey=r.ReadInt32();
+        bulletin=r.ReadString();news=r.ReadSingle();
+        if(r.ReadInt32()!=hits.Length||r.Read(hits,0,hits.Length)!=hits.Length||prey<0||prey>=Limit)throw new InvalidDataException();
+        for(int i=0;i<Limit;i++){
+            if(!r.ReadBoolean()){crew[i]=null;continue;}
+            var p=crew[i]??=new Crew();
+            p.name=ResinNet.CleanName(r.ReadString());p.p=Read(r);p.yaw=r.ReadSingle();p.pitch=r.ReadSingle();p.speed=r.ReadSingle();
+            p.hp=r.ReadSingle();p.stamina=r.ReadSingle();p.charge=r.ReadSingle();p.cool=r.ReadSingle();p.blind=r.ReadSingle();p.panic=r.ReadSingle();
+            p.tool=r.ReadInt32();p.weapon=r.ReadInt32();p.ammo=r.ReadInt32();p.flashes=r.ReadInt32();p.cargo=r.ReadInt32();p.haul=r.ReadInt32();
+            p.timber=r.ReadInt32();p.tar=r.ReadInt32();p.beam=r.ReadBoolean();p.pack=r.ReadBoolean();
+            if(p.tool<0||p.tool>3||p.weapon<0||p.weapon>3||!(p.p.sqrMagnitude<10000))throw new InvalidDataException();
+        }
+    }
+}
