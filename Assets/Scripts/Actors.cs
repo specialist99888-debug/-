@@ -72,6 +72,7 @@ public sealed class WorkerArt
     int equipped = -1;
     readonly Transform[] items=new Transform[(int)HandProps.Item.Count];
     int display=-1;
+    public bool Showing(int tool)=>equipped==tool&&equipment[tool].gameObject.activeInHierarchy;
     public V Bore(int tool)=>equipment[tool].TransformPoint(EquipmentModels.Tips[tool]);
     public V Eject(int tool)=>equipment[tool].TransformPoint(new V(tool==2?.058f:-.055f,.036f,.016f));
     float step;

@@ -134,7 +134,7 @@ public sealed partial class ResinField
                 if(i%7==1)g.Ball(p,new V(s*.12f,s*.068f,s*.105f),Pick(rock),5,2);
                 else if(i%5==2){
                     V end=Ground(p+Dir(R(0,6))*s*.42f);
-                    g.Bar(p+up*.022f,end+up*.012f,.026f,.042f,Pick(bark));
+                    Twig(g,p,end,Pick(bark));
                 }
                 continue;
             }

@@ -47,7 +47,17 @@ public sealed partial class HandArt
             int n=slot==4?0:1;
             fill[n].localScale=new V(1,motion.working?.09f+motion.phase*.9f:.096f,1);
         }
-        if(!motion.working||slot!=4&&slot!=5&&slot!=7)return;
+        if(!motion.working)return;
+        if(slot==0||slot==6){
+            if(beat<=0||!viewGoal.HasValue)return;
+            // Put the cutting edge on the work surface at the peak of the stroke.
+            // Only the wrist moves. The camera, reticle and player aim stay fixed.
+            V tip=InView(Muzzle);
+            V contact=viewGoal.Value*(slot==0?.624f:.763f);
+            wrists.localPosition+=(contact-tip)*Smooth(.06f,.995f,beat);
+            return;
+        }
+        if(slot!=4&&slot!=5&&slot!=7)return;
         float reach=Interval(0,.17f,.91f,1,motion.phase);
         float swing=slot==4?0:slot==5?beat*43-18:beat*4;
         Q aim=Q.AngleAxis(swing,Z)*Q.Euler(slot==5?31:slot==4?19:28,slot==5?17:slot==4?31:-9,slot==4?-11:slot==7?-18:-21);

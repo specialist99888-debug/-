@@ -111,10 +111,10 @@ public sealed partial class Shift
     }
     V MuzzlePoint(int id,ShotLight shot){
         if(id==local){
-            if(me.ThroughScope)return shot.eye+shot.dir*.53f-up*.132f;
+            if(me.ThroughScope||!hands.Showing(shot.gun))return shot.eye+shot.dir*.53f-up*.132f;
             return hands.Muzzle;
         }
-        return workers[id].Bore(shot.gun);
+        return workers[id].Showing(shot.gun)?workers[id].Bore(shot.gun):shot.eye+shot.dir*.78f-up*.17f;
     }
     void BeginFire(Contract.Volley shot){
         int id=shot.shooter;
@@ -154,8 +154,8 @@ public sealed partial class Shift
         bool shell=shot.gun==2;
         ref var c=ref cases[shell?shells++%16:16+rounds++%16];
         V side=V.Cross(up,shot.dir).normalized*(shell?1:-1);
-        V start=id==local&&!me.ThroughScope?hands.Chamber:
-            id==local?shot.eye+shot.dir*.44f-up*.25f:workers[id].Eject(shot.gun);
+        V start=id==local&&!me.ThroughScope&&hands.Showing(shot.gun)?hands.Chamber:
+            id!=local&&workers[id].Showing(shot.gun)?workers[id].Eject(shot.gun):shot.eye+shot.dir*.44f-up*.25f;
         c.brass.SetPositionAndRotation(start,Q.LookRotation(shot.dir)*Q.Euler(12,21,0));
         c.initialScale=id==local?(shell?.294f:.186f):1;
         c.brass.localScale=V.one*c.initialScale;c.brass.gameObject.SetActive(true);

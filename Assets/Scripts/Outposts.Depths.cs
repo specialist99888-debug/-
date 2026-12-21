@@ -12,13 +12,17 @@ public static partial class Outposts
             g.Ball(p+dir*.623f*scale+Y*size*.32f,P(1,1.08f,.723f)*size,i%3==0?"584851":"332e3c",6,3,Ry(i*25)*Rz(14));
         }
     }
+    internal static void Crystal(int i,out V d,out V root,out V crown){
+        d=Ry(i*137.5f)*X;
+        root=d*(i==0?.02f:.33f+.057f*(i%5))+Y*.292f;
+        crown=root+Y*(i==0?1.128f:.331f+i%4*.171f)+d*(i==0?.071f:.27f);
+    }
     public static void Mineral(Geo g,V p,float scale){
         string[] tint={"2b192e","804d8e","422151","663079","412054","23162d"};
         for(int i=0;i<10;i++){
-            V d=Ry(i*137.5f)*X;
+            Crystal(i,out V d,out V root,out V crown);
             float radius=(.121f+.035f*(i%4))*scale;
-            V a=p+d*scale*(i==0?.02f:.33f+.057f*(i%5))+Y*scale*.292f;
-            V b=a+(Y*(i==0?1.128f:.331f+i%4*.171f)+d*(i==0?.071f:.27f))*scale;
+            V a=p+root*scale,b=p+crown*scale;
             V apex=b+(Y*.213f+d*.078f)*scale;
             Vector3 axis=(b-a).normalized;
             V Edge(int j)=>Quaternion.AngleAxis(j*60,axis)*V.Cross(axis,d).normalized*radius;

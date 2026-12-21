@@ -32,7 +32,7 @@ public sealed partial class Shift
     {
         bool timber=deposit.kind==0;
         V aim=worker.p-deposit.p;aim.y=0;aim.Normalize();
-        V pos=deposit.p+up*(timber?1.12f:.77f)+aim*(timber?.59f:.24f);
+        V pos=field.HarvestPoint(worker.task,worker.p)+aim*.023f;
         for(int j=0;j<7;j++){
             int i=timber?(splinter++&15):16+(shard++&15);
             var piece=splinters[i];

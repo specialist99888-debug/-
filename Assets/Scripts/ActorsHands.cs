@@ -6,6 +6,7 @@ using static ShiftArt;
 public sealed partial class HandArt
 {
     public Transform root;
+    public bool Showing(int slot)=>current==slot&&!showingHands&&root.gameObject.activeInHierarchy;
     public V Muzzle => tools[current].TransformPoint(tips[current]);
 
     readonly Transform[] tools = new Transform[EquipmentModels.Count], cells = new Transform[4];
@@ -84,7 +85,7 @@ public sealed partial class HandArt
         {
             case 0:
             case 6:
-                turn+=new V(42,-44,16)*strike;
+                turn+=(tool==0?new V(27,-30,3):new V(31,-4,12))*strike;
                 offset+=new V(-.128f,.004f,.054f)*strike;
                 break;
             case 1:
@@ -121,6 +122,33 @@ public sealed partial class HandArt
         wrists.localPosition=offset+pivot-q*pivot;
         FirearmPose(tool,actor);
         UseTool(tool,strike,motion);
+        if(tool==0||tool>=4){
+            V grip=tool==0?AxePalm:ToolPalm;
+            V at=InView(tools[tool].TransformPoint(grip));
+            // Follow the moving grasp, keeping the other end beyond the lower edge.
+            right.SleeveTo(at,new V(.45f,-.476f,.165f),1.085f);
+        }
+    }
+
+    static readonly V AxePalm=new(.282f,-.167f,.374f),ToolPalm=new(.047f,-.008f,-.014f);
+    // Panels follow the leather around the heel of the hand. Broken contrasting
+    // stitches and split finger guards remain visible in oblique light.
+    static void HeelPad(Geo g,V origin,V radius,Q turn){
+        V P(float u,float v,float raised=0){
+            float z=-Mathf.Sqrt(Mathf.Max(.035f,1-u*u-v*v));
+            return origin+turn*V.Scale(new V(u,v,z),radius)*(1.015f+raised);
+        }
+        for(int i=0;i<5;i++){
+            float a=i*.221f-.38f,b=a+.221f;
+            float top=i==4?.225f:.343f,bottom=i==0?-.395f:-.487f;
+            V tl=P(a,top),tr=P(b,top),bl=P(a,bottom),br=P(b,bottom);
+            float mid=(a+b)*.5f;
+            V peak=P(mid,-.037f,.041f);
+            g.Tri(tl,tr,peak,"a23914");g.Tri(tr,br,peak,"923116");
+            g.Tri(peak,br,bl,"a53917");g.Tri(peak,bl,tl,"b24114");
+            if(i<4)g.Rod(P(a+.049f,top-.07f,.012f),P(b-.049f,top-.07f,.012f),.00104f,.00104f,"f2ac55",4);
+            if(i<4)g.Rod(P(a+.058f,-.27f,.034f),P(b-.061f,-.27f,.034f),.0025f,.0025f,"723121",4);
+        }
     }
 
     // Work gloves have rolled dark seams, knuckle pads and a reflective cuff.
@@ -136,7 +164,9 @@ public sealed partial class HandArt
         g.Rod(c,d,.069f*size,.073f*size,Rust,9);
         g.Rod(d,wrist,.073f*size,.061f*size,Ink,9);
         g.Rod(wrist,palm,.064f*size,.06f*size,GloveShade,9);
-        V across=V.Cross(dir,V.back).normalized, near=V.Cross(across,dir);
+        g.Rod(V.Lerp(c,d,.29f),V.Lerp(c,d,.71f),.0734f*size,.0743f*size,"742d1d",9);
+        g.Rod(V.Lerp(b,c,.09f),V.Lerp(b,c,.134f),.078f*size,.0782f*size,"bc4b13",9);
+        V across=V.Cross(dir,Mathf.Abs(dir.z)>.99f?V.up:V.back).normalized, near=V.Cross(across,dir);
         for(int i=-1;i<=1;i++)
         {
             V seam=wrist+.058f*size*near+across*(i*.015f*size);
@@ -180,9 +210,11 @@ public sealed partial class HandArt
             g.Tri(start,V.Lerp(start,end,.68f)+side*.004f,end,i%3==0?"dda35e":"67402b");
             g.Tri(end,end+side*.004f+dir*.011f,end+dir*.045f,Leather);
         }
-        V palm=new V(.282f,-.167f,.374f);
-        Sleeve(g,new V(.372f,-.349f,.233f),palm,1.14f);
-        g.Ball(palm,new V(.08f,.072f,.062f),Grip,10,7,Q.Euler(0,0,-38));
+        V palm=AxePalm;
+        V radius=new V(.08f,.072f,.062f);
+        Q turn=Q.Euler(0,0,-38);
+        g.Ball(palm,radius,Grip,10,7,turn);
+        HeelPad(g,palm,radius,turn);
         for(int i=0;i<4;i++)
         {
             V p=V.Lerp(heel,poll,.228f+i*.052f);
@@ -195,7 +227,7 @@ public sealed partial class HandArt
         Knuckle(g,thumb+side*.049f+face*.046f,thumb-side*.022f+face*.049f,.024f);
         g.Ball(thumb+side*.032f+face*.032f,new V(.038f,.032f,.037f),Grip);
         AxeHead(g);
-        tips[0]=new V(.297f,.061f,.496f);
+        tips[0]=new V(.274f,.008f,.509f);
         return g.Make(wrists,"No. 9 • Hudson axe");
     }
 
@@ -381,9 +413,10 @@ public sealed partial class HandArt
 
     static void Glove(Geo g)
     {
-        V palm=new V(.047f,-.008f,-.014f);
-        Sleeve(g,new V(.291f,-.286f,-.204f),palm,1.12f);
-        g.Ball(palm,new V(.064f,.084f,.064f),Grip,9,6);
+        V palm=ToolPalm;
+        V radius=new V(.064f,.084f,.064f);
+        g.Ball(palm,radius,Grip,9,6);
+        HeelPad(g,palm,radius,Q.identity);
         for(int i=0;i<4;i++)
         {
             V a=new V(.012f,.042f-i*.035f,-.048f);
@@ -399,6 +432,7 @@ public sealed partial class HandArt
     {
         V right=new V(.038f,-.101f,-.049f);
         g.Ball(right,new V(.072f,.074f,.069f),Grip);
+        HeelPad(g,right,new V(.072f,.074f,.069f),Q.identity);
         for(int j=0;j<3;j++)
         {
             V a=new V(.037f,-.097f-.025f*j,.013f-j*.012f);

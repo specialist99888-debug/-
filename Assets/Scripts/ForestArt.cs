@@ -8,10 +8,19 @@ public sealed partial class ResinField
     readonly string[] conifer={"314739","243e37","385341","3c5235","293b31","4b5c3a"};
     readonly string[] bark={"553630","644031","432f2c","4b302b","75503b","322729"};
     static V Dir(float a)=>new(Mathf.Cos(a),0,Mathf.Sin(a));
-    readonly V up=V.up;
+    static readonly V up=V.up;
     System.Random rng=new(173);
     float R(float a=0,float b=1)=>a+(float)rng.NextDouble()*(b-a);
     string Pick(string[] s)=>s[rng.Next(s.Length)];
+    static void Twig(Geo g,V a,V b,string wood){
+        V d=b-a;d.y=0;
+        V bend=V.Cross(d,up)*.073f;
+        V c=District.Ground(a+d*.57f+bend)+up*.006f;
+        g.Rod(a+up*.011f,c,.017f,.012f,wood,5);
+        g.Rod(c,b+up*.003f,.012f,.004f,wood,5);
+        if(d.sqrMagnitude>.064f)
+            g.Rod(c,District.Ground(c+d*.26f+bend*3.1f)+up*.002f,.008f,.002f,wood,4);
+    }
     void Yard(){
         Geo g=new();
         for(int i=0;i<520;i++){
@@ -20,7 +29,7 @@ public sealed partial class ResinField
             if(District.Road(p)<0||District.Clearing(p)){
                 p=District.Ground(p);
                 float s=R(.034f,.19f);
-                if(R()<.32f)g.Bar(p+up*.012f,District.Ground(p+Dir(R(0,6.28f))*s*4)+up*.013f,.04f,.033f,Pick(bark));
+                if(R()<.32f)Twig(g,p,District.Ground(p+Dir(R(0,6.28f))*s*4),Pick(bark));
                 else g.Ball(p,new V(s,s*.32f,s*.8f),Pick(rock),5,3);
             }
         }
@@ -214,11 +223,12 @@ public sealed partial class ResinField
             for(int j=0;j<4;j++){
                 float angle=-1.5708f+j*1.5708f;
                 V n=Dir(angle),side=Dir(angle+1.5708f);
-                V Centre(float v)=>n*(.539f-.023f*v)+side*(.064f*Mathf.Sin(6*v+2*j))+up*(.64f+j*.059f+1.46f*v);
+                V Centre(float v)=>SapSeam(j,v);
                 V last=Centre(0);
                 for(int a=1;a<=9;a++){
                     float t=a/9f;
-                    V mid=Centre(t)+side*R(-.047f,.047f);
+                    float jitter=R(-.047f,.047f);
+                    V mid=Centre(t)+side*(a==3?0:jitter);
                     float radius=R(.123f,.208f)*Mathf.Sin(t*3.14159f);
                     V left=mid-side*radius,right=mid+side*radius;
                     V back=last-n*.132f;

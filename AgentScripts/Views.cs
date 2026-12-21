@@ -97,8 +97,18 @@ public static class Views {
                 }
                 if(Opt("work",-1)>=0){
                     int kind=(int)Opt("work");
-                    int node=c.map.nodes.FindIndex(node=>node.kind==kind);p.task=node;
-                    p.progress=c.Duration(node)*Opt("phase",.49f);
+                    int node=c.map.nodes.FindIndex(item=>item.kind==kind);p.task=node;
+                    p.progress=Opt("sec",c.Duration(node)*Opt("phase",.49f));
+                    if(Opt("approach")!=0){
+                        var loc=c.map.nodes[node].p;
+                        point=District.Ground(loc-Quaternion.Euler(0,p.yaw,0)*V.forward*Opt("approach"))+V.up*.04f;
+                        body.enabled=false;p.p=point;body.transform.position=p.p;body.enabled=true;
+                        c.map.PhysicsNear(c.crew);Physics.SyncTransforms();
+                        if(Opt("centre")>0){
+                            var aim=Quaternion.LookRotation(c.WorkContact(p).Value-p.p-1.62f*V.up).eulerAngles;
+                            Set(shift,"yaw",p.yaw=aim.y);Set(shift,"pitch",p.pitch=aim.x);
+                        }
+                    }
                 }
                 for(int i=0;i<60;i++)c.map.Render(p.p,c.hits,.04f);
                 for(int i=0;i<6;i++)render.Invoke(shift,new object[]{.04f});

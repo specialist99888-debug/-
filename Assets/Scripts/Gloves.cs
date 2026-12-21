@@ -54,11 +54,11 @@ public sealed partial class HandArt
             if(palm.gameObject.activeSelf!=hand)palm.gameObject.SetActive(hand);
             if(sleeve.gameObject.activeSelf!=arm)sleeve.gameObject.SetActive(arm);
         }
-        public void SleeveTo(V wrist,V elbow){
+        public void SleeveTo(V wrist,V elbow,float width=.97f){
             V delta=wrist-elbow;
             sleeve.localPosition=elbow;
             sleeve.localRotation=Q.LookRotation(delta);
-            sleeve.localScale=new V(.97f,.97f,delta.magnitude);
+            sleeve.localScale=new V(width,width,delta.magnitude);
         }
         public void Hold(V pos,Q rot,float curl,float pinch,float point=0,V? elbow=null){
             Show(true,true);
@@ -88,7 +88,7 @@ public sealed partial class HandArt
 
     void FirearmPose(int slot,Contract.Crew actor){
         if(slot!=2&&slot!=3){
-            right.Show(false,false);left.Show(false,false);return;
+            right.Show(false,slot!=1);left.Show(false,false);return;
         }
         var tool=tools[slot];
         var part=moving[slot];

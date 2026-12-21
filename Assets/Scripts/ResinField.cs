@@ -21,6 +21,38 @@ public sealed partial class ResinField
         internal bool planted;
         public int Hits=>1;
     }
+    static Quaternion ResourceTurn(int id)=>Quaternion.Euler(0,(id*137)%90,0);
+    static V SapSeam(int side,float v){
+        float a=(side-1)*1.5708f;
+        return Dir(a)*(.539f-.023f*v)+Dir(a+1.5708f)*(.064f*Mathf.Sin(6*v+2*side))+V.up*(.64f+side*.059f+1.46f*v);
+    }
+    // Shared by local and remote impacts. Use the same orientation even when the
+    // host's render tiles are unloaded near the player who is doing the work.
+    public V HarvestPoint(int id,V player){
+        Deposit d=nodes[id];
+        V toward=player-d.p;toward.y=0;toward.Normalize();
+        if(d.kind==0)return d.p+up*1.17f+toward*.535f;
+        if(d.kind==2)return d.p+new V(toward.x<0?-.422f:.422f,.45f,toward.z<0?-.383f:.383f);
+        Quaternion rotation=ResourceTurn(id);
+        V local=Quaternion.Inverse(rotation)*toward;
+        V pos=default;float best=float.MinValue;
+        if(d.kind==1){
+            for(int i=0;i<4;i++){
+                V normal=Dir((i-1)*1.5708f);
+                float score=V.Dot(normal,local);
+                if(score<=best)continue;
+                best=score;pos=SapSeam(i,1f/3)+normal*.142f;
+            }
+        }else if(d.kind==3){
+            for(int i=1;i<10;i++){
+                Outposts.Crystal(i,out V normal,out V root,out V crown);
+                float score=V.Dot(normal,local)+crown.y*.27f;
+                if(score<=best)continue;
+                best=score;pos=V.Lerp(root,crown,.92f)+normal*(.106f+.032f*(i%4));
+            }
+        }else return d.p+toward*.22f+up*.48f;
+        return d.p+rotation*pos;
+    }
     public static readonly string[] Names={"Дрова","Живая смола","Детали","Чёрная смола","Биопроба"};
     public static readonly int[] Tool={0,4,5,6,7};
     public static readonly string[] Gear={"Топор","Фонарь","Дробовик","Винтовка","Подсочник","Ключ","Кирка","Пробоотборник"};
@@ -243,7 +275,7 @@ public sealed partial class ResinField
             var d=nodes[id];
             d.art=harvest[d.kind].Make(t,Names[d.kind]);d.art.position=d.p;
             if(d.kind==0){PlantTimber(t,d,id,task.detailed);d.planted=true;}
-            if(d.kind==1||d.kind==3)d.art.localRotation=Quaternion.Euler(0,(id*137)%90,0);
+            if(d.kind==1||d.kind==3)d.art.localRotation=ResourceTurn(id);
         }
     }
     void Surface(Cell q,Geo g,bool physics,Geo water)

@@ -49,12 +49,7 @@ public sealed partial class Contract
     public Vector3? WorkContact(Crew p){
         int w=p.task;
         if(w<0)return null;
-        if(w<hits.Length){
-            var n=map.nodes[w];
-            Vector3 axis=p.p-n.p;axis.y=0;
-            return n.p+Vector3.up*(n.kind switch{0=>1.15f,1=>1.22f,2=>.68f,3=>.74f,_=>.39f})+
-                axis.normalized*(n.kind==1||n.kind==0?.52f:.22f);
-        }
+        if(w<hits.Length)return map.HarvestPoint(w,p.p);
         if(w<FirstLocker){
             int site=(w-hits.Length)/2,step=(w-hits.Length)%2;
             float pose=LeverPhase(p.progress/Duration(w));
