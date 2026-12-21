@@ -96,6 +96,13 @@ public sealed partial class HandArt
         float itemScale=1;
         V pos=default;Q rot=Q.identity;
         switch(motion.kind){
+            case Job.Freight:{
+                float grip=Smooth(0,.69f,t);
+                lp=CasePalm(leftHandle,grip,lp);rp=CasePalm(rightHandle,grip,rp);
+                l=Q.Euler(12,21,-137);r=Q.Euler(12,-21,137);
+                curl=other=.16f+.64f*Smooth(.49f,.95f,t);pinch=.28f+.47f*grip;
+                break;
+            }
             case Job.Carry:case Job.Lift:case Job.Install:case Job.Feed:
             case Job.Fuel:case Job.Boards:case Job.Give:{
                 bool take=motion.kind==Job.Lift||motion.kind==Job.Boards;

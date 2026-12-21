@@ -86,8 +86,19 @@ public sealed partial class Shift
             RectFill(dx-18,dy-18,36,36,Ink,18);RectFill(dx-14,dy-14,28,28,tint,14);
             Label(dx-15,dy-15,30,30,i==-1?"Б":(i+1).ToString(),17,Ink,1);
         }
-        Label(x,y+609,610,32,"Б    Лагерь      /      Q    Пеленг на 5 с, расход 6% заряда",18,Gold);
-        Label(x,y+642,630,30,"Синим отмечены озёра, штриховкой — болота. В воде вы медленнее.",16,Dim);
+        var parcel=game.freight;
+        if(parcel.Available){
+            V at=Contract.Manifest.DropSite(parcel.day);
+            float dx=x+Chart*.5f+at.x*Chart/(2*District.Limit),dy=y+Chart*.5f-at.z*Chart/(2*District.Limit);
+            if(parcel.day==1){
+                Line(dx,dy,27,2,-123,Coral);dx-=14.7f;dy-=22.6f;
+            }
+            RectFill(dx-10,dy-10,20,20,Ink,5);RectFill(dx-7,dy-7,14,14,Coral,3);
+            RectFill(dx-1,dy-7,2,14,Ink);
+            Label(x,y+608,603,32,"Сброс   /   "+parcel.Sector+"    •    "+parcel.Price+" кр. или припасы",17,Coral);
+        }else Label(x,y+608,603,32,parcel.status==Contract.Shipment.Credit?"Груз принят компанией":"Пломба вскрыта. Припасы на складе",17,Green);
+        Label(x,y+642,630,30,"Б   Лагерь    •    Q   Пеленг базы    •    Z   Сбор бригады и поиск груза в 140 м",16,Dim);
+        Label(x,y+671,604,24,me.callDelay>0?"Рация   /   Повтор через "+Mathf.CeilToInt(me.callDelay)+" с":"Сигнал стоит 4% заряда. Напарники видят место вызова 8 секунд.",15,Teal);
         float right=x+632;
         Label(right,top+18,505,40,"ЗАПУСТИТЬ ОБЪЕКТЫ     "+game.Completed+" / 3",23,game.Completed>=3?Green:Gold);
         Label(right,top+59,519,31,"На каждом два щита. Завершите оба этапа за 200 кр.",17,Snow);

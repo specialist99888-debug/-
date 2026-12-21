@@ -95,7 +95,11 @@ public sealed partial class Shift
             bool speaking=voice?.Speaking(i)==true;
             Label(38,y,speaking?143:193,26,p.name,16,p.Dead?Coral:Snow);
             if(speaking)VoiceMeter(187,y+5,i);Meter(38,y+29,189,5,p.hp*.01f,Green);
-            if(p.Dead||me.Near(p.p,32))TagAt(p.p+up*2.35f,p.Dead?"SOS   "+p.name:p.name,p.Dead?Coral:Snow,145,p.Dead);
+            if(p.Calling&&!p.Dead&&!me.Near(p.callPoint,5)){
+                float distance=Contract.Flat(p.callPoint-me.p);
+                TagAt(p.callPoint+up*2.7f,"СБОР   "+p.name+"   "+Mathf.RoundToInt(distance)+" м",Teal,222,true);
+            }
+            else if(p.Dead||me.Near(p.p,32))TagAt(p.p+up*2.35f,p.Dead?"SOS   "+p.name:p.name,p.Dead?Coral:Snow,145,p.Dead);
         }
         if(voice!=null)MicStatus(137+row*47);
         int post=District.Site(me.p,50);
@@ -103,6 +107,20 @@ public sealed partial class Shift
             bool exit=depart&&game.CanBoard;
             V target=exit?Contract.Pier:Contract.Dock;
             if(!me.Near(target,4))TagAt(target+up*2.7f,(exit?"ТРАП   ":"БАЗА   ")+Mathf.RoundToInt(Contract.Flat(me.p-target))+" м",Gold,153,true);
+        }
+        var parcel=game.freight;
+        bool carrying=parcel.Holds(local);
+        bool inReach=game.CanReachCase(local);
+        if(quiet&&parcel.Available&&!carrying){
+            float range=Contract.Flat(me.p-parcel.centre);
+            if(me.Calling&&range>3.1f&&range<140)
+                TagAt(parcel.centre+up*1.4f,"ГРУЗ   "+Mathf.RoundToInt(range)+" м",Gold,164,true);
+            if(camp&&!depart&&game.time<54){
+                float xr=W-322;
+                RectFill(xr,123,300,59,Panel,7);
+                Label(xr+15,124,270,29,"ГРУЗ 17    /    "+parcel.Price+" кр. в счёт долга",16,Coral);
+                Label(xr+15,150,270,28,"TAB   "+parcel.Sector+"     •     Z   сигнал",15,Snow);
+            }
         }
         if(post>=0&&game.stations[post]<2&&!me.Near(game.ConsolePos(post),3.3f)){
             var spot=game.ConsolePos(post);
@@ -142,12 +160,28 @@ public sealed partial class Shift
         string hint="",extra="";
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
         if(me.Dead)hint="Ждите помощи напарника или рассвета";
+        else if(carrying){
+            if(game.InReceiving&&parcel.lead==local){
+                hint="E   Сдать за "+parcel.Price+" кр.    /    R   Сорвать пломбу";
+                extra="Внутри 5 досок, 3 детали, 2 бинта и вспышки";
+            }else if(game.InReceiving){
+                hint="Груз в лагере    /    Решает "+game.crew[parcel.lead].name;
+                extra="G   Отпустить ручки";
+            }else{
+                hint=parcel.Tandem?"Несите груз в лагерь вместе":"Несите груз в лагерь";
+                extra=parcel.Tandem?"G   Отпустить    •    X   Бросить и ослепить":"G   Поставить    •    Z   Позвать напарника";
+            }
+        }
         else if(game.courier==local&&game.FieldJob(me)<0){
             hint="Отнесите батарею на восточный причал";
             extra="G   Вернуть на место     •     "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м";
         }
         else if(who>=0)hint="E     Поднять  "+game.crew[who].name;
         else if(depart&&me.Near(Contract.Pier,4.6f))hint="E     Подняться на борт";
+        else if(inReach){
+            hint=parcel.lead<0?"Красный ящик   /   "+parcel.Price+" кр.":"Помочь нести   /   "+game.crew[parcel.lead].name;
+            extra=parcel.lead<0?"Удерживайте E   •   Вдвоём быстрее":"Встаньте рядом и удерживайте E";
+        }
         else if(me.Near(Contract.Dock))hint="E     Снабжение и долг";
         else if(me.Near(Contract.Engine)){
             hint=game.broken?"E    Ремонт   /   Деталь или 45 кр.":"E   Заправить дровами   /   R   Режим сети";
@@ -172,6 +206,13 @@ public sealed partial class Shift
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел")):
             (me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона");
         else if((me.tool==2||me.tool==3)&&me.Loaded==0)hint=me.Stock==0?"Патроны закончились":"R    Перезарядить";
+        if(carrying&&!game.InReceiving&&quiet){
+            float bx=W-387;
+            RectFill(bx,132,365,61,Panel,6);
+            Label(bx+13,133,339,29,hint,18,Gold);
+            Label(bx+13,161,339,26,extra,15,Snow);
+            hint="";
+        }
         if(hint!=""&&quiet){
             RectFill(mx-242,my+86,484,extra==""?46:84,Ink,7);
             Label(mx-234,my+86,468,42,hint,21,Gold,1);
@@ -191,13 +232,13 @@ public sealed partial class Shift
         RectFill(start,H-150,464,45,Panel,6);
         Label(start+12,H-150,164,45,"Груз  "+me.cargo+"/"+me.Capacity+"    •    "+me.haul+" кр.",17,Snow);
         string tool=ResinField.Gear[me.tool];
-        if(game.Hands(local).Manual)tool=game.courier==local?"Батарея":"Руки";
+        if(game.Hands(local).Manual)tool=carrying?"Груз 17":game.courier==local?"Батарея":"Руки";
         else if(me.tool==2||me.tool==3)tool+="   "+me.Loaded+"/"+(me.Stock-me.Loaded);
         Label(start+175,H-150,201,45,tool,17,Gold,2);
         Label(start+377,H-150,75,45,"X  ×"+me.flashes,18,me.flashes>0?Gold:Coral,2);
         for(int i=0;i<8;i++){
             float x=start+i*59,y=H-98;
-            bool available=game.CanUse(me,i),selected=me.tool==i;
+            bool available=game.CanUse(me,i),selected=!carrying&&me.tool==i;
             RectFill(x,y,52,73,selected?Gold:Panel,7);RectFill(x+2,y+2,48,69,Ink,6);
             if(available)Icon(x+26,y+28,i,true);
             else {RectFill(x+18,y+13,16,19,Dim,8);RectFill(x+21,y+16,10,13,Ink,4);RectFill(x+14,y+23,24,16,Dim,2);}

@@ -110,8 +110,21 @@ public static class Views {
                         }
                     }
                 }
+                c.freight.Place((int)Opt("day",1));
+                if(c.crew[1]!=null)c.Remove(1);
+                int lift=(int)Opt("haul");
+                if(lift>0){
+                    c.freight.lead=0;c.freight.lift=1;c.freight.bearing=Opt("turn",p.yaw);
+                    c.freight.centre=p.p+V.up*.986f+c.freight.Forward*1.04f;
+                    if(lift==2){
+                        c.Add(1,"Сосна");c.freight.mate=1;
+                        c.crew[1].p=p.p+c.freight.Across*1.72f;
+                        c.crew[1].yaw=p.yaw;
+                        c.freight.centre=p.p+V.up*.974f+c.freight.Across*.86f;
+                    }
+                }
                 for(int i=0;i<60;i++)c.map.Render(p.p,c.hits,.04f);
-                for(int i=0;i<6;i++)render.Invoke(shift,new object[]{.04f});
+                for(int i=0;i<Opt("warm",6);i++)render.Invoke(shift,new object[]{.04f});
                 Set(hand,"swap",0f);
                 render.Invoke(shift,new object[]{0f});
                 if(Opt("fire",-1)>=0){

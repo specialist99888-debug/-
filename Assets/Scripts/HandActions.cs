@@ -5,7 +5,7 @@ public sealed partial class Contract
     // Tool jobs and bare-hand jobs share the same authoritative time line.
     public enum Gesture:byte {
         Idle, Press, Pull, Turn, Wheel, Lift, Carry, Install, Feed, Boards, Unlock, Search,
-        Wrap, Help, Give, Fuel, Repair, Beacon, Flare
+        Wrap, Help, Give, Fuel, Repair, Beacon, Flare, Freight
     }
     public readonly struct HandPose {
         public readonly Gesture kind;
@@ -33,6 +33,8 @@ public sealed partial class Contract
         var p=crew[id];
         if(p==null||p.Dead)return default;
         int work=p.task;
+        if(freight.Holds(id))return new HandPose(Gesture.Freight,1);
+        if(work==FreightTask)return new HandPose(Gesture.Freight,p.progress/CaseLift,p.progress,true);
         if(courier==id&&work!=FirstMachine+7)return new HandPose(Gesture.Carry,1);
         if(work<0)return p.actionTime<=0?default:new HandPose(p.action,1-p.actionTime/GestureDuration(p.action));
         float phase=p.progress/Duration(work);
@@ -66,6 +68,7 @@ public sealed partial class Contract
     public Vector3? WorkContact(Crew p){
         int w=p.task;
         if(w<0)return null;
+        if(w==FreightTask)return freight.centre;
         if(w<hits.Length)return map.HarvestPoint(w,p.p);
         if(w<FirstLocker){
             int site=(w-hits.Length)/2,step=(w-hits.Length)%2;

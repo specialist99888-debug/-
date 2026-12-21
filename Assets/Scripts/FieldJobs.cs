@@ -5,7 +5,7 @@ public sealed partial class Contract
 {
     public int FirstTrail=>FirstLocker+District.Camps.Length;
     public int FirstMachine=>FirstTrail+Trails.Points.Length;
-    public int FieldEnd=>FirstMachine+21;
+    public int FieldEnd=>FreightTask+1;
     public ulong scavenged;
     public int courier=-1,meds,keyring,sawLoad=2;
     public float radioDelay,sawTime;
@@ -61,10 +61,11 @@ public sealed partial class Contract
         if(work<FirstMachine)return Trails.Tool[Trails.Type(work-FirstTrail)];
         return (work-FirstMachine) switch{2=>6,4=>7,_=>-1};
     }
-    public float FieldTime(int work)=>work<FirstMachine?1.9f:(work-FirstMachine) switch{
+    public float FieldTime(int work)=>work==FreightTask?CaseLift:work<FirstMachine?1.9f:(work-FirstMachine) switch{
         0=>1.15f,1=>1,2=>4.35f,3=>2.8f,4=>3.7f,5 or 6=>2.4f, _=>.8f
     };
     public string FieldName(int work){
+        if(work==FreightTask)return "Взяться за рукояти";
         if(work<FirstMachine)return Trails.Names[Trails.Type(work-FirstTrail)];
         int j=work-FirstMachine;
         return j>=15?"Сейф начальника":j>=9?"Служебное помещение":MachineNames[j];

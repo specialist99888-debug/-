@@ -59,7 +59,7 @@ public sealed partial class Shift : MonoBehaviour
             clearing.position=District.Camps[i];
             lockerLids[i]=LostArt.Build(clearing,i);
         }
-        BuildDetail(scene);
+        BuildDetail(scene);MakeFreight(scene);
         horrorRoot=Piece("Лесные твари");
         for(int i=0;i<N;i++){
             var body=Piece("Капсула "+i).gameObject.AddComponent<CharacterController>();
@@ -236,22 +236,23 @@ public sealed partial class Shift : MonoBehaviour
             select=me.tool;
             do select=(select+(wheel<0?1:7))%8;while(!game.CanUse(me,select));
         }
-        if(Input.GetKeyDown(KeyCode.B)&&!me.Dead){
+        if(Input.GetKeyDown(KeyCode.B)&&!me.Dead&&!game.freight.Holds(local)){
             if(Contract.InCamp(me))Show(ScreenMode.Workshop);
             else Feedback("Верстак находится в лагере","click");
             Submit();return;
         }
         Op op=Op.None;
         if(Input.GetKeyDown(KeyCode.E)){
-            if(me.Near(Contract.Dock)&&game.Rescue(me)<0&&!me.Dead){Show(ScreenMode.Shop);Submit();return;}
+            if(me.Near(Contract.Dock)&&game.Rescue(me)<0&&!me.Dead&&!game.freight.Holds(local)&&!game.CanReachCase(local)){Show(ScreenMode.Shop);Submit();return;}
             op=Op.Use;
         }
-        else if(Input.GetKeyDown(KeyCode.G))op=game.courier==local?Op.ReturnCell:Op.GateLever;
+        else if(Input.GetKeyDown(KeyCode.G))op=game.freight.Holds(local)?Op.DropCase:game.courier==local?Op.ReturnCell:Op.GateLever;
+        else if(Input.GetKeyDown(KeyCode.Z)||Input.GetMouseButtonDown(2))op=Op.CallCrew;
         else if(Input.GetKeyDown(KeyCode.H))op=Op.Bandage;
         else if(Input.GetKeyDown(KeyCode.T))op=Op.Radio;
         else if(Input.GetKeyDown(KeyCode.Space))op=Op.Jump;
         else if(Input.GetKeyDown(KeyCode.Q))op=Op.SignalPing;
-        else if(Input.GetKeyDown(KeyCode.R))op=me.Near(Contract.Engine)?Op.Power:Op.Reload;
+        else if(Input.GetKeyDown(KeyCode.R))op=game.freight.Holds(local)?Op.BreakSeal:me.Near(Contract.Engine)?Op.Power:Op.Reload;
         else if(Input.GetKeyDown(KeyCode.F))op=Op.Lamp;
         else if(Input.GetKeyDown(KeyCode.X)||me.tool!=3&&Input.GetMouseButtonDown(1))op=Op.Flash;
         else if(Time.frameCount>ignoreClick&&(Input.GetMouseButtonDown(0)||me.tool==0&&me.task<0&&Input.GetMouseButton(0)&&me.cool<=0))op=Op.Attack;
@@ -296,6 +297,7 @@ public sealed partial class Shift : MonoBehaviour
         float t=Time.unscaledTime, night, twilight;
         bool title=!running||game.gathering;
         if(!title)FieldSounds(dt);
+        ShowFreight(title,t,dt);
         flare=Mathf.MoveTowards(flare,0,dt*2.85f);swipe=Mathf.MoveTowards(swipe,0,dt*3.35f);
         notice-=dt;
         if(title){
@@ -342,9 +344,14 @@ public sealed partial class Shift : MonoBehaviour
                 a.Act(0);a.Pose(t+i,0,i==0?0:1,false,false);
             } else {
                 a.root.position=was?V.Lerp(a.root.position,p.p,1-Mathf.Exp(-dt*23)):p.p;
-                a.root.rotation=Quaternion.Euler(0,p.yaw,0);
+                if(game.freight.Holds(i)){
+                    V dir=freightRoot.position-a.root.position;dir.y=0;
+                    if(dir.sqrMagnitude>.02f)a.root.rotation=Quaternion.Slerp(a.root.rotation,Quaternion.LookRotation(dir),1-Mathf.Exp(-dt*12f));
+                }else a.root.rotation=Quaternion.Euler(0,p.yaw,0);
                 a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&p.tool==0?Mathf.Min(1,p.cool*2):0);
                 a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0,p,game.Hands(i));
+                if(!p.Dead&&(game.freight.Holds(i)||p.task==game.FreightTask))
+                    a.CaseGrip(Handle(i,-1),Handle(i,1));
             }
         }
         UpdateDetail(title,dt);
@@ -392,6 +399,9 @@ public sealed partial class Shift : MonoBehaviour
             if(lockerLids[k].gameObject.activeSelf!=sealedBox)lockerLids[k].gameObject.SetActive(sealedBox);
         }
         if(!title){
+            if(game.freight.Available&&game.freight.lead<0&&me.Near(game.freight.centre,24)){
+                var c=game.freight.centre;Lamp(c.x+.36f,c.y+.69f,c.z,2.4f+.37f*Mathf.Sin(t*5));
+            }
             int nearCache=District.CampAt(me.p,35);
             if(nearCache>=0&&!game.Opened(nearCache)){
                 var c=District.Camps[nearCache];Lamp(c.x-.46f,c.y+1.05f,c.z+.127f,4.7f);

@@ -8,6 +8,7 @@ public sealed partial class Shift
 {
     bool probeRevoke,heardVoice,heardEcho;
     int frameOut;
+    bool haulStage,hostLift,leadLift,leadSignal,sawPair,sawCall,handedOff,leadSettled;
     readonly float[] tone=new float[SpeechCodec.Samples];
     string probeDir,probeRole;
     bool probing,probeDone,probeRelay,probeShot,probeReload;
@@ -73,7 +74,7 @@ public sealed partial class Shift
             ProbeEnd(rejected,error);return;
         }
         if(now-probeStart>45){
-            ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails}");return;
+            ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails} haul={haulStage} lead={game?.freight.lead} pair={sawPair} point={game?.freight.centre}");return;
         }
         if(!net.Ready||!net.RelayReady)return;
         if(probeRole=="reject"||probeRole=="extra"){ProbeEnd(false,"unexpected admission");return;}
@@ -114,6 +115,7 @@ public sealed partial class Shift
             game.gathering=false;sendAt=0;Show(ScreenMode.Play);
             Debug.Log("START crew="+n+" target="+game.target);
         }
+        if(haulStage){ProbeHaul();return;}
         if(n!=probeCount||game.target!=1900+650*(probeCount-1)){
             ProbeEnd(false,"state mismatch "+n+" target "+game.target);return;
         }
@@ -148,8 +150,48 @@ public sealed partial class Shift
         }
         if(!File.Exists(ProbePath(probeRole+".ready")))File.WriteAllText(ProbePath(probeRole+".ready"),"ready");
         if(Directory.GetFiles(probeDir,"*.ready").Length!=n)return;
-        if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<n-1)return;
-        ProbeEnd(true,$"seat={local} crew={n} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} {voice.ProbeDetails} ping={net.Ping}ms");
+        haulStage=true;
+        if(!client){
+            for(int i=0;i<2;i++){
+                var p=game.crew[i];
+                p.p=District.Ground(new Vector3(i==0?.875f:-.875f,0,20))+Vector3.up*.053f;
+                bodies[i].enabled=false;bodies[i].transform.position=p.p;bodies[i].enabled=true;
+                p.move=p.strafe=p.cool=p.fall=p.speed=0;
+            }
+            game.freight.centre=District.Ground(new Vector3(0,0,19))+Vector3.up*.395f;
+            game.map.PhysicsNear(game.crew);Physics.SyncTransforms();
+            sendAt=0;
+        }
+    }
+    void ProbeHaul(){
+        var m=game.freight;
+        if(m.centre.z>24)return;
+        sawPair|=m.lead==1&&m.mate==0;
+        sawCall|=game.crew[1]?.Calling==true;
+        if(m.Available){
+            if(local==1){
+                Op op=Op.None;
+                if(!leadSignal){op=Op.CallCrew;leadSignal=true;}
+                else if(!leadLift&&me.Calling){leadLift=true;op=Op.Use;}
+                if(m.Tandem&&m.centre.z<14&&!handedOff){handedOff=true;op=Op.DropCase;}
+                net.Send(0,Contract.Command(0,m.Tandem&&m.centre.z>12?1:0,m.Tandem?180:153,22,false,-1,op,leadLift&&!handedOff));
+            }
+            if(local==0){
+                Op op=Op.None;
+                if(!hostLift&&m.lead==1&&m.lift>=1){hostLift=true;op=Op.Use;}
+                if(sawPair&&m.lead==0&&game.InReceiving&&!leadSettled){op=Op.Use;leadSettled=true;}
+                game.InputFor(0,0,sawPair&&m.centre.z>8.6f?1:0,180,22,false,-1,op,hostLift);
+            }
+            return;
+        }
+        if(!sawCall||!sawPair||game.paid!=320||m.status!=Contract.Shipment.Credit){
+            ProbeEnd(false,$"freight mismatch pair={sawPair} beacon={sawCall} paid={game.paid}");return;
+        }
+        string flag=ProbePath(probeRole+".delivered");
+        if(!File.Exists(flag))File.WriteAllText(flag,"ok");
+        if(Directory.GetFiles(probeDir,"*.delivered").Length!=probeCount)return;
+        if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<probeCount-1)return;
+        ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} {voice.ProbeDetails} ping={net.Ping}ms tandem={sawPair} beacon={sawCall} paid={game.paid}");
     }
 }
 public sealed partial class Contract

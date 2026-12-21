@@ -346,6 +346,11 @@ public sealed class WorkerArt
         Reach(arms[0],mid-side);Reach(arms[1],mid+side);
     }
 
+    public void CaseGrip(V left,V right){
+        V a=body.InverseTransformPoint(left),b=body.InverseTransformPoint(right);
+        if(a.x>b.x)(a,b)=(b,a);
+        Reach(arms[0],a);Reach(arms[1],b);
+    }
     public void Act(float swing) => action=Mathf.Clamp01(swing);
 
     static readonly V grip=new V(0,-.469f,.195f);

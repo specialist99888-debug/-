@@ -180,7 +180,8 @@ public sealed partial class Shift
             Label(x+733,v,245,30,defs[i],17,Snow);
         }
         Label(x+312,y+612,313,31,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
-        Label(x+312,y+645,313,31,"V  Голос рядом    C  Рация",16,Teal);
+        Label(x+312,y+645,313,31,"V  Голос   C  Рация   Z  Сбор",16,Teal);
+        Label(x+630,y+625,355,36,"Ящик 17    /    E  Нести    G  Поставить",16,Gold);
         if(Btn(x,y+621,285,53,"Назад",true,"ESC"))Show(beforeHelp);
     }
     void Outcome()
