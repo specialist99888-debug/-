@@ -116,7 +116,7 @@ public sealed class PineAudio : IDisposable
 
     static float Radius(string id) => id switch {
         "shotgun" or "rifle" => 125, "ricochet" => 172, "roar" => 98, "saw" => 84, "thunder" => 190,
-        "growl" or "stride" or "crash" or "owl" or "poweroff" => 58,
+        "fell" or "growl" or "stride" or "crash" or "owl" or "poweroff" => 58,
         "grass" or "mud" or "metal" or "water" or "wood" => 17,
         "chop" or "pick" => 27, _ => 40
     };
@@ -176,7 +176,7 @@ public sealed class PineAudio : IDisposable
             At("ricochet",world.Heart);
             return;
         }
-        if (id=="chop" && listener!=null && listener.tool==0 && listener.task<0) Emit("swing",null,.41f);
+
         if (id=="hurt"||id=="screech"||id=="lure") urgency=2.4f;
         if (world!=null && listener!=null && (id=="screech" || id=="splash" || id=="lure")) {
             // Attack tells can arrive between snapshots. Prefer a matching live emitter,
@@ -207,7 +207,7 @@ public sealed class PineAudio : IDisposable
             var p=world.crew[i];
             if (p==null || p.Dead) { tracking[i]=false; continue; }
             bool mine=i==local;
-            int beat=(int)(p.progress/.52f);
+            int beat=Contract.WorkStrikes(p.progress);
             V? where=mine ? null : p.p+V.up;
             if (tracking[i]) {
                 // Step the actual displacement. Pushing against a wall or jumping makes no loop.
@@ -225,7 +225,8 @@ public sealed class PineAudio : IDisposable
                     if (p.cool>cooldown[i]+.13f && p.cool>.39f && p.tool==0)Emit("swing",where,.8f);
                     if (p.task>=0 && (lastTask[i]!=p.task || beat!=lastBeat[i])) {
                         int required=world.WorkTool(p.task);
-                        if(required>=0&&!world.Hands(i).Manual || lastTask[i]!=p.task)Emit(ToolCue(required),where,.73f);
+                        if(required>=0&&!world.Hands(i).Manual&&beat>0)Emit(ToolCue(required),where,.73f);
+                        else if(lastTask[i]!=p.task)Emit("cloth",where,.6f);
                     }
                 }
                 if(p.reload>0&&(p.tool==2||p.tool==3)){

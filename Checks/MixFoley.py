@@ -47,3 +47,5 @@ bake("bolt_0",layer(263459,1.445,1.63,1.87))
 bake("release_0",layer(151271,.285,.32,.82),layer(345070,.522,.22,.93,.6,.095))
 bake("lock_0",layer(500294,.405,.48,1.36),layer(263459,1.93,.286,1.05,.48,.035))
 bake("latch_0",layer(263459,1.42,1.04,2.35))
+# A cut pine creaks first. The crown reaches the ground about 1.93 seconds later.
+bake("fell_0",layer(515313,1.04,4.87,1.175,.94),layer(624150,0,.39,1.07,.42,.015))

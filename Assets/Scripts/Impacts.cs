@@ -44,7 +44,7 @@ public sealed partial class Shift
     }
     float chipsClock;
     void Sawdust(float dt,bool title){
-        if(title||game.sawTime<=.15f||game.sawTime>7.23f||!me.Near(District.Sites[0],28)){
+        if(title||game.sawTime<=.30f||game.sawTime>7.11f||!me.Near(District.Sites[0],28)){
             chipsClock=0;return;
         }
         // Local ballistic debris emitted where the moving log meets the teeth.
@@ -68,7 +68,8 @@ public sealed partial class Shift
         if(!title)for(int i=0;i<N;i++){
             var p=game.crew[i];
             if(p==null)continue;
-            bool beat=p.task!=lastTask[i]||(int)(lastStrike[i]/.52f)!=(int)(p.progress/.52f);
+            int count=Contract.WorkStrikes(p.progress);
+            bool beat=count>0&&(p.task!=lastTask[i]||Contract.WorkStrikes(lastStrike[i])<count);
             if(beat&&p.task>=0&&p.task<field.nodes.Count&&p.Near(me.p,20)){
                 var deposit=field.nodes[p.task];
                 if(deposit.kind==0||deposit.kind==3)BreakOff(p,deposit);

@@ -35,8 +35,8 @@ khenshom | [Foley - Cotton clothes rustling - Fabric movement sound.wav](https:/
 kyles | [branch breaking forest twig snap crunch.wav](https://freesound.org/people/kyles/sounds/452570/) | dirt, wet, snap, trap
 kyles | [branch break snap crunch nice.wav](https://freesound.org/people/kyles/sounds/452109/) | rustle, snap
 LegitCheese | [Soft-Notifications - Bell - Ding-Dong.mp3](https://freesound.org/people/LegitCheese/sounds/571513/) | flash, loot, sale, upgrade, win
-markdalderup | [snapped wood](https://freesound.org/people/markdalderup/sounds/624150/) | crash
-matt_beer | [timber tree falling 1](https://freesound.org/people/matt_beer/sounds/515313/) | crash
+markdalderup | [snapped wood](https://freesound.org/people/markdalderup/sounds/624150/) | crash, fell
+matt_beer | [timber tree falling 1](https://freesound.org/people/matt_beer/sounds/515313/) | crash, fell
 megashroom | [Circular Saw 01 170501_1491.wav](https://freesound.org/people/megashroom/sounds/390713/) | blade, saw
 metrostock99 | [CHAIN & LOCK ON FENCE SOUND.wav](https://freesound.org/people/metrostock99/sounds/345070/) | loot, brass, release, repair, sale, trap
 Mihacappy | [wrench_impacts.wav](https://freesound.org/people/Mihacappy/sounds/835174/) | repair

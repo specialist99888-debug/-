@@ -74,7 +74,7 @@ public sealed partial class Contract
         }
         if(work<hits.Length&&p.cargo>=p.Capacity){Tell(id,"Рюкзак полон • К терминалу");return;}
         p.task=work;p.progress=0;p.holding=true;p.scoped=false;p.actionTime=0;
-        Tell(id,"",PineAudio.ToolCue(need));
+        if(need<0||Hands(id).Manual)Tell(id,"","cloth");
     }
     void Work(int id,Crew p,float dt)
     {
@@ -88,10 +88,10 @@ public sealed partial class Contract
         if(!p.holding||!inRange||required>=0&&required!=p.tool||p.Dead||p.speed>.1f){
             p.task=-1;p.progress=0;return;
         }
-        int beat=(int)(p.progress/.52f);
+        int beat=WorkStrikes(p.progress);
         p.progress+=dt;
         if(p.progress<Duration(work)){
-            if(required>=0&&!Hands(id).Manual&&(int)(p.progress/.52f)!=beat)Tell(id,"",PineAudio.ToolCue(required));
+            if(required>=0&&!Hands(id).Manual&&WorkStrikes(p.progress)!=beat)Tell(id,"",PineAudio.ToolCue(required));
             return;
         }
         p.task=-1;p.progress=0;p.cool=.33f;
@@ -99,7 +99,7 @@ public sealed partial class Contract
         if(work>=FirstLocker){Salvage(id,p,work-FirstLocker);return;}
         if(resource){
             if(p.cargo>=p.Capacity)return;
-            hits[work]=0;
+            hits[work]=0;map.Harvest(work);
             int k=map.nodes[work].kind;
             int reward=Price(k);
             p.cargo++;p.haul+=reward;p.load[k]++;
@@ -141,7 +141,7 @@ public sealed partial class Contract
         p.cool=p.tool==0?.52f:p.tool==2?GunTiming.Pump:GunTiming.Bolt;
         p.cycling=p.tool==2||p.tool==3;
         if(p.cycling){FireRound(p,id);return;}
-        Tell(id,"","chop");
+        Tell(id,"","swing");
         if(ShootHorror(p,id)||!hunting)return;
         V ray=Heart-AtEyes(p);
         float dist=ray.magnitude, depth=V.Dot(p.Aim,ray);

@@ -67,7 +67,7 @@ public sealed partial class Contract
         hits=new byte[map.nodes.Count];
         ResetLoot();InitHorrors();
     }
-    void ResetLoot(){for(int i=0;i<hits.Length;i++)hits[i]=(byte)map.nodes[i].Hits;}
+    void ResetLoot(){for(int i=0;i<hits.Length;i++)hits[i]=(byte)map.nodes[i].Hits;map.SyncHarvest(hits);}
     public static float Flat(V d)=>Mathf.Sqrt(d.x*d.x+d.z*d.z);
     public void Add(int i,string user)
     {

@@ -197,10 +197,17 @@ public sealed partial class Shift
             Active(shedDoors[i],title||!game.Unlocked(i));Active(vault[i],title||!game.Emptied(i));
         }
         float cycle=title||game.sawTime==0?0:1-game.sawTime/9;
-        logFeed.position=District.Sites[0]+Pt(-11.87f+6.04f*cycle,1.68f,1.81f);
-        Active(logFeed,title||!game.sawReady);
-        Active(cutBoards,!title&&(game.sawReady||cycle>.24f));
-        cutBoards.localScale=Pt(cycle==0?1:Mathf.InverseLerp(.2f,1,cycle),1,1);
+        // Crop the log behind the blade as the cut boards move onto the outrun.
+        // Both bottom faces sit on the same row of rollers.
+        float edge=-11.87f+6.04f*cycle;
+        float remains=Mathf.Clamp01((-6.012f-edge)/4.55f);
+        float boardsOut=title?0:game.sawReady?1:Mathf.InverseLerp(.211f,.975f,cycle);
+        logFeed.position=District.Sites[0]+Pt(edge,1.701f,1.81f);
+        logFeed.localScale=Pt(Mathf.Max(.001f,remains),1,1);
+        Active(logFeed,(title||!game.sawReady)&&remains>.009f);
+        Active(cutBoards,boardsOut>.01f);
+        cutBoards.position=District.Sites[0]+Pt(-5.96f+1.775f*boardsOut,1.43f,1.89f);
+        cutBoards.localScale=Pt(Mathf.Max(.001f,boardsOut),1,1);
         for(int i=0;i<8;i++){
             int site=Contract.Area(i);
             bool show=title||!game.Perk(site)||i==0;

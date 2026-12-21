@@ -68,6 +68,8 @@ public sealed partial class Contract
             >=9 and <15=>new Vector3(.76f,1.37f,-.31f),_=>Vector3.up });
     }
     public static float LeverPhase(float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(.31f,.68f,t));
+    // Shared contact instant for the sound, splinters and animated tool.
+    public static int WorkStrikes(float seconds)=>Mathf.FloorToInt((seconds+.27f)/.52f);
     public static float WorkBeat(float seconds){
         float t=Mathf.Repeat(seconds,.52f)/.52f;
         return Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.48f,t))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.53f,1,t)));

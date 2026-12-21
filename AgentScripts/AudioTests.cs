@@ -33,7 +33,7 @@ public static class AudioTests
             "grass wood water metal mud cloth chop pick wrench tap sample swing "+
             "stride growl roar splash screech rustle snap whisper lure hurt breath pant owl "+
             "shotgun rifle pump bolt shell wet brass dirt release lock latch ricochet flash click loot sale upgrade bell dawn loss win horn saw poweroff "+
-            "trap repair crash thunder").Split(' '))
+            "trap repair crash fell thunder").Split(' '))
             Check(ids.ContainsKey(id),"missing "+id);
         foreach (string id in "grass wood metal mud water stride roar growl chop pick wrench tap sample shotgun rifle shell wet brass dirt".Split(' '))
             Check(ids[id]>=3,"too few variations for "+id);

@@ -13,6 +13,12 @@ public sealed partial class ResinField
         public V p;
         public int kind;
         public Transform art;
+        internal Transform crown,stump;
+        internal BoxCollider trunk;
+        internal V axis;
+        internal float age=-1,stop;
+        internal int lastSeen=-1;
+        internal bool planted;
         public int Hits=>1;
     }
     public static readonly string[] Names={"Дрова","Живая смола","Детали","Чёрная смола","Биопроба"};
@@ -151,6 +157,8 @@ public sealed partial class ResinField
         var g=solidScratch;g.Reset();
         Surface(q,g,true,null);
         Forest(q,g,true,false);
+        if(points.TryGetValue(q,out var local))foreach(int id in local)
+            if(nodes[id].kind==0)TimberCollider(t,id);
         g.Collider(t);
         return true;
     }
@@ -194,11 +202,20 @@ public sealed partial class ResinField
             foreach(int slot in ids){
                 var t=nodes[slot].art;bool active=hits==null||hits[slot]>0;
                 if(t&&t.gameObject.activeSelf!=active)t.gameObject.SetActive(active);
+                var d=nodes[slot];
+                if(d.kind==0&&(d.lastSeen!=(active?1:0)||d.age>=0||d.planted)){
+                    CutPose(d,slot,active,dt);d.planted=false;
+                }
             }
         }
     }
     void Unload(Cell key){
-        if(points.TryGetValue(key,out var ids))foreach(int i in ids)nodes[i].art=null;
+        if(points.TryGetValue(key,out var ids))foreach(int i in ids){
+            var d=nodes[i];
+            d.art=d.crown=d.stump=null;
+            // Do not resume a stale falling animation after a trip across the map.
+            d.age=-1;d.lastSeen=-1;
+        }
         Clear(view[key].root);
     }
     void LoadNext(){
@@ -225,6 +242,7 @@ public sealed partial class ResinField
         if(points.TryGetValue(q,out var ids))foreach(int id in ids){
             var d=nodes[id];
             d.art=harvest[d.kind].Make(t,Names[d.kind]);d.art.position=d.p;
+            if(d.kind==0){PlantTimber(t,d,id,task.detailed);d.planted=true;}
             if(d.kind==1||d.kind==3)d.art.localRotation=Quaternion.Euler(0,(id*137)%90,0);
         }
     }
@@ -281,7 +299,7 @@ public sealed partial class ResinField
                 if(physics)g.Box(n.p+up*.28f,new V(1.19f,.675f,1.06f),"453947");
                 else Outposts.StoneBed(g,n.p,1);
             }
-            if(n.kind>=2)continue;
+            if(n.kind!=1)continue;
             if(physics)g.Box(n.p+up*2.7f,new V(.94f,6,.94f),"554444");
             else g.Stamp(trees[detailed?0:1,0,k%Variants],n.p-up*.15f,1,Quaternion.identity);
         }

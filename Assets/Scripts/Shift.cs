@@ -94,6 +94,7 @@ public sealed partial class Shift : MonoBehaviour
         hands=new HandArt(eye.transform);
         InitImpacts();
         sound=new PineAudio(transform);
+        field.Timber=at=>sound.At("fell",at,1.08f);
         Physics.SyncTransforms();Show(ScreenMode.Title);
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
         if(ProbeInit())return;
@@ -166,7 +167,7 @@ public sealed partial class Shift : MonoBehaviour
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
         else if(clip=="poweroff")sound.At(clip,Contract.Engine);
         else if(!string.IsNullOrEmpty(clip))sound.Play(clip);
-        if(clip is "chop" or "pick" or "tap" or "wrench" or "sample" or "loot")swipe=1;
+        if(clip=="swing"||clip=="chop"&&me!=null&&me.task<0)swipe=1;
         if(clip=="flash")flare=1;
     }
     void Receive(int id,byte[] payload)
