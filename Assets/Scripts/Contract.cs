@@ -21,6 +21,12 @@ public sealed partial class Contract
         public int tool,weapon,ammo,flashes=3,cargo,haul,timber,tar;
         public bool beam,pack,shellGun,longGun,scoped,holding;
         public float progress,reload,signal,receiver;
+        public bool cycling;
+        public int reloadCount,reloadStart;
+        public float ReloadDuration=>GunTiming.Duration(tool,reloadCount,reloadStart);
+        public float ReloadAge=>ReloadDuration-reload;
+        public float ShotAge=>cycling?(tool==2?GunTiming.Pump:GunTiming.Bolt)-cool:-1;
+        public bool ThroughScope=>scoped&&(!cycling||ShotAge<.12f||cool<.24f);
         public int task=-1,tube,mag,rounds,premiumWood;
         public byte[] load=new byte[5];
         public int Loaded=>tool==3?mag:tube;
@@ -107,8 +113,8 @@ public sealed partial class Contract
             cash-=cost;
             switch(op){
                 case ActionId.Deposit:paid+=cost;News("Взнос принят   +"+cost+" кр.","sale");return;
-                case ActionId.Gun:p.shellGun=true;p.weapon=p.tool=2;p.ammo=12;p.tube=6;p.reload=0;break;
-                case ActionId.Rifle:p.longGun=true;p.weapon=p.tool=3;p.rounds=15;p.mag=5;p.reload=0;break;
+                case ActionId.Gun:p.shellGun=true;p.weapon=p.tool=2;p.ammo=12;p.tube=6;p.reload=0;p.cycling=false;break;
+                case ActionId.Rifle:p.longGun=true;p.weapon=p.tool=3;p.rounds=15;p.mag=5;p.reload=0;p.cycling=false;break;
                 case ActionId.Ammo:if(p.shellGun)p.ammo+=12;if(p.longGun)p.rounds+=8;break;
                 case ActionId.Cells:p.flashes+=3;break;
                 case ActionId.Flood:flood=true;charging=false;break;
@@ -201,13 +207,10 @@ public sealed partial class Contract
             var p=crew[i]; if(p==null)continue;
             p.cool-=dt;p.blind-=dt;p.panic-=dt;
             p.signal=Mathf.Max(0,p.signal-dt);p.receiver=Mathf.Max(0,p.receiver-dt);
-            if(p.Dead){p.speed=0;p.task=-1;p.scoped=false;p.reload=0;continue;}
+            if(p.Dead){p.speed=0;p.task=-1;p.scoped=false;p.reload=0;p.cycling=false;continue;}
             p.sprint&=!Knocked(i);
-            if(p.reload>0&&(p.reload=Mathf.Max(0,p.reload-dt))==0){
-                if(p.tool==3)p.mag=Mathf.Min(p.rounds,5);
-                if(p.tool==2)p.tube=Mathf.Min(p.ammo,6);
-                Tell(i,"","click");
-            }
+            if(p.cool<=0)p.cycling=false;
+            StepReload(p,dt);
             var body=bodies[i];
             float water=District.Depth(p.p);
             bool running=p.sprint&&p.stamina>1&&p.cold<=0&&!p.scoped&&water<.28f;

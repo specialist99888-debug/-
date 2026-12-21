@@ -17,7 +17,7 @@ Anya_Media | [Forest, light rain.wav](https://freesound.org/people/Anya_Media/so
 aust_paul | [bullet ricochet.wav](https://freesound.org/people/aust_paul/sounds/30932/) | ricochet
 BehanSean | [heavy breathing.wav](https://freesound.org/people/BehanSean/sounds/422342/) | pant
 BlondPanda | [Rolling_Distant_Thunder_In_Heavy_Rain_06](https://freesound.org/people/BlondPanda/sounds/778374/) | thunder
-Bratish | [Shotgun Reload](https://freesound.org/people/Bratish/sounds/500294/) | flash, pump, shotgun
+Bratish | [Shotgun Reload](https://freesound.org/people/Bratish/sounds/500294/) | flash, pump, lock
 celldroid | [Bear Angry Growl](https://freesound.org/people/celldroid/sounds/763026/) | growl, roar
 Clueless79 | [Shotgun 02.wav](https://freesound.org/people/Clueless79/sounds/544676/) | shotgun
 ecfike | [Monster Short Roar.wav](https://freesound.org/people/ecfike/sounds/132874/) | roar
@@ -29,27 +29,27 @@ florianreichelt | [a loud gunshot in the woods](https://freesound.org/people/flo
 Garuda1982 | [large diesel emergency generator is running](https://freesound.org/people/Garuda1982/sounds/606933/) | engine
 geoneo0 | [Four_Voices_Whispering_6_wEcho.wav](https://freesound.org/people/geoneo0/sounds/193818/) | lure, whisper
 greysound | [Clark's Tower Ambience 1 RX.wav](https://freesound.org/people/greysound/sounds/547923/) | dawn, day
-houbi-game | [ratchet_wrench.mp3](https://freesound.org/people/houbi-game/sounds/696599/) | pump, repair, wrench
+houbi-game | [ratchet_wrench.mp3](https://freesound.org/people/houbi-game/sounds/696599/) | repair, wrench
 ibbie | [Tawny Owls in Woodland with Campfire](https://freesound.org/people/ibbie/sounds/684997/) | owl
 khenshom | [Foley - Cotton clothes rustling - Fabric movement sound.wav](https://freesound.org/people/khenshom/sounds/481075/) | cloth, loot, rustle
-kyles | [branch breaking forest twig snap crunch.wav](https://freesound.org/people/kyles/sounds/452570/) | snap, trap
+kyles | [branch breaking forest twig snap crunch.wav](https://freesound.org/people/kyles/sounds/452570/) | dirt, wet, snap, trap
 kyles | [branch break snap crunch nice.wav](https://freesound.org/people/kyles/sounds/452109/) | rustle, snap
 LegitCheese | [Soft-Notifications - Bell - Ding-Dong.mp3](https://freesound.org/people/LegitCheese/sounds/571513/) | flash, loot, sale, upgrade, win
 markdalderup | [snapped wood](https://freesound.org/people/markdalderup/sounds/624150/) | crash
 matt_beer | [timber tree falling 1](https://freesound.org/people/matt_beer/sounds/515313/) | crash
 megashroom | [Circular Saw 01 170501_1491.wav](https://freesound.org/people/megashroom/sounds/390713/) | blade, saw
-metrostock99 | [CHAIN & LOCK ON FENCE SOUND.wav](https://freesound.org/people/metrostock99/sounds/345070/) | loot, pump, repair, sale, trap
+metrostock99 | [CHAIN & LOCK ON FENCE SOUND.wav](https://freesound.org/people/metrostock99/sounds/345070/) | loot, brass, release, repair, sale, trap
 Mihacappy | [wrench_impacts.wav](https://freesound.org/people/Mihacappy/sounds/835174/) | repair
 mitchanary | [lever_chains14.wav](https://freesound.org/people/mitchanary/sounds/506146/) | upgrade
 MrFossy | [Voice_AdultMale_PainGrunts_09.wav](https://freesound.org/people/MrFossy/sounds/547209/) | hurt
 NicknameLarry | [Scary Monster Roar #2](https://freesound.org/people/NicknameLarry/sounds/489901/) | screech
 NicknameLarry | [Eerie SFX](https://freesound.org/people/NicknameLarry/sounds/511216/) | loss
-Nox_Sound | [Footsteps_Walk.wav](https://freesound.org/people/Nox_Sound/sounds/490951/) | mud
-qubodup | [Waboba Moon Ball Water Splash 8](https://freesound.org/people/qubodup/sounds/867463/) | splash, tap
+Nox_Sound | [Footsteps_Walk.wav](https://freesound.org/people/Nox_Sound/sounds/490951/) | mud, dirt
+qubodup | [Waboba Moon Ball Water Splash 8](https://freesound.org/people/qubodup/sounds/867463/) | splash, tap, wet
 Qvantor | [Morse Code SOS](https://freesound.org/people/Qvantor/sounds/883523/) | lure
 Qvantor | [Generator Running Loop](https://freesound.org/people/Qvantor/sounds/883870/) | generator
-rammbostein | [Mosin Nagant Bolt (fast).wav](https://freesound.org/people/rammbostein/sounds/267895/) | rifle
-rammbostein | [Mosin Nagant Bolt.wav](https://freesound.org/people/rammbostein/sounds/263459/) | bolt
+rammbostein | [Mosin Nagant Bolt (fast).wav](https://freesound.org/people/rammbostein/sounds/267895/) | исходная версия 0.3
+rammbostein | [Mosin Nagant Bolt.wav](https://freesound.org/people/rammbostein/sounds/263459/) | bolt, shell, lock, latch
 randbsoundbites | [Heavy breathing](https://freesound.org/people/randbsoundbites/sounds/844287/) | breath
 ReadeOnly | [engine2_down.wav](https://freesound.org/people/ReadeOnly/sounds/186938/) | loss, poweroff
 rozhkovkirill | [Night forest 3](https://freesound.org/people/rozhkovkirill/sounds/808690/) | night
@@ -63,13 +63,15 @@ sound368 | [Water Stream 2](https://freesound.org/people/sound368/sounds/786172/
 Soundburst | [Fox Screams](https://freesound.org/people/Soundburst/sounds/634005/) | screech
 SoundCollectah | [wood breaking.aiff](https://freesound.org/people/SoundCollectah/sounds/109359/) | crash, stride
 Tesseract31246 | [Beast growl](https://freesound.org/people/Tesseract31246/sounds/796440/) | growl
-timgormly | [Metal Lever 1.aif](https://freesound.org/people/timgormly/sounds/151271/) | click, repair, saw, trap
+timgormly | [Metal Lever 1.aif](https://freesound.org/people/timgormly/sounds/151271/) | shell, release, click, repair, saw, trap
 tonsil5 | [Grunt1 - Death Pain.wav](https://freesound.org/people/tonsil5/sounds/416839/) | hurt
 vero.marengere | [Water Splash in Lake 05.wav](https://freesound.org/people/vero.marengere/sounds/524524/) | tap
 vibe_crc | [water_splash_10shots.wav](https://freesound.org/people/vibe_crc/sounds/50623/) | sample
 VKProduktion | [Waterfall 02 (loop).MP3](https://freesound.org/people/VKProduktion/sounds/215711/) | dam
 vquesada | [McCathran Hall Bell.mp3](https://freesound.org/people/vquesada/sounds/489515/) | bell, dawn, horn, win
 wavecal22 | [Wood Chop 9.wav](https://freesound.org/people/wavecal22/sounds/537434/) | chop
-xkeril | [Footsteps on slush](https://freesound.org/people/xkeril/sounds/611278/) | splash, water
+xkeril | [Footsteps on slush](https://freesound.org/people/xkeril/sounds/611278/) | splash, water, wet
 xkeril | [Axe chopping wood](https://freesound.org/people/xkeril/sounds/753925/) | chop
 xtahionx | [circular_saw](https://freesound.org/people/xtahionx/sounds/238035/) | rip
+
+В версии 0.4 выстрел, перезарядка, попадание и падение гильзы звучат отдельно. Для повторной обработки этих записей запустите `python Checks/MixFoley.py ПАПКА` из корня проекта с установленными NumPy и FFmpeg. В папке нужны исходные CC0 MP3 из таблицы с именем по номеру Freesound. Готовые OGG хранятся в проекте, для сборки этот шаг не нужен.

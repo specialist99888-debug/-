@@ -95,6 +95,7 @@ public static class ContractTests
             Supply();
             Crew();
             Equipment();
+            Reports();
             Combat();
             Stations();
             Wipe();
@@ -330,6 +331,36 @@ public static class ContractTests
                 player.haul+game.crew[1].haul==65&&player.cargo+game.crew[1].cargo==1,"one harvest for two workers");
         }
 
+        void Reports(){
+            Start();Place(V.zero);
+            player.shellGun=player.longGun=true;player.tool=2;player.ammo=10;player.tube=0;
+            Act(Op.Reload);Tick(14);
+            Check(player.tube==0&&player.reload>0,"no shell before it seats");
+            Tick(2);Check(player.tube==1&&player.ammo==10,"one shell not all six");
+            Tick(12);Check(player.tube==2,"second shell");
+            Input(3);Check(player.tube==2&&player.ammo==10&&player.reload==0,"switch keeps the two shells");
+            Input(2,Op.Reload);Tick(16);
+            Check(player.tube==3&&player.reload>0,"resume at current count");
+            Contract.Volley report=null;game.Shot=v=>report=v;
+            player.pitch=31;Act(Op.Attack);
+            Check(report!=null&&report.impacts.Length==9&&player.ammo==9&&player.tube==2&&player.reload==0,"cancel to fire");
+            var bytes=report.Pack();
+            using var reader=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes));
+            Check(reader.ReadByte()==3&&bytes.Length==159,"bounded shot event");
+            var copy=Contract.Volley.Decode(reader);
+            for(int i=0;i<9;i++){
+                var hit=copy.impacts[i];
+                Check(hit.surface==Contract.Contact.Soil&&Mathf.Abs(hit.point.y)<.13f&&
+                      V.Distance(hit.point,report.impacts[i].point)<.001f&&hit.normal.y>.95f,"ground pellet "+i);
+                if(i!=0)Check(V.Distance(hit.point,copy.impacts[0].point)>.01f,"separate directional ray "+i);
+            }
+            Tick(20);Input(3);player.mag=2;player.rounds=5;player.pitch=31;
+            Act(Op.Attack);Check(report.weapon==3&&report.impacts.Length==1&&report.impacts[0].surface==Contract.Contact.Soil,"single rifle contact");
+            Act(Op.Reload);Tick(46);Check(player.mag==1&&player.reload>0,"no instant magazine");
+            Tick(10);Check(player.mag==4&&player.reload>0,"magazine seats before bolt");
+            Tick(20);Check(!player.cycling&&player.reload==0,"safely locked");
+        }
+
         void Equipment()
         {
             Start();
@@ -356,7 +387,7 @@ public static class ContractTests
             Act(Op.Attack);
             Check(!player.scoped&&player.tube==5&&player.ammo==11&&player.cool>.8f,"shotgun cooldown");
             Act(Op.Reload);
-            Check(Close(player.reload,2.45f),"shotgun reload duration");
+            Check(Close(player.reload,2.025f)&&player.reloadCount==1,"one shell queued after current pump");
             Tick(20);
             Act(Op.Attack);
             Check(player.tube==5&&player.reload>0,"cannot fire during shotgun reload");
@@ -365,12 +396,12 @@ public static class ContractTests
             Input(3,Op.Attack,aim:true);
             Check(player.scoped&&player.mag==4&&player.rounds==14&&player.cool>1.3f,"scoped bolt action");
             Input(3,Op.Reload);
-            Check(Close(player.reload,1.75f)&&!player.scoped,"rifle reload duration");
+            Check(Close(player.reload,3.76f)&&!player.scoped,"magazine change waits for preceding bolt cycle");
             Tick(5);
             Input(2);
             Check(player.reload==0&&player.tube==6&&player.mag==4,"switch cancels reload");
             Input(3,Op.Reload);
-            Tick(36);
+            Tick(52);
             Check(player.reload==0&&player.mag==5&&player.rounds==14&&player.ammo==11,"rifle magazine reload");
             for(int i=0;i<5;i++){
                 Act(Op.Attack);
@@ -378,14 +409,14 @@ public static class ContractTests
             }
             Act(Op.Attack);
             Check(player.reload>0&&player.mag==0&&player.rounds==9,"empty click starts reload");
-            Tick(36);
+            Tick(52);
             Check(player.mag==5&&player.rounds==9,"automatic reload");
             for(int i=0;i<5;i++){
                 Act(Op.Attack);
                 Tick(28);
             }
             Act(Op.Reload);
-            Tick(36);
+            Tick(52);
             Check(player.mag==4&&player.rounds==4,"partial magazine with last rounds");
             for(int i=0;i<4;i++){
                 Act(Op.Attack);
@@ -471,6 +502,9 @@ public static class ContractTests
             Check(game.stun>0,"trophy shot has a fresh exposure");
             Aim(Op.Attack,true);
             Check(!game.hunting&&game.kills==1&&game.cash==900,"one trophy for a kill");
+            Check(game.BearVisible&&game.bearFall>12&&game.stun==0,"dead bear settles into a corpse");
+            Tick(41);
+            Check(game.BearVisible&&!game.hunting&&game.bearFall<11.1f,"bear cannot attack after death");
             Dawn();
             game.time=Contract.Dusk-.01f;
             Tick(1);

@@ -4,7 +4,7 @@ using UnityEngine;
 using static ShiftArt;
 
 /// <summary>Upright stalking and a shoulder-led gallop share a single articulated rig.</summary>
-public sealed class BearArt
+public sealed partial class BearArt
 {
     public Transform root;
     readonly Transform chest, head, jaw, heart;

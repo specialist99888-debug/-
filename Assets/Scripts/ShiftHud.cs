@@ -61,7 +61,7 @@ public sealed partial class Shift
         float mx=W/2,my=H/2;
         bool depart=game.state==End.Evacuation;
         float left=depart?Contract.Boarding-game.time:(game.night?Contract.Length:Contract.Dusk)-game.time;
-        if(me.scoped&&!me.Dead)Sight();
+        if(me.ThroughScope&&!me.Dead)Sight();
         if(me.panic>0)RectFill(0,0,W,H,new Color(.96f,.03f,.02f,me.panic*.34f));
         if(flare>0)RectFill(0,0,W,H,new Color(1,.89f,.66f,flare*.43f));
         if(!me.Dead){
@@ -71,7 +71,7 @@ public sealed partial class Shift
             }
             RectFill(mx-1,my-1,2,2,Snow);
         }
-        bool quiet=!me.scoped;
+        bool quiet=!me.ThroughScope;
         bool camp=Contract.InCamp(me);
         if(quiet){
             RectFill(22,20,256,47,Ink,6);
@@ -160,7 +160,9 @@ public sealed partial class Shift
             int need=job>=0?Contract.JobTool(job,game.stations[job]):ResinField.Tool[k];
             hint=job>=0?Contract.Jobs[job,game.stations[job]]:ResinField.Names[k]+"    "+game.Price(k)+" кр.";
             extra=need<0||me.tool==need?"Удерживайте E стоя на месте":"["+ (need+1)+"]    "+ResinField.Gear[need]+"     /     удерживайте E";
-        } else if(me.reload>0)hint="Перезарядка…";
+        } else if(me.reload>0)hint=me.tool==2?
+            "Зарядка   "+me.tube+" / 6"+(me.tube>me.reloadStart?"     ЛКМ   Выстрел":""):
+            (me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона");
         else if((me.tool==2||me.tool==3)&&me.Loaded==0)hint=me.Stock==0?"Патроны закончились":"R    Перезарядить";
         if(hint!=""&&quiet){
             RectFill(mx-242,my+86,484,extra==""?46:84,Ink,7);
@@ -193,7 +195,16 @@ public sealed partial class Shift
             Label(x+1,y+47,50,24,(i+1).ToString(),15,selected?Gold:Snow,1);
         }
         }
-        if(!me.Dead&&me.scoped){
+        if(hitMarker>0&&!me.Dead){
+            float k=1-hitMarker/.18f;
+            Color hit=flesh?Coral:Gold;hit.a=Mathf.Clamp01(1.44f-1.42f*k);
+            for(int j=0;j<4;j++){
+                float angle=45+j*90,a=angle*Mathf.Deg2Rad;
+                float r=9+7*k;
+                Line(mx+Mathf.Cos(a)*r,my+Mathf.Sin(a)*r,9,2,angle,hit);
+            }
+        }
+        if(!me.Dead&&me.ThroughScope){
             Line(mx-144,my,125,2,0,Ink);Line(mx+19,my,125,2,0,Ink);
             Line(mx,my-144,125,2,90,Ink);Line(mx,my+19,125,2,90,Ink);
             RectFill(mx-2,my-2,4,4,Coral,2);

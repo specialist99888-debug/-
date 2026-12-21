@@ -124,14 +124,14 @@ public sealed partial class Contract
     }
     void WriteControl(BinaryWriter writer)
     {
-        writer.Write(bearPace);writer.Write(rushing);writer.Write(departure);
+        writer.Write(bearPace);writer.Write(rushing);writer.Write(departure);writer.Write(bearFall);
         for(int i=0;i<Limit;i++)
             writer.Write((byte)((Knocked(i)?1:0)|(Dragged(i)?2:0)|(Dimmed(i)?4:0)));
     }
     void ReadControl(BinaryReader reader)
     {
-        bearPace=reader.ReadSingle();rushing=reader.ReadBoolean();departure=reader.ReadSingle();
-        if(!(bearPace>=0&&bearPace<=1&&departure>=0&&departure<=12))
+        bearPace=reader.ReadSingle();rushing=reader.ReadBoolean();departure=reader.ReadSingle();bearFall=reader.ReadSingle();
+        if(!(bearPace>=0&&bearPace<=1&&departure>=0&&departure<=12&&bearFall>=0&&bearFall<=BearFallDuration))
             throw new InvalidDataException("Поза Хозяина вне диапазона");
         for(int i=0;i<Limit;i++){
             int flags=reader.ReadByte();

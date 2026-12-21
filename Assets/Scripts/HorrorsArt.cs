@@ -80,7 +80,8 @@ public sealed partial class Contract
             bool walking=h.mode==Hunt.Chase||h.mode==Hunt.Retreat||rushing;
             bool brace=h.mode==Hunt.Brace,blind=h.mode==Hunt.Blind;
             bool still=h.mode==Hunt.Listen&&h.species==Species.Watcher;
-            float fall=h.mode==Hunt.Collapse?Mathf.SmoothStep(0,1,1-h.left/1.35f):0;
+            if(h.mode==Hunt.Collapse){Collapse(h,start);return;}
+            dying=false;
             float sink=h.mode==Hunt.Surface?Mathf.SmoothStep(0,1,h.left/1.35f):
                 h.mode==Hunt.Retreat?Mathf.Clamp01(1-h.left):0;
             float attack=rushing?1:h.mode==Hunt.Recover?Mathf.InverseLerp(2.4f,2.7f,h.left):
@@ -93,9 +94,9 @@ public sealed partial class Contract
             float wave=Mathf.Sin(stride)*walk;
             float breathing=Mathf.Sin(t*2.7f);
             float drift=still?0:.05f*breathing+Mathf.Abs(wave)*.13f;
-            V destination=h.pos-Y*(sink*(h.species==Species.Drowned?2f:1.55f)*pivot+fall*.4f*pivot);
+            V destination=h.pos-Y*(sink*(h.species==Species.Drowned?2f:1.55f)*pivot);
             root.position=start?destination:V.Lerp(root.position,destination,1-Mathf.Exp(-dt*29));
-            Q rotation=Q.Euler(-fall*78,h.yaw,fall*49);
+            Q rotation=Q.Euler(0,h.yaw,0);
             root.rotation=start?rotation:Q.Slerp(root.rotation,rotation,1-Mathf.Exp(-dt*19));
             torso.localPosition=new V(0,pivot+drift-.15f*tense,.28f*strike);
             torso.localRotation=Q.Euler(13*strike-14*shock,6*wave,shock*Mathf.Sin(22*t)*6);
@@ -131,7 +132,7 @@ public sealed partial class Contract
                     wake.localScale=V.one*(.84f+.22f*Mathf.Sin(t*4.1f)+walk*.19f);
                     wake.localPosition=Y*(District.Depth(h.pos)+.044f+sink*2*pivot);
                     wake.localRotation=Q.Euler(0,t*44-h.yaw,0);
-                    if(wake.gameObject.activeSelf!=(fall<=0))wake.gameObject.SetActive(fall<=0);
+                    if(!wake.gameObject.activeSelf)wake.gameObject.SetActive(true);
                     break;
                 case Species.Mimic:
                     float split=Mathf.Max(tense,strike,shock);

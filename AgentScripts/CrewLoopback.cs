@@ -331,7 +331,7 @@ public static class CrewLoopback
             Submit(3,Op.Reload);
             Tick(12);
             Confirm("reloading",c=>!c.crew[3].scoped && c.crew[3].reload>0 && c.crew[3].mag==4);
-            Tick(28);
+            Tick(69);
             Confirm("reloaded",c=>c.crew[3].reload==0 && c.crew[3].mag==5 && c.crew[3].rounds==14);
 
             // Skip the day wait, not the transition. Place the bear in clear view of two shooters.

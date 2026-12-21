@@ -10,9 +10,7 @@ public sealed partial class Shift
     readonly int[] lastTask=new int[N];
 
     readonly System.Random scatter=new System.Random(1717);
-    Transform muzzleStar;
     int splinter,shard;
-    float gunBurst;
     float Range(float a,float b)=>a+(float)scatter.NextDouble()*(b-a);
     void InitImpacts()
     {
@@ -27,18 +25,8 @@ public sealed partial class Shift
             splinters[i]=g.Make(fx,timber?"Щепа":"Кристалл");
             splinters[i].gameObject.SetActive(false);
         }
-        var burst=new Geo();
-        for(int i=0;i<8;i++){
-            var axis=Quaternion.AngleAxis(i*45,V.forward);
-            burst.Tri(V.zero,axis*new V(.012f,.012f,0),axis*new V(0,Range(.031f,.062f),.055f),"!ffb028");
-            burst.Tri(V.zero,axis*new V(-.009f,.01f,0),axis*new V(.004f,.027f,.062f),"!fffddb");
-        }
-        muzzleStar=burst.Make(fx,"Порох");
-        muzzleStar.gameObject.SetActive(false);
-    }
-    void Impact(string clip)
-    {
-        if(clip=="shotgun"||clip=="rifle")gunBurst=.068f;
+        InitBlood(fx);
+        InitFireFX(fx);
     }
     void BreakOff(Contract.Crew worker,ResinField.Deposit deposit)
     {
@@ -75,13 +63,8 @@ public sealed partial class Shift
     void UpdateImpacts(float dt,bool title)
     {
         Sawdust(dt,title);
-        bool muzzle=!title&&gunBurst>0&&!me.scoped&&!me.Dead&&(me.tool==2||me.tool==3);
-        if(muzzleStar.gameObject.activeSelf!=muzzle)muzzleStar.gameObject.SetActive(muzzle);
-        if(muzzle){
-            muzzleStar.SetPositionAndRotation(hands.Muzzle,eye.transform.rotation);
-            muzzleStar.localScale=V.one*(.27f+gunBurst*2);
-        }
-        gunBurst=Mathf.Max(0,gunBurst-dt);
+        UpdateBlood(dt,title);
+        UpdateFireFX(dt,title);
         if(!title)for(int i=0;i<N;i++){
             var p=game.crew[i];
             if(p==null)continue;

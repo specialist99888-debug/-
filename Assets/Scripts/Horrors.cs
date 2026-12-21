@@ -45,7 +45,7 @@ public sealed partial class Contract
     bool Refuge(V p)=>Flat(p)<(powered?15f:8f);
     static V FlatDir(V v) { v.y=0; return v.normalized; }
     static float Heading(V dir)=>Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg;
-    static V AtEyes(Crew p)=>p.p+V.up*1.52f;
+    static V AtEyes(Crew p)=>p.p+V.up*1.62f;
 
     // Rays originate inside the worker capsule and stop at the silhouette.
     // Avoid seeing or shooting through the mine walls and the camp's buildings.
@@ -329,41 +329,35 @@ public sealed partial class Contract
 
     public bool ShootHorror(Crew shooter,int id)
     {
-        int tool=shooter.tool;
-        if(tool!=0&&tool!=2&&tool!=3)return false;
+        if(shooter.tool==2||shooter.tool==3)return FireRound(shooter,id);
+        if(shooter.tool!=0)return false;
         Horror nearest=null;
-        float depth=tool==0?3.5f:tool==2?31:155;
-        V eye=AtEyes(shooter), aim=shooter.Aim;
-        bool critical=false;
+        float range=3.5f;
+        V eye=AtEyes(shooter),aim=shooter.Aim;
         foreach(var h in horrors){
             if(!h.Active)continue;
-            float baseR=h.species==Species.Moth?.51f:h.species==Species.Watcher?.485f:.625f;
-            float height=h.species switch{ Species.Watcher=>3.13f, Species.Rattle=>1.15f, Species.Drowned=>1.92f, Species.Mimic=>1.67f, _=>1.99f };
-            // Rifle checks individual head and torso volumes. The shotgun has
-            // wider spread, but pellets lose energy rapidly with distance.
             for(int j=0;j<3;j++){
-                V a=h.pos+V.up*(j==0?height:j==1?h.Chest:h.Chest*(h.species==Species.Moth?.89f:.56f));
-                if(h.species==Species.Rattle&&j==0)a+=h.Facing*.61f;
+                V a=Vital(h,j);
                 V d=a-eye;
-                float z=V.Dot(d,aim);
-                if(z<=0||z>=depth)continue;
-                float r=(j==0?baseR*.76f:baseR)+(tool==0?.58f:tool==2?.048f*z:0);
-                if((d-z*aim).sqrMagnitude>r*r||!Visible(eye,a))continue;
-                nearest=h;depth=z;critical=j==0;break;
+                float z=V.Dot(d,aim),r=RadiusOf(h,j)+.58f;
+                if(z<=0||z>=range||(d-z*aim).sqrMagnitude>r*r||!Visible(eye,a))continue;
+                nearest=h;range=z;break;
             }
         }
         if(nearest==null)return false;
-        float damage=tool==0?31:tool==2?Mathf.Lerp(85,15,Mathf.InverseLerp(6,31,depth)):critical?151:79;
-        // A blade glances off a diving suit. A moth can fly beyond axe reach.
-        if(tool==0&&nearest.mode!=Hunt.Blind){
-            if(nearest.species==Species.Drowned)damage=11;
-            if(nearest.species==Species.Moth)damage=18;
-            if(nearest.species==Species.Watcher)damage=24;
-        }
+        float damage=nearest.mode==Hunt.Blind?31:nearest.species switch{
+            Species.Drowned=>11,Species.Moth=>18,Species.Watcher=>24,_=>31};
+        Wound(shooter,id,nearest,damage);
+        Cut(id,eye,nearest.Body-aim*.187f,aim);
+        return true;
+    }
+
+    void Wound(Crew shooter,int id,Horror nearest,float damage){
+        int tool=shooter.tool;
         nearest.investigate=0;
         nearest.hp-=damage;nearest.impact=.22f;
         if(nearest.hp<=0){
-            nearest.Set(Hunt.Collapse,1.35f);
+            nearest.Set(Hunt.Collapse,FallDuration);
             int reward=nearest.species==Species.Moth?20:35;
             cash+=reward;
             Tell(id,speciesNames[(int)nearest.species]+"   +"+reward+" кр.","loot");
@@ -384,7 +378,6 @@ public sealed partial class Contract
             }
             Tell(id,speciesNames[(int)nearest.species]+"   −"+Mathf.RoundToInt(damage),"");
         }
-        return true;
     }
 
     public string Danger(Crew p)

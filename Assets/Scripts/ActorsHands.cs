@@ -3,19 +3,19 @@ using V = UnityEngine.Vector3;
 using Q = UnityEngine.Quaternion;
 using static ShiftArt;
 
-public sealed class HandArt
+public sealed partial class HandArt
 {
     public Transform root;
     public V Muzzle => tools[current].TransformPoint(tips[current]);
 
     readonly Transform[] tools = new Transform[EquipmentModels.Count], cells = new Transform[4];
     readonly V[] tips = new V[EquipmentModels.Count];
-    readonly Transform[] moving = new Transform[EquipmentModels.Count], support=new Transform[2];
+    readonly Transform[] moving = new Transform[EquipmentModels.Count];
     static readonly V X=V.right,Z=V.forward;
     readonly Transform wrists;
     readonly Camera eye;
     int current = -1;
-    float stride, swap, firedAt, lastStrike;
+    float stride,swap;
     const string Grip = "e9691c", GloveShade = "b64212";
 
     public HandArt(Transform parent)
@@ -28,6 +28,7 @@ public sealed class HandArt
         tools[0]=Axe();
         tools[1]=Lamp();
         for(int i=2;i<tools.Length;i++)tools[i]=Tool(i);
+        MakeGloves();
         var held=new MaterialPropertyBlock();
         held.SetFloat("_Held",1);
         foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true)){
@@ -46,7 +47,7 @@ public sealed class HandArt
                 cells[i].gameObject.SetActive(fraction>i*.25f);
     }
 
-    public void Pose(float time,float pace,int tool,float swing,bool carrying)
+    public void Pose(float time,float pace,int tool,float swing,bool carrying,Contract.Crew actor=null)
     {
         tool=Mathf.Clamp(tool,0,tools.Length-1);
         if(current!=tool)
@@ -58,8 +59,7 @@ public sealed class HandArt
             root.localScale=V.one*(tool switch {1=>.33f,2=>.335f,3=>.228f,_=>.448f});
             tools[current].gameObject.SetActive(true);
             swap=1;
-            firedAt=time-2;
-            lastStrike=0;
+
         }
         float walk=Mathf.Clamp01(pace), strike=Mathf.Clamp01(swing);
         stride+=Time.deltaTime*(5+walk*6.8f);
@@ -83,7 +83,6 @@ public sealed class HandArt
                 break;
             case 2:
             case 3:
-                Cycle(time,tool,strike);
                 offset+=new V(.016f,.007f,tool==2?-.113f:-.063f)*strike;
                 turn+=new V(tool==2?-13:-7,2,tool==2?-6:4)*strike;
                 break;
@@ -101,7 +100,7 @@ public sealed class HandArt
                 break;
         }
         if(tool>=4) EquipmentModels.Articulate(moving[tool],tool,strike,0);
-        lastStrike=strike;
+
         if(carrying) offset.y-=.036f;
         float aspect=eye?eye.aspect:1.7778f;
         offset.x-=Mathf.Clamp((1.70f-aspect)*.21f,0,.134f);
@@ -110,6 +109,7 @@ public sealed class HandArt
         Q q=Q.Euler(turn);
         wrists.localRotation=q;
         wrists.localPosition=offset+pivot-q*pivot;
+        FirearmPose(tool,actor);
     }
 
     // Work gloves have rolled dark seams, knuckle pads and a reflective cuff.
@@ -337,12 +337,7 @@ public sealed class HandArt
         Transform t=g.Make(wrists,EquipmentModels.Names[slot]);
         moving[slot]=EquipmentModels.ActionPart(t,slot);
         tips[slot]=EquipmentModels.Tips[slot];
-        if(gun){
-            var hand=new Geo();
-            SupportingHand(hand);
-            support[slot-2]=hand.Make(t,"Support glove");
-            support[slot-2].localPosition=SupportPalm(slot);
-        }
+
         // Each grip has its own resting plane. The sight line clears the screen centre.
         switch(slot){
             case 2:
@@ -392,7 +387,6 @@ public sealed class HandArt
     static void TriggerHand(Geo g)
     {
         V right=new V(.038f,-.101f,-.049f);
-        Sleeve(g,new V(.237f,-.288f,-.272f),right);
         g.Ball(right,new V(.072f,.074f,.069f),Grip);
         for(int j=0;j<3;j++)
         {
@@ -404,40 +398,4 @@ public sealed class HandArt
     }
 
     static V SupportPalm(int slot)=>slot==2?new V(-.049f,-.096f,.308f):new V(-.044f,-.073f,.265f);
-    static void SupportingHand(Geo g)
-    {
-        Sleeve(g,new V(-.239f,-.184f,-.387f),V.zero,1.08f);
-        g.Ball(V.zero,new V(.068f,.066f,.083f),Grip);
-        Knuckle(g,new V(-.027f,.02f,-.046f),new V(-.013f,.081f,.012f),.025f);
-        for(int i=0;i<4;i++)
-        {
-            V a=new V(.017f,-.007f,.055f-.036f*i);
-            Knuckle(g,a,a+new V(.093f,.018f,0),.019f);
-        }
-    }
-
-    void Cycle(float time,int slot,float strike)
-    {
-        // The forearm slides with the pump. The left hand leaves the rifle's
-        // forestock to lift, pull back and close the bolt before returning.
-        if(lastStrike<=.025f && strike>.025f) firedAt=time;
-        float p=Mathf.Clamp01((time-firedAt)/(slot==2?.59f:.91f));
-        float Window(float a,float b,float c,float d)=>
-            Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,p))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(c,d,p)));
-        float slide=slot==2?Window(.23f,.51f,.54f,.89f):Window(.32f,.48f,.55f,.71f);
-        float twist=Window(.19f,.32f,.71f,.82f);
-        var part=moving[slot];
-        EquipmentModels.Articulate(part,slot,slide,twist);
-        Transform hand=support[slot-2];
-        V palm=SupportPalm(slot);
-        if(slot==2)
-        {
-            hand.localPosition=palm+part.localPosition;
-            return;
-        }
-        float reach=Window(.1f,.22f,.81f,.99f);
-        V grasp=part.localPosition+part.localRotation*new V(-.105f,-.057f,-.052f);
-        hand.localPosition=V.Lerp(palm,grasp+new V(-.055f,-.039f,0),reach)-X*.058f*Mathf.Sin(reach*Mathf.PI);
-        hand.localRotation=Q.Euler(0,0,(18-21*twist)*reach);
-    }
 }

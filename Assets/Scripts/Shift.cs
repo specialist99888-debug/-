@@ -125,7 +125,7 @@ public sealed partial class Shift : MonoBehaviour
         Home();Save();
         game=new Contract(field,bodies);local=0;
         notice=swipe=flare=yaw=0;pitch=-3;sendAt=0;
-        game.Signal=Dispatch;
+        game.Signal=Dispatch;game.Shot=Fired;
         if(kind>0){
             net=new ResinNet();
             net.Connected=(id,user)=>{
@@ -156,10 +156,8 @@ public sealed partial class Shift : MonoBehaviour
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
         else if(clip=="poweroff")sound.At(clip,Contract.Engine);
         else if(!string.IsNullOrEmpty(clip))sound.Play(clip);
-        if(clip=="shotgun"||clip=="rifle"){swipe=1;flare=.25f;}
         if(clip is "chop" or "pick" or "tap" or "wrench" or "sample" or "loot")swipe=1;
         if(clip=="flash")flare=1;
-        if(running)Impact(clip);
     }
     void Receive(int id,byte[] payload)
     {
@@ -167,7 +165,8 @@ public sealed partial class Shift : MonoBehaviour
         try{
             using var r=new BinaryReader(new MemoryStream(payload));
             var type=r.ReadByte();
-            if(type==2)Feedback(r.ReadString(),r.ReadString());
+            if(type==3)Fired(Contract.Volley.Decode(r));
+            else if(type==2)Feedback(r.ReadString(),r.ReadString());
             else if(type==1){
                 game.ReadSnapshot(r);
                 if(mode==ScreenMode.Waiting&&me!=null)Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
@@ -275,7 +274,7 @@ public sealed partial class Shift : MonoBehaviour
             beast.root.SetPositionAndRotation(new V(4.5f,0,11.8f),Quaternion.Euler(0,196,0));
             beast.Pose(t,0,false,false);
         } else {
-            eye.fieldOfView=Mathf.MoveTowards(eye.fieldOfView,me.scoped?23:68,dt*320);
+            eye.fieldOfView=Mathf.MoveTowards(eye.fieldOfView,me.ThroughScope?23:68,dt*320);
             night=game.state==End.Evacuation?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(Contract.Dusk-40,Contract.Dusk+2,game.time));
             twilight=game.state==End.Evacuation?.95f:Mathf.Max(Mathf.Clamp01(1-game.time/18)*.57f,Mathf.Clamp01(1-Mathf.Abs(game.time-(Contract.Dusk-33))/30));
             if(game.day>1||game.state==End.Evacuation||game.state==End.Escaped){
@@ -289,12 +288,13 @@ public sealed partial class Shift : MonoBehaviour
             eye.transform.SetPositionAndRotation(pos,Quaternion.Euler(pitch,yaw,0));
             beast.root.position=client&&beast.root.gameObject.activeSelf?V.Lerp(beast.root.position,game.bear,1-Mathf.Exp(-dt*22)):game.bear;
             if(game.face.sqrMagnitude>.02f)beast.root.rotation=Quaternion.LookRotation(game.face);
-            beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing);
-            hands.Pose(t,me.speed,me.tool,me.task>=0?Mathf.Abs(Mathf.Sin(me.progress*6.05f)):me.reload>0?Mathf.Abs(Mathf.Sin(me.reload*3)):Mathf.Sin(Mathf.PI*swipe),false);
+            if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
+            else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing);
+            hands.Pose(t,me.speed,me.tool,me.task>=0?Mathf.Abs(Mathf.Sin(me.progress*6.05f)):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me);
             hands.Battery(me.charge*.01f);
         }
         beast.root.gameObject.SetActive(title||game.BearVisible);
-        hands.root.gameObject.SetActive(!title&&!me.Dead&&!me.scoped);
+        hands.root.gameObject.SetActive(!title&&!me.Dead&&!me.ThroughScope);
         bool landing=!title&&(game.state==End.Evacuation||game.state==End.Escaped);
         ship.gameObject.SetActive(landing);
         if(landing)ship.localPosition=V.up*(Mathf.Pow(Mathf.Max(0,1-game.time/5),2)*25);
@@ -324,7 +324,7 @@ public sealed partial class Shift : MonoBehaviour
         float haze=title?0:Mathf.Max(rain*.65f,District.Pool(me.p,.24f)>=0?1:0);
         Shader.SetGlobalFloat("_Rain",rain);
         Shader.SetGlobalFloat("_Haze",haze);
-        Shader.SetGlobalFloat("_Optics",!title&&me.scoped?1:0);
+        Shader.SetGlobalFloat("_Optics",!title&&me.ThroughScope?1:0);
         Shader.SetGlobalFloat("_Powered",title||game.powered?1:0);
         Structures.UpdateEquipment(title?null:game);
         sun.transform.rotation=Quaternion.Euler(43-14*twilight,132+8*night,0);
@@ -354,9 +354,6 @@ public sealed partial class Shift : MonoBehaviour
             int nearCache=District.CampAt(me.p,35);
             if(nearCache>=0&&!game.Opened(nearCache)){
                 var c=District.Camps[nearCache];Lamp(c.x-.46f,c.y+1.05f,c.z+.127f,4.7f);
-            }
-            if(gunBurst>0&&!me.scoped){
-                V tip=hands.Muzzle;Lamp(tip.x,tip.y,tip.z,6f);
             }
             int post=District.Site(me.p,72);
             if(post>=0){

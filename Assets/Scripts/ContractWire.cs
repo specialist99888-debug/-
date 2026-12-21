@@ -11,7 +11,7 @@ public sealed partial class Contract
         var p=crew[id];
         if(p==null||gathering||!live||p.Dead)return;
         p.strafe=x;p.move=z;p.yaw=yaw;p.pitch=pitch;p.sprint=run;
-        if(CanUse(p,select)&&select!=p.tool){p.tool=select;p.reload=0;p.task=-1;p.progress=0;}
+        if(CanUse(p,select)&&select!=p.tool){p.tool=select;p.reload=0;p.cycling=false;p.task=-1;p.progress=0;}
         p.holding=held;
         p.scoped=aim&&p.tool==3&&p.reload<=0;
         if(op!=ActionId.None)Do(id,op);
@@ -55,7 +55,7 @@ public sealed partial class Contract
             w.Write(p.tool);w.Write(p.weapon);w.Write(p.ammo);w.Write(p.flashes);w.Write(p.cargo);w.Write(p.haul);
             w.Write(p.timber);w.Write(p.tar);w.Write(p.beam);w.Write(p.pack);
             w.Write(p.shellGun);w.Write(p.longGun);w.Write(p.scoped);w.Write(p.tube);w.Write(p.rounds);w.Write(p.mag);
-            w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.signal);w.Write(p.receiver);w.Write(p.premiumWood);w.Write(p.load);
+            w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.cycling);w.Write((byte)p.reloadCount);w.Write((byte)p.reloadStart);w.Write(p.signal);w.Write(p.receiver);w.Write(p.premiumWood);w.Write(p.load);
         }
         return buffer.ToArray();
     }
@@ -80,7 +80,10 @@ public sealed partial class Contract
             p.tool=r.ReadInt32();p.weapon=r.ReadInt32();p.ammo=r.ReadInt32();p.flashes=r.ReadInt32();p.cargo=r.ReadInt32();p.haul=r.ReadInt32();
             p.timber=r.ReadInt32();p.tar=r.ReadInt32();p.beam=r.ReadBoolean();p.pack=r.ReadBoolean();
             p.shellGun=r.ReadBoolean();p.longGun=r.ReadBoolean();p.scoped=r.ReadBoolean();p.tube=r.ReadInt32();p.rounds=r.ReadInt32();p.mag=r.ReadInt32();
-            p.task=r.ReadInt32();p.progress=r.ReadSingle();p.reload=r.ReadSingle();p.signal=r.ReadSingle();p.receiver=r.ReadSingle();
+            p.task=r.ReadInt32();p.progress=r.ReadSingle();p.reload=r.ReadSingle();
+            p.cycling=r.ReadBoolean();p.reloadCount=r.ReadByte();p.reloadStart=r.ReadByte();
+            if(p.reloadCount+p.reloadStart>6||!(p.reload>=0&&p.reload<=7)||p.tube<0||p.tube>6||p.mag<0||p.mag>5)throw new InvalidDataException();
+            p.signal=r.ReadSingle();p.receiver=r.ReadSingle();
             p.premiumWood=r.ReadInt32();
             if(r.Read(p.load,0,5)!=5||p.tool<0||p.tool>7||p.weapon<0||p.weapon>3||p.task< -1||
                 p.task>=FieldEnd||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();

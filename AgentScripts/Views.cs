@@ -24,9 +24,18 @@ public static class Views {
         bool prior=vol.enabled;
         void Set(object obj,string key,object value)=>obj.GetType().GetField(key,Hidden).SetValue(obj,value);
         foreach(var line in File.ReadAllLines("Logs/Views.txt")){
-            var a=line.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
+            var parts=line.Split('|');
+            var a=parts[0].Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
             if(a.Length==0||a[0].StartsWith("#"))continue;
             float F(int i,float d=0)=>i<a.Length?float.Parse(a[i],CultureInfo.InvariantCulture):d;
+            float Opt(string name,float d=0){
+                if(parts.Length<2)return d;
+                foreach(string opt in parts[1].Split(' ')){
+                    var pair=opt.Split('=');
+                    if(pair.Length==2&&pair[0]==name)return float.Parse(pair[1],CultureInfo.InvariantCulture);
+                }
+                return d;
+            }
             int width=(int)F(8,960),height=width*9/16;
             string name=Path.GetFileName(a[0]);
             var rt=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
@@ -43,12 +52,58 @@ public static class Views {
                 c.stations[0]=2;c.sawTime=F(11);p.tar=(int)F(12);c.bossHP=c.bossMax=4800;
                 c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*16);
                 c.face=Quaternion.Euler(0,p.yaw,0)*V.back;
+                c.bearFall=0;c.InitHorrors();
+                var blood=typeof(Shift).GetMethod("UpdateBlood",Hidden);
+                blood.Invoke(shift,new object[]{.005f,true});
+                int mob=(int)Opt("mob",-1);
+                if(mob>=0){
+                    var front=Quaternion.Euler(0,p.yaw,0)*V.forward;
+                    var aim=District.Ground(p.p+front*Opt("dist",mob==5?12:5));
+                    object h=((Array)typeof(Contract).GetField("horrors",Hidden).GetValue(c)).GetValue(0);
+                    void Put(string name,object value){
+                        var fld=h.GetType().GetField(name);
+                        fld.SetValue(h,fld.FieldType.IsEnum?Enum.ToObject(fld.FieldType,value):value);
+                    }
+                    if(mob==5){c.face=-front;c.bear=aim;}
+                    if(mob<5){Put("mode",2);Put("species",mob);Put("pos",aim);Put("yaw",Mathf.DeltaAngle(0,p.yaw+Opt("turn",180)));}
+                    float age=Opt("age",-1);
+                    var root=(Transform)typeof(Shift).GetField("horrorRoot",Hidden).GetValue(shift);
+                    c.ShowHorrors(root,p.p,0);
+                    if(age>=0){
+                        for(float t=0;;t=Mathf.Min(age,t+.018f)){
+                            if(mob==5)c.bearFall=Contract.BearFallDuration-t;
+                            else {Put("mode",9);Put("left",Contract.FallDuration-t);c.ShowHorrors(root,p.p,t);}
+                            blood.Invoke(shift,new object[]{.018f,false});
+                            if(t>=age)break;
+                        }
+                    }
+                }
                 p.task=-1;p.reload=0;
+                p.cycling=false;p.cool=0;
                 if(F(13)>0)p.reload=F(13);
+                if(Opt("load",-1)>=0){
+                    p.reloadStart=(int)Opt("before",0);p.reloadCount=(int)Opt("count",p.MagSize-p.reloadStart);
+                    p.reload=p.ReloadDuration-Opt("load");
+                }
+                if(Opt("shot",-1)>=0){
+                    p.cycling=true;p.cool=(p.tool==2?GunTiming.Pump:GunTiming.Bolt)-Opt("shot");
+                }
                 for(int i=0;i<60;i++)c.map.Render(p.p,c.hits,.04f);
                 for(int i=0;i<6;i++)render.Invoke(shift,new object[]{.04f});
                 Set(hand,"swap",0f);
                 render.Invoke(shift,new object[]{0f});
+                if(Opt("fire",-1)>=0){
+                    var impact=typeof(Shift).GetMethod("UpdateImpacts",Hidden);
+                    impact.Invoke(shift,new object[]{.005f,true});
+                    p.ammo=12;p.tube=6;p.rounds=15;p.mag=5;
+                    c.Do(0,Contract.ActionId.Attack);
+                    float age=Opt("fire");
+                    for(float t=0;;t+=.009f){
+                        p.cool=(p.tool==2?GunTiming.Pump:GunTiming.Bolt)-t;
+                        render.Invoke(shift,new object[]{.009f});
+                        if(t>=age)break;
+                    }
+                }
                 cam.Render();RenderTexture.active=rt;
                 shot.ReadPixels(new Rect(0,0,width,height),0,0);shot.Apply();
                 int bright=0,glare=0;

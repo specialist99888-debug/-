@@ -32,10 +32,10 @@ public static class AudioTests
         foreach (string id in ("day night rain engine blade rip generator dam stream radio "+
             "grass wood water metal mud cloth chop pick wrench tap sample swing "+
             "stride growl roar splash screech rustle snap whisper lure hurt breath pant owl "+
-            "shotgun rifle pump bolt ricochet flash click loot sale upgrade bell dawn loss win horn saw poweroff "+
+            "shotgun rifle pump bolt shell wet brass dirt release lock latch ricochet flash click loot sale upgrade bell dawn loss win horn saw poweroff "+
             "trap repair crash thunder").Split(' '))
             Check(ids.ContainsKey(id),"missing "+id);
-        foreach (string id in "grass wood metal mud water stride roar growl chop pick wrench tap sample".Split(' '))
+        foreach (string id in "grass wood metal mud water stride roar growl chop pick wrench tap sample shotgun rifle shell wet brass dirt".Split(' '))
             Check(ids[id]>=3,"too few variations for "+id);
         var tools=new HashSet<string>();
         foreach (int i in new[]{0,4,5,6,7}) {

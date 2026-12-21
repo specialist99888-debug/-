@@ -98,6 +98,10 @@ internal static class EquipmentModels
         g.Ball(new V(0,.092f,.468f),V.one*.009f,"!ff4d21",7,4);
         g.Rod(Tips[2],Tips[2]+Z*.001f,.026f,.026f,Ink,12);
         Guard(g);
+        // Loading gate visible when the receiver rolls over for a thumb load.
+        Press(g,new V(0,-.061f,.081f),new V(.053f,.009f,.125f),.003f,Ink);
+        g.Box(new V(0,-.067f,.103f),new V(.037f,.005f,.065f),Steel);
+        g.Box(new V(0,-.069f,.082f),new V(.025f,.004f,.025f),Black);
         // A red side saddle sits on the side most visible to the player.
         g.Box(new V(-.056f,.003f,.006f),new V(.025f,.069f,.209f),Leather);
         for(int i=0;i<5;i++)
@@ -153,11 +157,8 @@ internal static class EquipmentModels
             g.Box(new V(j*.043f,-.008f,.072f),new V(.004f,.031f,.035f),Ink);
             g.Box(new V(j*.046f,-.009f,.072f),new V(.004f,.013f,.025f),Safety);
         }
-        // Detachable box magazine with stamped channels and a rubber bumper.
-        Press(g,new V(0,-.103f,.122f),new V(.069f,.13f,.106f),.009f,Dark);
-        Press(g,new V(0,-.164f,.122f),new V(.079f,.024f,.118f),.007f,Ink);
-        for(int j=0;j<3;j++)
-            g.Box(new V(-.035f,-.105f,.094f+j*.026f),new V(.006f,.086f,.013f),Black);
+        if(!detail) Magazine(g);
+        Press(g,new V(0,-.053f,.122f),new V(.084f,.018f,.124f),.006f,Ink,Dark);
         Guard(g);
         g.Rod(new V(0,.025f,-.104f),new V(0,.025f,.157f),.03f,.03f,Ink,12);
         g.Rod(new V(0,.025f,.152f),new V(0,.025f,.432f),.027f,.019f,Dark,12);
@@ -206,6 +207,29 @@ internal static class EquipmentModels
         Scuffs(g,new V(-.042f,-.029f,-.091f),Z*.19f,Y*.042f,17,Olive);
         Scuffs(g,new V(-.0328f,-.032f,.156f),Z*.262f,Y*.032f,9,Cold);
         Plate(g,new V(0,.026f,-.104f),.018f);
+    }
+
+    internal static void Magazine(Geo g){
+        Press(g,new V(0,-.103f,.122f),new V(.069f,.13f,.106f),.009f,Dark,Steel);
+        Press(g,new V(0,-.164f,.122f),new V(.079f,.024f,.118f),.007f,Ink);
+        for(int j=0;j<3;j++)
+            g.Box(new V(-.035f,-.105f,.094f+j*.026f),new V(.006f,.086f,.013f),Black);
+        for(int j=0;j<4;j++)g.Box(new V(-.037f,-.077f-j*.019f,.162f),new V(.004f,.007f,.01f),j==0?Safety:Ink);
+        // Visible feed lips and the top cartridge when the box is out.
+        g.Rod(new V(0,-.039f,.083f),new V(0,-.039f,.139f),.012f,.011f,Brass,9);
+        g.Rod(new V(0,-.039f,.139f),new V(0,-.039f,.161f),.008f,.001f,Copper,7);
+    }
+
+    internal static void Case(Geo g,bool shell,bool spent){
+        float r=shell?.0169f:.0104f;
+        g.Rod(-Z*.031f,Z*.035f,r,r,shell?Lacquer:Brass,10);
+        if(shell){
+            for(int i=0;i<6;i++)g.Rod(Z*(.003f+i*.005f),Z*(.004f+i*.005f),r*1.022f,r*1.023f,"d14127",10);
+        }
+        g.Rod(-Z*.043f,-Z*.026f,r*1.02f,r*1.02f,Brass,10);
+        g.Rod(-Z*.045f,-Z*.041f,r*1.12f,r*1.12f,"ffca5b",10);
+        g.Rod(-Z*.047f,-Z*.045f,r*.51f,r*.51f,Copper,8);
+        if(spent)g.Rod(Z*.034f,Z*.036f,r*.84f,r*.84f,Ink,10);
     }
 
     // Local origin on the chamber axis, so the bolt can lift, slide, then lock again.

@@ -119,33 +119,44 @@ public sealed partial class Contract
     {
         if(p.reload>0||p.task>=0||p.tool!=2&&p.tool!=3)return;
         if(p.Loaded>=p.MagSize||p.Stock<=p.Loaded){Tell(id,p.Stock==0?"Патронов нет":"Магазин заполнен");return;}
-        p.scoped=false;p.reload=p.tool==2?2.45f:1.75f;Tell(id,"Перезарядка","click");
+        p.scoped=false;
+        p.reloadStart=p.Loaded;
+        p.reloadCount=Mathf.Min(p.MagSize,p.Stock)-p.reloadStart;
+        // An early R queues the load behind the current extraction, with no second bolt stroke.
+        p.reload=p.ReloadDuration+(p.cycling?Mathf.Max(0,p.cool-.12f):0);
     }
     void Fire(int id,Crew p)
     {
-        if(p.task>=0||p.reload>0||p.cool>0)return;
+        if(p.task>=0||p.cool>0)return;
+        if(p.reload>0){
+            if(p.tool!=2||p.tube<=p.reloadStart||p.reloadStart==0&&p.reload<.57f)return;
+            p.reload=0;
+        }
         if(p.tool==1){Do(id,ActionId.Flash);return;}
         if(p.tool>3)return;
         if(p.tool>=2&&p.Loaded<=0){p.cool=.32f;Reload(id,p);return;}
         if(p.tool==2){p.ammo--;p.tube--;}
         if(p.tool==3){p.rounds--;p.mag--;}
-        p.cool=p.tool==0?.52f:p.tool==2?.86f:1.37f;
-        Tell(id,"",p.tool==0?"chop":p.tool==2?"shotgun":"rifle");
-        if(p.tool==3)map.CoverShot(AtEyes(p),p.Aim);
+        p.cool=p.tool==0?.52f:p.tool==2?GunTiming.Pump:GunTiming.Bolt;
+        p.cycling=p.tool==2||p.tool==3;
+        if(p.cycling){FireRound(p,id);return;}
+        Tell(id,"","chop");
         if(ShootHorror(p,id)||!hunting)return;
         V ray=Heart-AtEyes(p);
         float dist=ray.magnitude, depth=V.Dot(p.Aim,ray);
-        if(depth<0||dist>(p.tool==0?6.6f:p.tool==2?31:155)||!Visible(AtEyes(p),Heart))return;
-        float offset=V.Cross(ray,p.Aim).magnitude;
-        if(offset>(p.tool==2?3+depth*.042f:2.84f))return;
+        if(depth<0||dist>6.6f||!Visible(AtEyes(p),Heart)||V.Cross(ray,p.Aim).magnitude>2.84f)return;
         if(stun<=0){Tell(id,"Рикошет","snap");return;}
-        if(offset>1.82f+(p.tool==2?.92f:0)){Tell(id,"Броня","");return;}
-        float damage=p.tool==0?14:p.tool==2?Mathf.Lerp(58,9,Mathf.InverseLerp(6,31,depth)):p.scoped&&offset<1.12f?108:66;
-        if(p.tool==3&&calibrated)damage+=18;
+        if(V.Cross(ray,p.Aim).magnitude>1.82f){Tell(id,"Броня","");return;}
+        Cut(id,AtEyes(p),Heart,p.Aim);
+        BreakHeart(id,14);
+    }
+
+    void BreakHeart(int id,float damage){
         damage=Mathf.Min(damage,Mathf.Max(0,200+70*(peak-1)-wound));
         if(damage<=0)return;
         wound+=damage;bossHP=Mathf.Max(0,bossHP-damage);
         if(bossHP<=0){
+            bearFall=BearFallDuration;stun=windup=breach=departure=0;CancelCharge();
             cash+=900;kills++;News("Панцирь разрушен   /   Трофей   +900 кр.","horn");
         }else Tell(id,"Сердце   −"+Mathf.RoundToInt(damage),"");
     }

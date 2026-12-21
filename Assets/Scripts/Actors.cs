@@ -69,6 +69,8 @@ public sealed class WorkerArt
     readonly Transform[] moving = new Transform[EquipmentModels.Count];
     float action;
     int equipped = -1;
+    public V Bore(int tool)=>equipment[tool].TransformPoint(EquipmentModels.Tips[tool]);
+    public V Eject(int tool)=>equipment[tool].TransformPoint(new V(tool==2?.058f:-.055f,.036f,.016f));
     float step;
     public WorkerArt(Transform parent,int slot=0)
     {

@@ -220,14 +220,28 @@ public sealed class PineAudio : IDisposable
                     }
                 }
                 if (!mine) {
-                    if (p.cool>cooldown[i]+.13f && p.cool>.39f && (p.tool==0||p.tool==2||p.tool==3))
-                        Emit(p.tool==0?"swing":p.tool==2?"shotgun":"rifle",where,.8f);
+                    if (p.cool>cooldown[i]+.13f && p.cool>.39f && p.tool==0)Emit("swing",where,.8f);
                     if (p.task>=0 && (lastTask[i]!=p.task || beat!=lastBeat[i])) {
                         int required=world.WorkTool(p.task);
                         if(required>=0 || lastTask[i]!=p.task)Emit(ToolCue(required),where,.73f);
                     }
                 }
-                if (p.reload>0 && reload[i]<=0) Emit(p.tool==2?"pump":"bolt",where,.89f);
+                if(p.reload>0&&(p.tool==2||p.tool==3)){
+                    float now=p.ReloadAge;
+                    float last=reload[i]>p.reload?p.ReloadDuration-reload[i]:-.01f;
+                    bool Pass(float t)=>last<t&&now>=t;
+                    if(Pass(.06f))Emit("cloth",where,1.67f);
+                    if(p.tool==2){
+                        for(int k=0;k<p.reloadCount;k++)
+                            if(Pass(GunTiming.Reach+GunTiming.Insert*k+GunTiming.Seat-.08f))Emit("shell",where,.94f);
+                        if(p.reloadStart==0&&Pass(p.ReloadDuration-.66f))Emit("pump",where,.95f);
+                    }else{
+                        if(Pass(.372f))Emit("release",where,.82f);
+                        if(Pass(.86f))Emit("cloth",where,1.62f);
+                        if(Pass(1.34f))Emit("lock",where,.96f);
+                        if(Pass(1.833f))Emit("latch",where,.92f);
+                    }
+                }
             }
             previous[i]=p.p; cooldown[i]=p.cool; reload[i]=p.reload;
             lastBeat[i]=beat; lastTask[i]=p.task; tracking[i]=true;
@@ -247,7 +261,7 @@ public sealed class PineAudio : IDisposable
                 call[i]=Vary(2.24f,5);
             }
         }
-        if (!world.BearVisible) { stalking=false; return nearest; }
+        if (!world.BearVisible || world.bearFall>0) { stalking=false; return nearest; }
         float travel=Contract.Flat(world.bear-oldBear);
         if (!stalking) { bearStep=1.5f; growl=Vary(3.2f,7); }
         else if (world.bearPace>0 && travel<8 && world.stun<=0) {

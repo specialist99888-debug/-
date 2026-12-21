@@ -4,9 +4,9 @@ using V=UnityEngine.Vector3;
 public sealed partial class Contract
 {
     public float ward,wound,withdraw,stalk;
-    public float bearPace,departure;
+    public float bearPace,departure,bearFall;
     public bool rushing;
-    public bool BearVisible=>hunting||departure>0;
+    public bool BearVisible=>hunting||departure>0||bearFall>0;
     public V Heart=>bear+V.up*(rushing?3.15f:4.74f)+face*(rushing?2.16f:1.14f);
     float crouch,runLeft,nextCharge,nextFlank,skirt,stalled;
     bool onWatch;
@@ -33,7 +33,7 @@ public sealed partial class Contract
         bear=District.Ground(crew[prey].p+approach*46);
         face=-approach;shoulder=day%2==1?1:-1;
         CancelCharge();onWatch=kills==0;
-        stun=scorch=ward=wound=withdraw=skirt=stalled=departure=bearPace=0;
+        stun=scorch=ward=wound=withdraw=skirt=stalled=departure=bearPace=bearFall=0;
         rest=3;stalk=4.4f;nextFlank=24;nextCharge=5.1f;anchor=bear;
         News(kills>0?"Смола ×2   /   Тихая ночь":"Хозяин вышел на охоту   /   Смола ×2","roar");
     }
@@ -166,6 +166,7 @@ public sealed partial class Contract
 
     void StepHunt(int nearest,float dt){
         bearPace=0;
+        if(bearFall>0)bearFall=Mathf.Max(0,bearFall-dt);
         if(!hunting){LeaveForest(nearest,dt);return;}
         if(ward>0)ward=Mathf.Max(0,ward-dt);
         if(stun>0){
