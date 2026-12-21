@@ -6,9 +6,17 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Text;
 
-/// <summary>Single-threaded LAN transport. Call Poll once per frame, even in menus.</summary>
-public sealed class ResinNet : IDisposable
+// Name/address helpers shared by the Windows player and editor tests.
+// The older TCP fixture exists only for archived wire-format regression checks.
+public sealed class ResinNet
+#if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
+    : IDisposable
+#endif
 {
+    static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
+    static string localIP;
+    static double nextScan;
+#if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
     public const int Port = 37117;
     public int LocalId { get; private set; } = -1;
     public bool IsHost => LocalId == 0;
@@ -23,10 +31,6 @@ public sealed class ResinNet : IDisposable
     const int MaxWaiting = 128;
     const byte Version = 3;
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-    static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
-    static string localIP;
-    static double nextScan;
-
     sealed class Peer
     {
         public readonly Socket Socket;
@@ -54,6 +58,7 @@ public sealed class ResinNet : IDisposable
     Socket listener;
     string myName;
 
+#endif
     public static string CleanName(string name)
     {
         var result = new StringBuilder(20);
@@ -101,6 +106,7 @@ public sealed class ResinNet : IDisposable
         return localIP;
     }
 
+#if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
     static Socket NewSocket() => new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
 
     public bool Host(string name) => Host(name, IPAddress.Any);
@@ -342,4 +348,5 @@ public sealed class ResinNet : IDisposable
         }
         LocalId = -1;
     }
+#endif
 }

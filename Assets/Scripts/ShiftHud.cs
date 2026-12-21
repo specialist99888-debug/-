@@ -92,9 +92,12 @@ public sealed partial class Shift
             var p=game.crew[i];if(i==local||p==null)continue;
             float y=137+row++*47;
             RectFill(27,y,217,41,Panel,6);
-            Label(38,y,193,26,p.name,16,p.Dead?Coral:Snow);Meter(38,y+29,189,5,p.hp*.01f,Green);
+            bool speaking=voice?.Speaking(i)==true;
+            Label(38,y,speaking?143:193,26,p.name,16,p.Dead?Coral:Snow);
+            if(speaking)VoiceMeter(187,y+5,i);Meter(38,y+29,189,5,p.hp*.01f,Green);
             if(p.Dead||me.Near(p.p,32))TagAt(p.p+up*2.35f,p.Dead?"SOS   "+p.name:p.name,p.Dead?Coral:Snow,145,p.Dead);
         }
+        if(voice!=null)MicStatus(137+row*47);
         int post=District.Site(me.p,50);
         if(me.signal>0||depart||me.Near(Contract.Dock,30)&&me.cargo>0){
             bool exit=depart&&game.CanBoard;

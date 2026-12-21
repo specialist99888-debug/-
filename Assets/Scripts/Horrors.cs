@@ -33,6 +33,14 @@ public sealed partial class Contract
     static readonly string[] arrival={"whisper","knock","splash","rustle","lure"};
     float wildlifeClock;
 
+    public bool MimicPosition(int index,out V mouth){
+        mouth=default;
+        if((uint)index>=Limit)return false;
+        var h=horrors[index];
+        if(!h.Active||h.species!=Species.Mimic||h.mode==Hunt.Blind||h.mode==Hunt.Retreat)return false;
+        mouth=h.Body+V.up*.34f;return true;
+    }
+
     public void InitHorrors()
     {
         wildlifeClock=lureTime=0;

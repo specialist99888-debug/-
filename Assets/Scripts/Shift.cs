@@ -20,7 +20,9 @@ public sealed partial class Shift : MonoBehaviour
     readonly Transform[] lockerLids=new Transform[District.Camps.Length];
     Light sun;
     PineAudio sound;
-    ResinNet net;
+    FishSession net;
+    CrewVoice voice;
+    bool voiceMenu;
     ResinField field;
     public enum ScreenMode { Title, Connect, Waiting, Lobby, Play, Shop, Pause, Guide, Workshop }
     public ScreenMode mode {get;private set;}
@@ -28,7 +30,7 @@ public sealed partial class Shift : MonoBehaviour
     public int local {get;private set;}
     Contract.Crew me => game?.crew[local];
     bool client=>net!=null&&!net.IsHost;
-    string alias="Лесоруб",addr="127.0.0.1",toast="",error="";
+    string alias="Лесоруб",addr="",publicEndpoint="",relayHost="",toast="",error="";
     float notice,sendAt,swipe,flare,yaw,pitch,sensitivity=2.3f,volume=.72f;
     bool running=>game!=null&&me!=null&&mode!=ScreenMode.Waiting;
     bool locked=>running&&game.live&&mode==ScreenMode.Play;
@@ -42,7 +44,7 @@ public sealed partial class Shift : MonoBehaviour
     void Awake()
     {
         QualitySettings.vSyncCount=0; Application.targetFrameRate=100; Application.runInBackground=true;
-        alias=PlayerPrefs.GetString("Worker","Лесоруб");addr=PlayerPrefs.GetString("HostIP","127.0.0.1");
+        alias=PlayerPrefs.GetString("Worker","Лесоруб");publicEndpoint=PlayerPrefs.GetString("DirectHost","");relayHost=PlayerPrefs.GetString("RelayHost","");
         sensitivity=PlayerPrefs.GetFloat("Mouse",2.3f);volume=PlayerPrefs.GetFloat("Mix",.72f);
         AudioListener.volume=volume;
         var scene=Piece("Участок 17");
@@ -92,17 +94,23 @@ public sealed partial class Shift : MonoBehaviour
         hands=new HandArt(eye.transform);
         InitImpacts();
         sound=new PineAudio(transform);
-        Physics.SyncTransforms();Show(ScreenMode.Title);RenderWorld(0);
+        Physics.SyncTransforms();Show(ScreenMode.Title);
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        if(ProbeInit())return;
+#endif
+        RenderWorld(0);
     }
     void Save()
     {
-        PlayerPrefs.SetString("Worker",alias);PlayerPrefs.SetString("HostIP",addr);
+        if(Application.isBatchMode)return;
+        PlayerPrefs.SetString("Worker",alias);PlayerPrefs.SetString("DirectHost",publicEndpoint.Split('#')[0]);
+        PlayerPrefs.SetString("RelayHost",relayHost.Split('#')[0]);
         PlayerPrefs.SetFloat("Mouse",sensitivity);PlayerPrefs.SetFloat("Mix",volume);
         PlayerPrefs.Save();
     }
     void OnDestroy()
     {
-        net?.Dispose();sound?.Dispose();
+        voice?.Dispose();net?.Dispose();sound?.Dispose();
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
         if(!Application.isBatchMode){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
     }
@@ -116,29 +124,31 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Home(string reason="")
     {
-        net?.Dispose();net=null;game=null;error=reason;
+        voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
+        net?.Dispose();net=null;game=null;error=reason??"";
         foreach(var b in bodies)b.enabled=false;
         Show(ScreenMode.Title);
     }
     public void StartContract(int kind)
     {
-        Home();Save();
+        Home();Save();copiedUntil=0;
         game=new Contract(field,bodies);local=0;
         notice=swipe=flare=yaw=0;pitch=-3;sendAt=0;
         game.Signal=Dispatch;game.Shot=Fired;
         if(kind>0){
-            net=new ResinNet();
+            net=new FishSession();
+            net.Stalled=id=>{var p=game.crew[id];if(p!=null){p.strafe=p.move=0;p.holding=p.scoped=p.sprint=false;}};
             net.Connected=(id,user)=>{
                 if(net.IsHost){game.Add(id,user);sendAt=0;Dispatch(-1,user+" в бригаде","click");}
                 else local=id;
             };
-            net.Disconnected=id=>{if(net.IsHost)game.Remove(id);};
+            net.Disconnected=id=>{if(net.IsHost){voice?.Left(id);game.Remove(id);}};
             net.Received=Receive;
-            if(kind==2){net.Join(addr,alias);Show(ScreenMode.Waiting);return;}
-            if(!net.Host(alias)){Home(net.Error);return;}
+            if(kind==2){if(!net.Join(addr,alias)){Home(net.Error);return;}Show(ScreenMode.Waiting);return;}
+            if(!net.Host(alias,kind==3?"@"+relayHost.Trim().TrimStart('@'):publicEndpoint.Trim().TrimStart('@'))){Home(net.Error);return;}
         }
         game.Add(0,ResinNet.CleanName(alias));
-        game.gathering=kind==1;
+        game.gathering=kind==1||kind==3;
         Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
         sound.Play("dawn");
     }
@@ -170,7 +180,7 @@ public sealed partial class Shift : MonoBehaviour
             else if(type==1){
                 game.ReadSnapshot(r);
                 if(mode==ScreenMode.Waiting&&me!=null)Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
-                if(mode==ScreenMode.Lobby&&!game.gathering){Show(ScreenMode.Play);sound.Play("dawn");}
+                if(mode==ScreenMode.Lobby&&!game.gathering){voiceMenu=false;Show(ScreenMode.Play);sound.Play("dawn");}
             }
         } catch(Exception e) when(e is IOException||e is ArgumentException||e is FormatException||e is InvalidDataException){error="Не удалось прочитать данные бригады.";}
     }
@@ -191,6 +201,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void OnApplicationFocus(bool focused)
     {
+        if(!focused)voice?.StopCapture();
         if(!Application.isBatchMode&&!focused&&locked)Show(ScreenMode.Pause);
         ignoreClick=Time.frameCount+2;
     }
@@ -198,6 +209,7 @@ public sealed partial class Shift : MonoBehaviour
     {
         if(Application.isBatchMode)return;
         if(!Application.isFocused){if(running&&game.live&&!game.gathering)Submit();return;}
+        if(voiceMenu){if(Input.GetKeyDown(KeyCode.Escape))voiceMenu=false;if(running&&!game.gathering)Submit();return;}
         if(Input.GetKeyDown(KeyCode.Escape)){
             switch(mode){
                 case ScreenMode.Play:Show(ScreenMode.Pause);break;
@@ -249,15 +261,30 @@ public sealed partial class Shift : MonoBehaviour
         float dt=Mathf.Min(.08f,Time.unscaledDeltaTime);
         net?.Poll();
         if(net!=null&&(!string.IsNullOrEmpty(net.Error)||!string.IsNullOrEmpty(error)))Home(net.Error??error);
+        if(net!=null&&net.Ready&&voice==null&&running)voice=new CrewVoice(net,game,transform);
         Controls();
+        if(voice!=null){
+            voice.Tick(!voiceMenu&&(mode==ScreenMode.Lobby||locked));
+            sound.Echoing=voice.Echoing;
+            if(!game.live)voiceMenu=false;
+        }
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        if(probing)ProbeTick();
+#endif
         if(running){
             bool ended=game.live;
             if(!client&&!(net==null&&(mode==ScreenMode.Pause||mode==ScreenMode.Guide)))game.Step(dt);
-            if(net!=null&&net.IsHost&&Time.unscaledTime>=sendAt){
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+            if(probing&&!client&&!game.gathering)game.ProbeMimic();
+#endif
+            if(net!=null&&net.IsHost&&net.HasGuests&&Time.unscaledTime>=sendAt){
                 net.Broadcast(game.Snapshot());sendAt=Time.unscaledTime+.05f;
             }
             if(!game.live&&(ended||Cursor.lockState!=CursorLockMode.None||mode!=ScreenMode.Play))Show(ScreenMode.Play);
         }
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        if(probing)return;
+#endif
         RenderWorld(dt);
     }
     void RenderWorld(float dt)
@@ -305,6 +332,7 @@ public sealed partial class Shift : MonoBehaviour
             bool was=a.root.gameObject.activeSelf;
             a.root.gameObject.SetActive(show);
             if(!show)continue;
+            a.Speak(!title&&voice!=null?voice.Level(i):0);
             if(title){
                 a.root.SetPositionAndRotation(i==0?new V(1.09f,0,.4f):new V(.17f,0,2.4f),Quaternion.Euler(0,i==0?219:262,0));
                 a.Act(0);a.Pose(t+i,0,i==0?0:1,false,false);

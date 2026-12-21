@@ -158,8 +158,10 @@ public sealed class PineAudio : IDisposable
 
     public void At(string id,V position,float volume=1f) => Emit(id,position,volume);
 
+    public bool Echoing;
     public void Play(string id)
     {
+        if(id=="lure"&&Echoing)return;
         if (id=="roar" && world!=null) {
             if (roarDelay>0 || world.kills>0) return;
             roarDelay=1.5f; growl=Vary(6,10); urgency=2;
@@ -257,7 +259,7 @@ public sealed class PineAudio : IDisposable
             nearest=Mathf.Min(nearest,distance);
             call[i]-=dt;
             if (distance<36 && call[i]<=0) {
-                if (urgency<=0 || id!="lure" && id!="screech" && id!="splash") At(id,pos,.87f);
+                if ((id!="lure"||!Echoing)&&(urgency<=0 || id!="lure" && id!="screech" && id!="splash")) At(id,pos,.87f);
                 call[i]=Vary(2.24f,5);
             }
         }

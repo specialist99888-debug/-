@@ -1,0 +1,137 @@
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+using System;
+using System.IO;
+using UnityEngine;
+using Op=Contract.ActionId;
+
+public sealed partial class Shift
+{
+    bool probeRevoke,heardVoice,heardEcho;
+    int frameOut;
+    readonly float[] tone=new float[SpeechCodec.Samples];
+    string probeDir,probeRole;
+    bool probing,probeDone,probeRelay,probeShot,probeReload;
+    int probeCount;
+    float probeStart,probeReady,probeStep;
+    string ProbePath(string name)=>Path.Combine(probeDir,name);
+    static string Option(string key){
+        string[] args=Environment.GetCommandLineArgs();
+        int i=Array.IndexOf(args,key);
+        return i<0||i+1>=args.Length?"":args[i+1];
+    }
+    bool ProbeInit(){
+        probeRole=Option("-resinProbe");probeDir=Option("-qaDir");
+        if(!Application.isBatchMode||probeRole==""||!Directory.Exists(probeDir))return false;
+        probing=true;probeStart=Time.realtimeSinceStartup;
+        probeRelay=Option("-via")=="relay";
+        probeCount=int.Parse(Option("-players"));
+        alias="Проверка "+probeRole;
+        publicEndpoint="127.0.0.1:"+Option("-qaPort");
+        relayHost=publicEndpoint;
+        if(probeRole=="host")StartContract(probeRelay?3:1);
+        else {
+            addr=File.ReadAllText(ProbePath("invite"));
+            if(!addr.StartsWith((probeRelay?"@":"")+"127.0.0.1:")){ProbeEnd(false,"local test only");return true;}
+            if(probeRole=="reject")addr=addr.Substring(0,addr.Length-1)+(addr.EndsWith("A")?"B":"A");
+            StartContract(2);
+        }
+        Application.targetFrameRate=40;
+        return true;
+    }
+    void ProbeEnd(bool ok,string detail){
+        if(probeDone)return;
+        probeDone=true;
+        var result=(ok?"PASS ":"FAIL ")+probeRole+" "+detail;
+        Debug.Log(result);
+        File.WriteAllText(ProbePath(probeRole+".result"),result);
+        Application.Quit(ok?0:3);
+    }
+    void ProbeTick(){
+        if(probeDone)return;
+        float now=Time.realtimeSinceStartup;
+        if(net==null){
+            bool rejected=probeRole=="reject"&&(error.Contains("приглашение")||error.Contains("Комната не найдена"));
+            ProbeEnd(rejected,error);return;
+        }
+        if(now-probeStart>45){
+            ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails}");return;
+        }
+        if(!net.Ready||!net.RelayReady)return;
+        if(probeRole=="reject"){ProbeEnd(false,"bad invitation accepted");return;}
+        if(!client&&probeReady==0){
+            File.WriteAllText(ProbePath("invite"),net.Invitation);probeReady=now;
+        }
+        if(!running)return;
+        int n=0;foreach(var p in game.crew)if(p!=null)n++;
+        if(game.gathering){
+            if(client||n<probeCount)return;
+            for(int i=1;i<n;i++){
+                var p=game.crew[i];p.shellGun=true;p.tube=6;p.ammo=12;p.weapon=p.tool=2;
+            }
+            game.gathering=false;sendAt=0;Show(ScreenMode.Play);
+            Debug.Log("START crew="+n+" target="+game.target);
+        }
+        if(n!=probeCount||game.target!=1900+650*(probeCount-1)){
+            ProbeEnd(false,"state mismatch "+n+" target "+game.target);return;
+        }
+        if(probeStep==0)probeStep=now;
+        float elapsed=now-probeStep;
+        if(client){
+            var action=Op.None;
+            if(!probeShot&&elapsed>.52f){action=Op.Attack;probeShot=true;}
+            if(!probeReload&&me.tube==5&&me.cool<=0){action=Op.Reload;probeReload=true;}
+            net.Send(0,Contract.Command(0,elapsed<.5f?1:0,local*5,56,false,-1,action));
+        }
+        if(voice==null)return;
+        if(voice.Capturing||voice.Enabled){ProbeEnd(false,"unexpected input device");return;}
+        if(local==1&&!voice.CanRepeat&&!probeRevoke)voice.PermitEcho(true);
+        while(frameOut<40&&elapsed>.22f+.02f*frameOut){
+            for(int j=0;j<tone.Length;j++){
+                float t=frameOut*.02f+(float)j/SpeechCodec.Rate;
+                tone[j]=.22f*Mathf.Sin((156+local*33)*t*2*Mathf.PI)*(.6f+.4f*Mathf.Sin(t*39));
+            }
+            voice.ProbeFrame(tone,frameOut>=20);
+            frameOut++;
+        }
+        heardVoice|=voice.ProbeLoud;
+        heardEcho|=voice.Echoing;
+        if(elapsed>=3.35f&&local==1&&!probeRevoke){
+            voice.PermitEcho(false);probeRevoke=true;
+        }
+        if(elapsed<4.2f||!heardVoice||!heardEcho||!voice.ProbeOK(n)||reports.Count<probeCount-1||net.Frame<30)return;
+        for(int i=1;i<n;i++){
+            var p=game.crew[i];
+            if(p.ammo!=11||p.tube!=6||p.reload>0||p.p.z< -6-(i/3)*1.34f+.5f||Math.Abs(p.yaw-5*i)>.1f)return;
+        }
+        if(!File.Exists(ProbePath(probeRole+".ready")))File.WriteAllText(ProbePath(probeRole+".ready"),"ready");
+        if(Directory.GetFiles(probeDir,"*.ready").Length!=n)return;
+        if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<n-1)return;
+        ProbeEnd(true,$"seat={local} crew={n} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} {voice.ProbeDetails} ping={net.Ping}ms");
+    }
+}
+public sealed partial class Contract
+{
+    internal void ProbeMimic(){
+        var h=horrors[0];
+        h.pos=new Vector3(3,0,9);h.species=Species.Mimic;h.hp=92;h.Set(Hunt.Listen,6);h.focus=0;
+    }
+}
+public sealed partial class CrewVoice
+{
+    internal void ProbeFrame(float[] values,bool wide)=>SendFrame(values,wide,true);
+    internal string ProbeDetails{
+        get{
+            int count=0;
+            foreach(var l in lines)count+=l.Decoded;
+            return $"opus={count} mimic={echo.Decoded} echoOwner={stolen} consent={permit[1]}";
+        }
+    }
+    internal bool ProbeLoud=>Array.Exists(lines,l=>l.Level>.035f);
+    internal bool ProbeOK(int count){
+        for(int i=0;i<count;i++){
+            if(history[i].Count>0||permit[i]||i!=local&&lines[i].Decoded<25)return false;
+        }
+        return lines[local].Decoded==0&&echo.Decoded>=19;
+    }
+}
+#endif

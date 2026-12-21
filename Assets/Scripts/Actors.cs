@@ -64,7 +64,7 @@ internal static class ShiftArt
 public sealed class WorkerArt
 {
     public Transform root;
-    readonly Transform body, head, eyes, cargo;
+    readonly Transform body, head, eyes, cargo, mouth;
     readonly Transform[] legs = new Transform[2], arms = new Transform[2], equipment = new Transform[EquipmentModels.Count];
     readonly Transform[] moving = new Transform[EquipmentModels.Count];
     float action;
@@ -139,6 +139,11 @@ public sealed class WorkerArt
         }
         coat.Make(body,"Belt & frame");
         eyes = Face(head,slot);
+        var lips=new Geo();
+        lips.Ball(V.zero,new V(.109f,.074f,.043f),Ink);
+        lips.Ball(new V(0,-.034f,.024f),new V(.064f,.026f,.024f),"f25554");
+        lips.Box(new V(0,.016f,.047f),new V(.116f,.032f,.017f),Tape);
+        mouth=lips.Make(head,"Speech");Speak(0);
         for (int i=0;i<equipment.Length;i++)
         {
             equipment[i]=SmallTool(body,i);
@@ -147,6 +152,12 @@ public sealed class WorkerArt
         }
         for(int i=0;i<items.Length;i++)items[i]=HandProps.Create(body,(HandProps.Item)i);
         Pose(0,0,0,false,false);
+    }
+
+    public void Speak(float strength){
+        strength=Mathf.Clamp01(strength);
+        mouth.localScale=new V(1-.17f*strength,.36f+strength*.9f,1);
+        mouth.localPosition=new V(0,-.156f-strength*.019f,.265f);
     }
 
     static Transform Leg(Transform parent,float s)
@@ -249,9 +260,6 @@ public sealed class WorkerArt
                 g.Box(new V(.366f*s,.215f,j*.068f-.079f),new V(.039f,.069f,.038f),"b95c1a");
         }
         g.Ball(new V(0,-.064f,.363f),new V(.075f,.052f,.055f),"ec7953");
-        g.Ball(new V(0,-.161f,.247f),new V(.109f,.074f,.043f),Ink);
-        g.Ball(new V(0,-.195f,.271f),new V(.064f,.026f,.024f),"f25554");
-        g.Box(new V(0,-.145f,.294f),new V(.116f,.032f,.017f),Tape);
 
         // Hard hat with a rolled brim, crown reinforcement and inset lamp.
         for(int i=0;i<5;i++)

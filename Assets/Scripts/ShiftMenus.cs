@@ -78,7 +78,8 @@ public sealed partial class Shift
         float scale=Mathf.Min(Screen.height/900f,Screen.width/1320f);
         W=Screen.width/scale;H=Screen.height/scale;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-        if(!running)Title();
+        if(voiceMenu&&voice!=null)VoiceMenu();
+        else if(!running)Title();
         else if(game.gathering)Lobby();
         else if(!game.live)Outcome();
         else if(mode==ScreenMode.Workshop)Workshop();
@@ -92,6 +93,7 @@ public sealed partial class Shift
     {
         GUI.DrawTexture(new Rect(0,0,Mathf.Max(840,W*.56f),H),fade);
         if(mode==ScreenMode.Guide){Guide();return;}
+        if(mode==ScreenMode.Connect){ConnectMenu();return;}
         float x=W*.061f,y=H*.5f-400;
         Brand(x,y);
         var mat=GUI.matrix;
@@ -105,50 +107,20 @@ public sealed partial class Shift
         if(mode==ScreenMode.Waiting){
             Label(x,y,550,60,"Поиск бригады…",27,Snow);if(Btn(x,y+92,360,57,"Отменить"))Home();return;
         }
-        if(mode==ScreenMode.Connect){
-            Label(x,y,440,29,"ПОЗЫВНОЙ",16,Gold);
-            alias=GUI.TextField(new Rect(x,y+33,426,49),alias,20,inputStyle);
-            if(Btn(x,y+96,426,54,"Создать бригаду",true,"LAN   /   1–6"))StartContract(1);
-            Label(x,y+167,440,27,"IP ВЕДУЩЕГО",16,Gold);
-            addr=GUI.TextField(new Rect(x,y+201,426,49),addr,32,inputStyle);
-            if(Btn(x,y+264,426,54,"Подключиться"))StartContract(2);
-            if(Btn(x,y+333,426,48,"Назад"))Home();
-        } else {
+        {
             Label(x,y-8,612,38,"Три смены. Запустите три объекта и погасите долг.",21,Snow);
             y+=61;
             if(Btn(x,y,412,62,"Начать смену",true,"СОЛО"))StartContract(0);
-            if(Btn(x,y+75,412,62,"Играть вместе",false,"LAN   /   1–6")){error="";Show(ScreenMode.Connect);}
+            if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";Show(ScreenMode.Connect);}
             if(Btn(x,y+150,412,62,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
             if(Btn(x,y+225,412,55,"Выход"))ExitGame();
         }
         if(error!=""){RectFill(x-10,H-89,780,54,Ink,4);Label(x,H-89,780,54,error,20,Coral);}
-        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ЛИНИЯ ОБОРОНЫ     0.3",15,Dim);
-    }
-    void Lobby()
-    {
-        float x=(W-650)/2,y=(H-680)/2;
-        Shade(x,y,650,680);x+=45;
-        Brand(x,y+31);
-        Label(x,y+73,560,71,"СБОР БРИГАДЫ",51,Snow,0,true);
-        Label(x,y+147,560,36,"IP ведущего    "+(net.IsHost?ResinNet.LocalIP():addr),23,Teal);
-        for(int i=0;i<N;i++){
-            float v=y+205+48*i;
-            RectFill(x,v,560,41,Panel,5);
-            var member=game.crew[i];
-            Label(x+16,v,414,41,"0"+(i+1)+"     "+(member?.name??"Свободно"),19,member==null?Dim:Snow);
-            Label(x+408,v,133,41,i==0?"ВЕДУЩИЙ":i==local?"ВЫ":"",16,Gold,2);
-        }
-        Label(x,y+503,560,43,"Общий долг   "+game.target+" кр.     /     3 смены",21,Snow);
-        if(net.IsHost){
-            if(Btn(x,y+568,331,60,"Начать смену",true)){
-                game.gathering=false;sendAt=0;Show(ScreenMode.Play);sound.Play("dawn");
-            }
-        } else Label(x,y+568,336,60,"Ждём старта от ведущего…",20,Gold);
-        if(Btn(x+352,y+568,208,60,"Выйти",false,"ESC"))Home();
+        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ГОЛОСА ЛЕСА     0.4",15,Dim);
     }
     void ExitGame()
     {
-        Save();net?.Dispose();
+        Save();voice?.Dispose();net?.Dispose();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying=false;
 #else
@@ -163,19 +135,25 @@ public sealed partial class Shift
     }
     void PauseMenu()
     {
-        float x=(W-520)/2,y=(H-634)/2;
-        Shade(x,y,520,634);
+        float size=net==null?634:805;
+        float x=(W-520)/2,y=(H-size)/2;
+        Shade(x,y,520,size);
         x+=40;
         Label(x,y+26,440,78,net==null?"ПАУЗА":"БРИГАДА",52,Snow,0,true);
-        Label(x,y+105,445,38,net==null?"Смена приостановлена":net.IsHost?"Смена идёт  /  IP   "+ResinNet.LocalIP():"Смена идёт  /  "+addr,21,Gold);
+        Label(x,y+105,445,38,net==null?"Смена приостановлена":net.IsHost?"Смена идёт   /   "+net.Endpoint:"Смена идёт   /   "+net.Ping+" мс",21,Gold);
         Label(x,y+166,440,32,"Чувствительность мыши",20,Snow);
         sensitivity=GUI.HorizontalSlider(new Rect(x,y+216,440,22),sensitivity,.5f,5.1f);
         Label(x,y+251,440,32,"Громкость",20,Snow);
         volume=GUI.HorizontalSlider(new Rect(x,y+298,440,22),volume,0,1);AudioListener.volume=volume;
+        if(net!=null){
+            if(net.IsHost)InviteButton(x,y+345,440,48);
+            else Label(x,y+345,440,48,net.ThroughRelay?"Подключены через ретранслятор":"Прямое соединение",19,Teal);
+            VoiceButton(x,y+410,440,48);y+=147;
+        }
         if(Btn(x,y+356,440,58,"Продолжить",true,"ESC")){Save();Show(ScreenMode.Play);}
         if(Btn(x,y+430,440,58,"Инструктаж")){beforeHelp=ScreenMode.Pause;Show(ScreenMode.Guide);}
         if(Btn(x,y+518,440,58,net!=null&&net.IsHost?"Закрыть сервер":"Завершить смену")){Save();Home();}
-        Label(x,y+580,445,34,"При выходе текущий контракт закончится.",16,Dim);
+        Label(x,y+580,445,34,client?"Смена продолжится без вас.":"При выходе текущий контракт закончится.",16,Dim);
     }
     void Guide()
     {
