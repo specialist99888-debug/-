@@ -30,7 +30,7 @@ public sealed partial class Contract
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||op>ActionId.SignalPing)return;
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||op>ActionId.Sell)return;
         InputFor(id,x,z,yaw,pitch,run,select,op,r.ReadBoolean(),r.ReadBoolean());
     }
     static void Write(BinaryWriter w,V p){w.Write(p.x);w.Write(p.y);w.Write(p.z);}
@@ -47,7 +47,7 @@ public sealed partial class Contract
             byte bits=0;for(int j=0;j<8&&i+j<hits.Length;j++)bits|=(byte)(hits[i+j]<<j);
             w.Write(bits);
         }
-        w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);
+        w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);WriteRun(w);
         foreach(var p in crew){
             w.Write(p!=null);if(p==null)continue;
             w.Write(p.name); Write(w,p.p);w.Write(p.yaw);w.Write(p.pitch);w.Write(p.speed);w.Write(p.hp);w.Write(p.stamina);
@@ -55,7 +55,7 @@ public sealed partial class Contract
             w.Write(p.tool);w.Write(p.weapon);w.Write(p.ammo);w.Write(p.flashes);w.Write(p.cargo);w.Write(p.haul);
             w.Write(p.timber);w.Write(p.tar);w.Write(p.beam);w.Write(p.pack);
             w.Write(p.shellGun);w.Write(p.longGun);w.Write(p.scoped);w.Write(p.tube);w.Write(p.rounds);w.Write(p.mag);
-            w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.signal);w.Write(p.receiver);w.Write(p.load);
+            w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.signal);w.Write(p.receiver);w.Write(p.premiumWood);w.Write(p.load);
         }
         return buffer.ToArray();
     }
@@ -71,7 +71,7 @@ public sealed partial class Contract
         }
         ward=r.ReadSingle();wound=r.ReadSingle();withdraw=r.ReadSingle();stalk=r.ReadSingle();
         for(int s=0;s<stations.Length;s++){stations[s]=r.ReadByte();if(stations[s]>2)throw new InvalidDataException();}
-        looted=r.ReadUInt16();ReadHorrors(r);
+        looted=r.ReadUInt16();ReadHorrors(r);ReadRun(r);
         for(int i=0;i<Limit;i++){
             if(!r.ReadBoolean()){crew[i]=null;continue;}
             var p=crew[i]??=new Crew();
@@ -81,8 +81,9 @@ public sealed partial class Contract
             p.timber=r.ReadInt32();p.tar=r.ReadInt32();p.beam=r.ReadBoolean();p.pack=r.ReadBoolean();
             p.shellGun=r.ReadBoolean();p.longGun=r.ReadBoolean();p.scoped=r.ReadBoolean();p.tube=r.ReadInt32();p.rounds=r.ReadInt32();p.mag=r.ReadInt32();
             p.task=r.ReadInt32();p.progress=r.ReadSingle();p.reload=r.ReadSingle();p.signal=r.ReadSingle();p.receiver=r.ReadSingle();
+            p.premiumWood=r.ReadInt32();
             if(r.Read(p.load,0,5)!=5||p.tool<0||p.tool>7||p.weapon<0||p.weapon>3||p.task< -1||
-                p.task>=FirstLocker+District.Camps.Length||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();
+                p.task>=FieldEnd||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();
         }
     }
 }

@@ -89,7 +89,7 @@ public static class MonsterTests
             while(game.Danger(worker)==""&&attempts++<340)Tick(1);
             Check(game.Danger(worker).Contains(species),species+" habitat");
             byte[] data=Wire(game);
-            Check(data.Length>6&&data.Length<=156,"bounded snapshot");
+            Check(data.Length>21&&data.Length<=171,"bounded snapshot");
             var remote=new Contract(map,new CharacterController[Contract.Limit]);
             remote.InitHorrors();
             using var reader=new BinaryReader(new MemoryStream(data));
@@ -111,18 +111,40 @@ public static class MonsterTests
             Check(worker.hp<100,"watcher hits when unobserved");
             Start(0,"Дозорный");worker.beam=true;Tick(80);
             Check(game.Danger(worker)==""&&worker.hp==100,"aimed lamp drives watcher off");
+            Start(0,"Дозорный");
+            Check(game.ShootHorror(worker,0),"axe hits watching creature");
+            Tick(10);
+            Check(worker.hp<100,"axe breaks gaze lock and provokes counterattack");
             Start(2,"Щелкун");worker.speed=0;Tick(60);
             Check(worker.hp==100,"standing quietly");
             worker.speed=1;Tick(28);
             Check(worker.hp<100,"repeated noise triggers charge");
+            Check(game.Knocked(0)&&game.Struggle(0,V.forward*5)!=V.forward*5,"charge staggers and interrupts movement");
+            Tick(30);Check(!game.Knocked(0),"worker gets to their feet");
             Start(1,"Топляк");Tick(60);
             Check(worker.hp<100&&worker.stamina<100,"hook drains stamina");
+            Check(game.Dragged(0)&&game.Struggle(0,V.zero).sqrMagnitude>1,"hook pulls into deeper water");
+            game.FlashHorrors(worker);
+            Check(!game.Dragged(0),"flash breaks the hook immediately");
             Start(1,"Топляк");worker.p+=V.up*.45f;Tick(80);
             Check(worker.hp==100&&game.Danger(worker)=="","boardwalk escape");
             Start(4,"Моль");Tick(60);
             Check(worker.charge<100&&worker.hp<100,"moth drains a lit lamp");
+            Check(game.Dimmed(0)&&!worker.Lamp,"lamp cut out");
+            var remote=new Contract(map,new CharacterController[Contract.Limit]);
+            using(var control=new BinaryReader(new MemoryStream(Wire(game))))remote.ReadHorrors(control);
+            Check(remote.Dimmed(0)&&Wire(remote).SequenceEqual(Wire(game)),"remote outage");
+            Tick(160);Check(!game.Dimmed(0),"lamp recovers");
             Start(4,"Моль");worker.beam=false;Tick(90);
             Check(worker.hp==100&&worker.charge==100&&game.Danger(worker)=="","moth loses light");
+            Start(3,"Подражатель");
+            Check(game.HorrorSound(0,out string clip,out _)&&clip=="lure","fake distress call");
+            Tick(60);Check(worker.hp<100,"mimic ambush");
+            Start(3,"Подражатель");worker.beam=true;worker.p-=V.forward*9;Tick(80);
+            Check(worker.hp==100&&game.Danger(worker)=="","check silhouette with lamp");
+            Start(2,"Щелкун");worker.speed=1;
+            game.Lure(worker.p+V.forward*14,0);Tick(100);
+            Check(worker.hp==100,"radio distracts charging animal");
             Start(0,"Дозорный");game.FlashHorrors(worker);
             Check(game.Danger(worker).Contains("оглушила"),"flash stun");
             worker.yaw=180;Tick(150);
@@ -140,10 +162,10 @@ public static class MonsterTests
             Check(!game.ShootHorror(worker,0),"cannot farm a corpse");
             int count=actors.childCount;
             game.ShowHorrors(actors,worker.p,2);
-            Check(count==4&&actors.childCount==count,"rig reuse across sessions");
+            Check(count==5&&actors.childCount==count,"rig reuse across sessions");
             game.crew[0]=null;Tick(2);
-            Check(Wire(game).Length==Contract.Limit,"disconnect clears slot");
-            return $"PASS {checks} checks. Four habitats, creature rigs, snapshot roundtrips, counterplay, damage, cover and salvage.";
+            Check(Wire(game).Take(Contract.Limit).All(v=>v==0),"disconnect clears slot");
+            return $"PASS {checks} checks. Five habitats, creature rigs, snapshot roundtrips, counterplay, damage, cover and salvage.";
         }
     }
 }

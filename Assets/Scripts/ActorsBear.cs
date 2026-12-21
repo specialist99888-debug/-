@@ -3,7 +3,7 @@ using Q = UnityEngine.Quaternion;
 using UnityEngine;
 using static ShiftArt;
 
-/// <summary>The warden is a slouched biped. Its wrists graze the ground on each stride.</summary>
+/// <summary>Upright stalking and a shoulder-led gallop share a single articulated rig.</summary>
 public sealed class BearArt
 {
     public Transform root;
@@ -11,8 +11,8 @@ public sealed class BearArt
     readonly Transform[] shoulders=new Transform[2], forearms=new Transform[2], legs=new Transform[2];
     readonly System.Random noise=new System.Random(977);
     const string Pitch="0d0e19", Hide="191927", Shadow="12121f", Mane="242336";
-    const string Ember="!f47115", Hot="!ffbd38", Teeth="!fff9e6";
-    float stride, lunge, shock;
+    const string Ember="!f47115", Hot="!ffbd38", Teeth="d2b793";
+    float stride, lunge, shock, bound;
 
     public BearArt(Transform parent)
     {
@@ -132,36 +132,44 @@ public sealed class BearArt
                 V tip=a+new V(s*(1.103f-.081f*j),-.41f-.161f*j,-.4f);
                 Lock(g,a,tip,new V(.08f,.317f,.04f),new V(.253f*s,.039f,.32f),Hide,Pitch);
             }
-            V eye=new V(.604f*s,.46f,1.124f);
-            g.Ball(eye,new V(.428f,.334f,.216f),"080814",11,7,Q.Euler(0,26*s,21*s));
-            g.Ball(eye+new V(.061f*s,.004f,.198f),new V(.175f,.175f,.127f),"!fffff6",12,8);
-            Lock(g,new V(.223f*s,.646f,1.289f),new V(1.539f*s,1.043f,.591f),
-                new V(.04f*s,.071f,.038f),new V(.104f*s,.071f,.14f),Hide,Pitch);
+            V eye=new V(.628f*s,.413f,1.121f);
+            g.Ball(eye,new V(.446f,.29f,.22f),"060610",11,7,Q.Euler(0,18*s,24*s));
+            g.Ball(eye+new V(.02f*s,-.013f,.196f),new V(.216f,.093f,.069f),Ember,10,6,Q.Euler(0,21*s,29*s));
+            g.Ball(eye+new V(.015f*s,-.02f,.232f),new V(.133f,.055f,.063f),"!ffebbe",10,5,Q.Euler(0,21*s,29*s));
+            Lock(g,new V(.275f*s,.466f,1.327f),new V(1.539f*s,1.041f,.591f),
+                new V(.024f*s,.146f,.03f),new V(.144f*s,.101f,.14f),Mane,Pitch);
+            g.Ball(new V(.439f*s,-.041f,1.38f),new V(.455f,.346f,.561f),Hide,10,7,Q.Euler(0,-18*s,-14*s));
         }
-        g.Ball(new V(0,.051f,1.066f),new V(.815f,.48f,.632f),Hide,12,8);
-        g.Ball(new V(0,.112f,1.606f),new V(.417f,.232f,.239f),"070811",10,6);
+        g.Ball(new V(0,.044f,1.207f),new V(.627f,.421f,.738f),Shadow,12,8);
+        g.Ball(new V(0,.137f,1.824f),new V(.457f,.247f,.291f),"070811",11,7);
         for(int i=-1;i<=1;i+=2)
-            g.Ball(new V(.177f*i,.069f,1.798f),new V(.064f,.053f,.031f),"251e2c",6,4);
+            g.Ball(new V(.19f*i,.155f,2.067f),new V(.106f,.074f,.043f),"281e2b",7,4,Q.Euler(0,22*i,-27*i));
 
-        // Dark mouth cavity behind two staggered rows of pointed teeth.
-        g.Ball(new V(0,-.655f,1.057f),new V(.814f,.873f,.571f),"060610",13,9);
+        // A short central bite with two broken, much longer canines. Dark gum
+        // strips replace the row of uniformly glowing teeth on the old mask.
+        g.Ball(new V(0,-.637f,1.144f),new V(.788f,.902f,.528f),"060610",13,9);
+        g.Ball(new V(0,-.282f,1.622f),new V(.689f,.123f,.319f),"572332",11,6);
         var lower=new Geo();
-        lower.Ball(new V(0,-.311f,.45f),new V(.832f,.39f,.744f),Pitch,11,7);
-        lower.Ball(new V(0,-.081f,.512f),new V(.727f,.176f,.591f),"090711",11,6);
-        for(int i=-4;i<=4;i++)
+        lower.Ball(new V(0,-.263f,.621f),new V(.759f,.352f,.828f),Pitch,12,7);
+        lower.Ball(new V(0,-.049f,.718f),new V(.674f,.211f,.727f),"411828",11,6);
+        lower.Ball(new V(0,.06f,.65f),new V(.417f,.12f,.644f),"671d2a",10,5);
+        for(int i=-3;i<=3;i++)
         {
-            float u=i*.154f, e=Mathf.Abs(i)/4f;
-            V a=new V(u,-.19f+.106f*e,1.796f-.325f*e*e);
-            V b=new V(u,-.239f+.066f*e,1.227f-.332f*e*e);
-            V upperTip=a+new V(-u*.15f,i==-3||i==3?-.651f:R(-.438f,-.31f),-.055f);
-            V lowerTip=b+new V(-u*.19f,i==-3||i==3?.424f:R(.234f,.33f),.033f);
-            Tooth(g,a,upperTip,.122f);
-            Tooth(lower,b,lowerTip,.114f);
+            float u=i*.142f,e=Mathf.Abs(i)/3f;
+            V a=new V(u,-.28f-.064f*e,1.922f-.134f*e*e);
+            V b=new V(u,.012f,1.37f-.173f*e*e);
+            Tooth(g,a,a+new V(-u*.15f,R(-.303f,-.161f),-.064f),.078f);
+            if(i!=-2)Tooth(lower,b,b+new V(-u*.13f,R(.21f,.33f),.028f),.069f);
         }
         for(int i=-1;i<=1;i+=2)
         {
-            g.Rod(new V(.688f*i,-.126f,1.466f),new V(.751f*i,-1.12f,1.269f),.057f,.02f,"55414a",5);
-            g.Rod(new V(.689f*i,-.166f,1.467f),new V(.678f*i,-.76f,1.483f),.028f,0,Teeth,5);
+            V root=new V(.596f*i,-.232f,1.671f);
+            V bend=root+new V(.061f*i,-.326f,.053f);
+            g.Rod(root,bend,.17f,.12f,"9d785b",7);
+            g.Rod(bend,bend+new V(-.136f*i,i==1?-.53f:-.381f,-.135f),.127f,.009f,Teeth,7);
+            V fang=new V(.522f*i,-.014f,1.14f);
+            Tooth(lower,fang,fang+new V(-.096f*i,.487f,-.068f),.127f);
+            g.Rod(new V(.687f*i,-.296f,1.603f),new V(.73f*i,-1.19f,1.481f),.024f,0,"733946",5);
         }
         g.Make(head,"Cold eyes");
         var jnt=lower.Make(head,"Snarl");
@@ -250,11 +258,12 @@ public sealed class BearArt
         return t;
     }
 
-    public void Pose(float time,float pace,bool exposed,bool strike)
+    public void Pose(float time,float pace,bool exposed,bool strike,bool rushing=false)
     {
         float speed=Mathf.Clamp01(pace);
         float dt=Time.deltaTime;
-        stride+=dt*(1.64f+speed*2.7f);
+        bound=Mathf.MoveTowards(bound,rushing?1:0,dt*(rushing?3.5f:5.7f));
+        stride+=dt*(1.64f+speed*(2.7f+bound*6.28f));
         lunge=Mathf.MoveTowards(lunge,strike?1:0,dt*(strike?5.4f:2.22f));
         shock=Mathf.MoveTowards(shock,exposed?1:0,dt*4.5f);
         float walk=Mathf.Sin(stride)*speed;
@@ -262,12 +271,14 @@ public sealed class BearArt
         float tilt=Mathf.Sin(time*.94f);
         float recoil=shock*(1+.1f*Mathf.Sin(time*15));
         float shrug=.092f*breath+speed*.116f*Mathf.Cos(stride*2);
-        chest.localPosition=new V(.14f*walk,5.84f+shrug-.44f*lunge+.117f*shock,lunge*.554f);
-        chest.localRotation=Q.Euler(3+speed*5+12*lunge-13*shock,walk*8,-walk*3.5f);
+        float gallop=bound*speed,rock=Mathf.Cos(stride);
+        float drop=bound*(2.23f-.34f*speed)+gallop*.21f*rock;
+        chest.localPosition=new V(.14f*walk,5.84f+shrug-.44f*lunge+.117f*shock-drop,lunge*.554f+bound*.83f);
+        chest.localRotation=Q.Euler(3+speed*5+12*lunge-13*shock+bound*27+5*gallop*rock,walk*8,-walk*3.5f);
         head.localPosition=new V(.064f*tilt,1.56f+.05f*breath,.13f*lunge+1.45f);
-        head.localRotation=Q.Euler(13-5*speed+3*breath-4*recoil,-walk*6+5*tilt+14*shock,
-            11*tilt-23*shock+2*walk);
-        jaw.localRotation=Q.Euler(6+3*breath+14*lunge+8*shock,0,0);
+        head.localRotation=Q.Euler(13-5*speed+3*breath-4*recoil-26*bound,-walk*6+5*tilt+14*shock,
+            5*tilt-23*shock+2*walk);
+        jaw.localRotation=Q.Euler(5+3*breath+19*lunge+11*shock+bound*(17+3*rock),0,0);
         if(heart.gameObject.activeSelf!=exposed) heart.gameObject.SetActive(exposed);
         heart.localScale=V.one*(.92f+.107f*Mathf.Sin(time*11));
         for(int i=0;i<2;i++)
@@ -277,8 +288,17 @@ public sealed class BearArt
             shoulders[i].localRotation=Q.Euler(-9-s*walk*23-89*throwArm+7*recoil,
                 -s*(12*throwArm+5),s*(3+11*recoil-14*throwArm));
             forearms[i].localRotation=Q.Euler(-8-s*walk*12-18*throwArm,-6*s,5*s*recoil);
-            legs[i].localPosition=new V(1.029f*s,3.54f+.124f*Mathf.Max(0,s*walk),-.52f);
-            legs[i].localRotation=Q.Euler(s*walk*23,s*9,0);
+            // Forepaws plant a fraction of a stride apart. The elbow folds
+            // under the lowered chest while the rear pair drive the leap.
+            float reach=speed*Mathf.Sin(stride+.53f*s);
+            float push=speed*Mathf.Sin(stride+2.35f+.47f*s);
+            float lift=Mathf.Max(0,speed*Mathf.Cos(stride+.53f*s));
+            shoulders[i].localRotation=Q.Slerp(shoulders[i].localRotation,
+                Q.Euler(-22-17*reach,-5*s,-6*s),bound);
+            forearms[i].localRotation=Q.Slerp(forearms[i].localRotation,
+                Q.Euler(-77-11*lift+7*reach,-5*s,0),bound);
+            legs[i].localPosition=new V(1.029f*s,3.54f+.124f*Mathf.Max(0,s*walk)-.21f*bound,-.52f-.48f*bound);
+            legs[i].localRotation=Q.Euler(Mathf.Lerp(s*walk*23,10+32*push,bound),s*9,0);
         }
     }
 }

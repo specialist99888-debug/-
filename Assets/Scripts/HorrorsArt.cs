@@ -14,12 +14,12 @@ public sealed partial class Contract
         if(!root)return;
         if(!theatre||theatre!=root){
             theatre=root;
-            puppets=new HorrorPuppet[Limit,4];
+            puppets=new HorrorPuppet[Limit,speciesNames.Length];
         }
         for(int i=0;i<Limit;i++){
             Horror h=horrors[i];
             bool inView=h.mode!=Hunt.Dormant && (h.pos-eye).sqrMagnitude<160*160;
-            for(int k=0;k<4;k++){
+            for(int k=0;k<speciesNames.Length;k++){
                 var rig=puppets[i,k];
                 if(inView&&k==(int)h.species){
                     rig??=puppets[i,k]=new HorrorPuppet(root,h.species);
@@ -50,6 +50,7 @@ public sealed partial class Contract
                 case Species.Watcher:pivot=2.14f;Watcher();break;
                 case Species.Rattle:pivot=.89f;Rattle();break;
                 case Species.Drowned:pivot=1.13f;Drowned();break;
+                case Species.Mimic:pivot=1.12f;Mimic();break;
                 default:pivot=1.82f;Moth();break;
             }
             root.gameObject.SetActive(false);
@@ -131,6 +132,19 @@ public sealed partial class Contract
                     wake.localPosition=Y*(District.Depth(h.pos)+.044f+sink*2*pivot);
                     wake.localRotation=Q.Euler(0,t*44-h.yaw,0);
                     if(wake.gameObject.activeSelf!=(fall<=0))wake.gameObject.SetActive(fall<=0);
+                    break;
+                case Species.Mimic:
+                    float split=Mathf.Max(tense,strike,shock);
+                    head.localRotation=Q.Euler(12-35*split,9*Mathf.Sin(t),18+41*split);
+                    head.localPosition=new V(0,.37f+.22f*split,.04f+.23f*split);
+                    jaw.localRotation=Q.Euler(5+64*split,0,-12*split);
+                    for(int i=0;i<2;i++){
+                        float s=i==0?-1:1;
+                        arms[i].localRotation=Q.Euler((i==0?-138:7)-s*wave*24+(i==0?50:-98)*split,
+                            0,s*(6+21*split+(i==0?6*breathing:0)));
+                        tips[i].localScale=new V(1,.27f+.96f*split,1);
+                        feet[i].localRotation=Q.Euler(29*s*wave,0,0);
+                    }
                     break;
                 case Species.Moth:
                     torso.localPosition+=new V(.18f*Mathf.Sin(t*3),.19f*Mathf.Sin(t*5f)-.36f*strike,.46f*strike);

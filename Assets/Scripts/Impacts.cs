@@ -8,11 +8,11 @@ public sealed partial class Shift
     readonly V[] drift=new V[32];
     readonly float[] life=new float[32],lastStrike=new float[N];
     readonly int[] lastTask=new int[N];
-    readonly float[] priorCool=new float[N];
+
     readonly System.Random scatter=new System.Random(1717);
     Transform muzzleStar;
     int splinter,shard;
-    float gunBurst,footfall,distantCall;
+    float gunBurst;
     float Range(float a,float b)=>a+(float)scatter.NextDouble()*(b-a);
     void InitImpacts()
     {
@@ -83,31 +83,5 @@ public sealed partial class Shift
             }
         }
     }
-    void FieldSounds(float dt)
-    {
-        V ear=eye.transform.right;
-        for(int i=0;i<N;i++){
-            var p=game.crew[i];if(i==local||p==null)continue;
-            if(p.cool>priorCool[i]+.13f&&p.cool>.39f){
-                V v=p.p-me.p;
-                float gain=Mathf.Clamp01(1-v.magnitude/(p.tool==0?24f:115f));
-                if(gain>0&&p.tool<=3)sound.Local(p.tool==0?"chop":p.tool==2?"shotgun":"rifle",V.Dot(ear,v.normalized),gain*.8f);
-            }
-            priorCool[i]=p.cool;
-        }
-        if(!game.hunting)return;
-        V offset=game.bear-me.p;
-        float range=offset.magnitude;
-        if(range>76||game.stun>0)return;
-        float intensity=Mathf.Clamp01(1-range/76);
-        float pan=V.Dot(ear,offset.normalized);
-        if((footfall-=dt)<=0&&game.windup<=0){
-            sound.Local("knock",pan,.17f+intensity*.89f);
-            footfall=range>35?.6f:.91f;
-        }
-        if((distantCall-=dt)<=0){
-            sound.Local("rustle",pan,.35f+intensity*.6f);
-            distantCall=Range(3.1f,6.6f);
-        }
-    }
+    void FieldSounds(float dt) => sound.Field(game,local,dt);
 }

@@ -310,7 +310,7 @@ public static class CrewLoopback
             Confirm("resin collection", c => c.hits[node] == 0 && c.crew[1].tar == 1 &&
                 c.crew[1].cargo == 1 && c.crew[1].load[1] == 1 && c.crew[1].haul == 65 && c.cash == 90);
             RunTo(1, Contract.Dock, 2.4f);
-            Submit(1, Op.Use);
+            Submit(1, Op.Sell);
             Confirm("sale", c => c.cash == 155 && c.crew[1].cargo == 0 && c.crew[1].haul == 0 && c.crew[1].load[1]==0);
             Submit(1, Op.Gun);
             Confirm("shotgun purchase", c => c.cash == 5 && c.crew[1].weapon == 2 && c.crew[1].shellGun &&
@@ -361,6 +361,13 @@ public static class CrewLoopback
             Tick(43);
             AtHeart(2,Op.Flash);
             Confirm("flash resistance",c=>c.hunting && c.stun==0 && c.ward>0 && c.crew[2].flashes==1);
+            Submit(3,Op.Pay100);
+            Confirm("client partial payment",c=>c.paid==105&&c.cash==790);
+            Submit(3,Op.Reserve);
+            Confirm("client ammo reserve",c=>c.paid==850&&c.cash==45);
+            Submit(3,Op.GateN);
+            Submit(1,Op.SnareN);
+            Confirm("shared defense",c=>c.traps[0]&&c.gates[0]==3&&c.boards==1&&c.steel==1);
             return $"PASS loopback 127.0.0.1, host + {joins} clients, {inputs.Sum()} commands, " +
                 $"{received.Sum()} exact snapshot deliveries, max {largestPacket} bytes. " +
                 "Movement, hold/release, sale, debt, six sites, relay, creature, guns, reload, armor and flashes.";

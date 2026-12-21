@@ -49,7 +49,7 @@ public static class District
     public static bool Clearing(V p){
         if(Mathf.Abs(p.x)<14.6f&&Mathf.Abs(p.z)<14.6f)return true;
         if(Mathf.Abs(p.x)<25&&p.z>=-37&&p.z<-12)return true;
-        return Site(p,35)>=0||CampAt(p,6.6f)>=0;
+        return Site(p,35)>=0||CampAt(p,6.6f)>=0||Trails.Near(p,7)>=0;
     }
     public static int Pool(V p,float tolerance=0){
         if(Mathf.Abs(p.x-656)<46&&p.z< -270)return -1;
@@ -67,18 +67,32 @@ public static class District
     public readonly struct Span {
         public readonly Vector2 a,b;
         public readonly float width;
-        public Span(Vector2 a,Vector2 b,float width){this.a=a;this.b=b;this.width=width;}
-        public float Distance(Vector2 p){
-            var v=b-a;
-            return (p-a-v*Mathf.Clamp01(Vector2.Dot(p-a,v)/Mathf.Max(v.sqrMagnitude,.01f))).magnitude-width;
+        readonly Vector2 direction;
+        readonly float inverseLengthSquared;
+        public Span(Vector2 a,Vector2 b,float width){
+            this.a=a;this.b=b;this.width=width;
+            direction=b-a;
+            inverseLengthSquared=1/Mathf.Max(direction.sqrMagnitude,.01f);
         }
+        public Vector2 Offset(Vector2 p){
+            var v=p-a;
+            return v-direction*Mathf.Clamp01(Vector2.Dot(v,direction)*inverseLengthSquared);
+        }
+        public float Distance(Vector2 p)=>Offset(p).magnitude-width;
     }
     public static readonly List<Span> Roads=new();
+    // The paint shader only needs four metres beyond the verge. Short buckets
+    // avoid projecting every single terrain vertex onto a whole tile of roads.
+    const int RoadCell=12;
     static readonly Dictionary<Vector2Int,List<Span>> sections=new();
     public static Vector2Int Cell(V p)=>new(Mathf.FloorToInt(p.x/Tile),Mathf.FloorToInt(p.z/Tile));
+    static readonly V[] trailCenters;
     static District()
     {
         for(int i=0;i<Camps.Length;i++)Camps[i].y=BaseHeight(Camps[i].x,Camps[i].z);
+        trailCenters=(V[])Trails.Points.Clone();
+        for(int i=0;i<trailCenters.Length;i++)
+            trailCenters[i].y=BaseHeight(trailCenters[i].x,trailCenters[i].z);
         Path(3,0,0, 0,36,-42,75, -98,84,-136,149,-184,168,-184,208);
         Path(2.6f,0,0,42,0,98,36,157,24,217,46,264,75,264,116);
         Path(2.2f,0,0,-49,0,-105,38,-180,17,-237,-73,-231,-188,-308,-257,-402,-385,-428,-370,-428,-332);
@@ -87,7 +101,7 @@ public static class District
         Path(2.7f,0,0,0,-75,88,-110,199,-201,296,-245,412,-222,505,-329,620,-349,656,-325,656,-284);
         Path(1.7f,157,24,196,-54,199,-201,139,-308,9,-279,-120,-310,-231,-188);
         Path(1.6f,-418,329,-519,225,-453,72,-237,-73,-320,-135,-503,-202,-631,-124);
-        Path(1.85f,-184,208,-117,239,55,194,88,254,182,289,313,282,443,145,418,45,264,75);
+        Path(1.85f,-184,208,-117,239,55,194,88,254,182,289,313,282,411,159,426,132,418,45,264,75);
         Path(1.7f,132,747,303,641,267,443,369,372,313,282);
         Path(1.6f,-535,512,-428,635,-237,607,-73,553,32,658,-28,818);
         Path(1.9f,443,145,568,58,652,61,853,-50,857,-248,656,-325);
@@ -110,9 +124,11 @@ public static class District
                 float f=(float)k/count;
                 var end=Vector2.Lerp(a,b,f)+side*(Mathf.Sin(f*6.283185f)*Mathf.Min(d*.042f,6));
                 Span seg=new(start,end,w); Roads.Add(seg);
-                var cell=Cell(new V(start.x,0,start.y));
-                for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++){
-                    Vector2Int q=cell+new Vector2Int(u,v);
+                float border=w+5;
+                Vector2Int lo=Vector2Int.FloorToInt((Vector2.Min(start,end)-Vector2.one*border)/RoadCell);
+                Vector2Int hi=Vector2Int.FloorToInt((Vector2.Max(start,end)+Vector2.one*border)/RoadCell);
+                for(int u=lo.x;u<=hi.x;u++)for(int v=lo.y;v<=hi.y;v++){
+                    Vector2Int q=new(u,v);
                     if(!sections.TryGetValue(q,out var list))sections[q]=list=new List<Span>();
                     list.Add(seg);
                 }
@@ -120,12 +136,21 @@ public static class District
             }
         }
     }
-    public static float Road(V p)
+    public static float Road(V p)=>Road(p,out _,out _);
+    // Keep an offset vector too. Interpolating a signed distance by itself
+    // makes the pair of ruts merge as they cross the centre of a triangle.
+    public static float Road(V p,out float width,out Vector2 offset)
     {
-        float min=100;
-        if(sections.TryGetValue(Cell(p),out var list)){
+        float min=100;width=0;offset=Vector2.zero;
+        var bucket=new Vector2Int(Mathf.FloorToInt(p.x/RoadCell),Mathf.FloorToInt(p.z/RoadCell));
+        if(sections.TryGetValue(bucket,out var list)){
             Vector2 point=new(p.x,p.z);
-            for(int i=0;i<list.Count;i++) min=Mathf.Min(min,list[i].Distance(point));
+            for(int i=0;i<list.Count;i++){
+                var span=list[i];
+                Vector2 v=span.Offset(point);
+                float d=v.magnitude-span.width;
+                if(d<min){min=d;width=span.width;offset=v;}
+            }
         }
         return min;
     }
@@ -156,8 +181,10 @@ public static class District
         float h=BaseHeight(x,z);
         var p=new V(x,0,z);
         int i=CampAt(p,19);
-        if(i<0)return h;
-        var center=Camps[i];
+        if(i>=0)h=Mathf.Lerp(Camps[i].y,h,Smooth(7,19,Contract.Flat(p-Camps[i])));
+        int stop=Trails.Near(p,19);
+        if(stop<0)return h;
+        V center=trailCenters[stop];
         return Mathf.Lerp(center.y,h,Smooth(7,19,Contract.Flat(p-center)));
     }
     static float BaseHeight(float x,float z)

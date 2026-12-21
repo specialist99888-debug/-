@@ -1,0 +1,53 @@
+// unity command script run --file AgentScripts/AudioTests.cs --entry AudioTests.Run
+// Asset and routing checks only. This never starts a listener or plays audio on the desktop.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using V = UnityEngine.Vector3;
+
+public static class AudioTests
+{
+    static void Check(bool ok,string context)
+    {
+        if (!ok) throw new InvalidOperationException("FieldAudio: "+context);
+    }
+
+    public static string Run()
+    {
+        var clips=Resources.LoadAll<AudioClip>("FieldAudio");
+        var ids=new Dictionary<string,int>();
+        var names=new HashSet<string>();
+        foreach (var clip in clips) {
+            Check(names.Add(clip.name),"duplicate "+clip.name);
+            int k=clip.name.LastIndexOf('_');
+            Check(k>0 && int.TryParse(clip.name.Substring(k+1),out _),"unexpected name "+clip.name);
+            string id=clip.name.Substring(0,k);
+            Check(clip.samples>1000 && clip.frequency>=22050 && clip.length>.04f,clip.name+" length or sample rate");
+            bool ambient=id=="day" || id=="night" || id=="rain";
+            Check(clip.channels==(ambient ? 2 : 1),clip.name+" channels");
+            if (ambient) Check(clip.length>15,"short ambience "+clip.name);
+            ids.TryGetValue(id,out int n);
+            ids[id]=n+1;
+        }
+        foreach (string id in ("day night rain engine blade rip generator dam stream radio "+
+            "grass wood water metal mud cloth chop pick wrench tap sample swing "+
+            "stride growl roar splash screech rustle snap whisper lure hurt breath pant owl "+
+            "shotgun rifle pump bolt ricochet flash click loot sale upgrade bell dawn loss win horn saw poweroff "+
+            "trap repair crash thunder").Split(' '))
+            Check(ids.ContainsKey(id),"missing "+id);
+        foreach (string id in "grass wood metal mud water stride roar growl chop pick wrench tap sample".Split(' '))
+            Check(ids[id]>=3,"too few variations for "+id);
+        var tools=new HashSet<string>();
+        foreach (int i in new[]{0,4,5,6,7}) {
+            string key=PineAudio.ToolCue(i);
+            Check(key!="click" && ids.ContainsKey(key) && tools.Add(key),"tool "+i);
+        }
+        Check(PineAudio.Ground(new V(35,0,20))=="grass","forest");
+        Check(PineAudio.Ground(District.Sites[0])=="wood","mill");
+        Check(PineAudio.Ground(District.Sites[1]+V.up*.27f)=="wood","docks");
+        Check(PineAudio.Ground(District.Sites[4])=="metal","lab");
+        foreach (var lake in District.Lakes)
+            Check(PineAudio.Ground(lake.origin-V.up*.47f)==(lake.bog?"mud":"water"),"basin "+lake.origin);
+        return "PASS   "+clips.Length+" clips, "+ids.Count+" groups, 5 tool cues and 5 step surfaces";
+    }
+}

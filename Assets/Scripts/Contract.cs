@@ -8,7 +8,9 @@ public sealed partial class Contract
     public const int Limit=6;
     public static readonly V Dock=new(-3,0,2), Engine=new(3,0,2), Pier=new(0,0,-13);
     public enum Result:byte { Live, Evacuation, Escaped, Wiped, Defaulted }
-    public enum ActionId:byte { None, Use, Attack, Flash, Lamp, Jump, Power, Deposit, Gun, Rifle, Ammo, Cells, Flood, Backpack, Diesel, Med, Servo, Reload, SignalPing }
+    public enum ActionId:byte { None, Use, Attack, Flash, Lamp, Jump, Power, Deposit, Gun, Rifle, Ammo, Cells, Flood, Backpack, Diesel, Med, Servo, Reload, SignalPing,
+        Pay100, Pay500, Reserve, Recycle, Stock, GateN,GateE,GateS,GateW, SnareN,SnareE,SnareS,SnareW,
+        GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
     public static readonly string[] Items={"","","","","","","","Внести в счёт долга","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
@@ -42,7 +44,7 @@ public sealed partial class Contract
     public bool night=>time>=Dusk&&state==Result.Live;
     public bool live=>state==Result.Live||state==Result.Evacuation;
     public bool hunting=>night && bossHP>0;
-    public bool powered=>fuel>0;
+    public bool powered=>fuel>0&&!broken||backup>0;
     public bool lampOn=>powered&&flood&&(!charging||boosted);
     public bool charger=>powered&&(charging||boosted);
     public readonly ResinField map;
@@ -69,6 +71,7 @@ public sealed partial class Contract
         var body=bodies[i]; body.enabled=false;body.transform.position=crew[i].p;body.enabled=true;
     }
     public void Remove(int i){
+        if(courier==i)courier=-1;
         crew[i]=null;bodies[i].enabled=false;
         if(gathering){
             peak=Array.FindAll(crew,p=>p!=null).Length;
@@ -88,6 +91,8 @@ public sealed partial class Contract
     {
         var p=crew[id];
         if(gathering||!live||p==null||p.Dead||op==ActionId.None)return;
+        if(Knocked(id)&&op!=ActionId.Flash||Dimmed(id)&&op==ActionId.Lamp)return;
+        if(op>ActionId.SignalPing){CampOrder(id,op);return;}
         if(op==ActionId.Reload){Reload(id,p);return;}
         if(op==ActionId.SignalPing){
             if(p.receiver>0){Tell(id,"Приёмник остывает");return;}
@@ -137,6 +142,7 @@ public sealed partial class Contract
                 return;
             }
             if(p.Near(Engine)){
+                if(broken){CampOrder(id,ActionId.Repair);return;}
                 if(fuel>=99){Tell(id,"Бак заполнен");return;}
                 if(p.timber==0){Tell(id,"Нужны дрова или топливо из терминала");return;}
                 p.timber--;p.load[0]--;p.haul-=p.premiumWood>0?60:30;if(p.premiumWood>0)p.premiumWood--;p.cargo--;fuel=Mathf.Min(100,fuel+58);Tell(id,"Топливо   +58%","upgrade");return;
@@ -150,10 +156,12 @@ public sealed partial class Contract
             V ray=Heart-AtEyes(p);
             bool cone=hunting&&ray.magnitude<25&&V.Dot(ray.normalized,p.Aim)>.59f&&Visible(AtEyes(p),Heart);
             bool hit=cone&&Expose();
-            Tell(id,hit?"Сердце открыто • Огонь!":cone?"Хозяин привык к свету":"Вспышка","flash");return;
+            Tell(id,hit?"Панцирь треснул":cone?"Хозяин привык к свету":"Вспышка","flash");return;
         }
         if(op!=ActionId.Use&&op!=ActionId.Attack)return;
         if(op==ActionId.Use){
+            int order=FieldJob(p);
+            if(order>=0){BeginWork(id,p,order);return;}
             int box=Locker(p);
             if(box>=0){BeginWork(id,p,FirstLocker+box);return;}
             int site=NearbyJob(p);
@@ -182,7 +190,8 @@ public sealed partial class Contract
             else {day++;ResetLoot();News("Рассвет   /   Новая партия ресурсов","dawn");}
             foreach(var p in crew)if(p!=null){p.hp=Mathf.Min(100,p.hp+38);p.charge=100;p.flashes+=2;}
         }
-        if(powered&&night){
+        ShiftSystems(dt);
+        if(powered&&night&&backup<=0){
             fuel=Mathf.Max(0,fuel-dt*(lampOn?.63f:.34f)*(stations[5]==2?.5f:1));
             if(!powered)News("Генератор заглох   /   Нужны дрова","horn");
         }
@@ -193,6 +202,7 @@ public sealed partial class Contract
             p.cool-=dt;p.blind-=dt;p.panic-=dt;
             p.signal=Mathf.Max(0,p.signal-dt);p.receiver=Mathf.Max(0,p.receiver-dt);
             if(p.Dead){p.speed=0;p.task=-1;p.scoped=false;p.reload=0;continue;}
+            p.sprint&=!Knocked(i);
             if(p.reload>0&&(p.reload=Mathf.Max(0,p.reload-dt))==0){
                 if(p.tool==3)p.mag=Mathf.Min(p.rounds,5);
                 if(p.tool==2)p.tube=Mathf.Min(p.ammo,6);
@@ -209,13 +219,15 @@ public sealed partial class Contract
             var vel=Quaternion.Euler(0,p.yaw,0)*axis*(running?8.7f:5.25f)*(1-.019f*p.cargo);
             if(p.scoped)vel*=.46f;
             if(water>.08f)vel*=District.Marsh(p.p)?.53f:Mathf.Lerp(.91f,.49f,water);
+            vel=Struggle(i,vel);
+            if(courier==i)vel*=.67f;
             var dst=p.p+vel*dt;
             dst.x=Mathf.Clamp(dst.x,-District.Limit,District.Limit);dst.z=Mathf.Clamp(dst.z,-District.Limit,District.Limit);
             body.Move(dst-p.p+V.up*p.fall*dt);p.p=body.transform.position;
             Work(i,p,dt);
             bool docked=charger&&p.Near(Engine,7.5f)||stations[1]==2&&p.Near(District.Sites[1],35);
             p.charge=Mathf.Clamp(p.charge+dt*((docked?16:0)-(p.Lamp?.89f:0)),0,100);
-            if(p.charge==0){
+            if(p.charge==0||Dimmed(i)){
                 p.beam=false;
                 if(p.tool==1)p.tool=0;
             }

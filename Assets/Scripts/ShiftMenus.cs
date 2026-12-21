@@ -37,8 +37,13 @@ public sealed partial class Shift
     void Label(float x,float y,float w,float h,string s,int size,Color color,int align=0,bool display=false)
     {
         textStyle.font=display?heavy:bold;
+        // Fit translated labels, including long resource names and LAN callsigns.
         textStyle.fontSize=size;textStyle.fontStyle=display?FontStyle.Normal:FontStyle.Bold;
         textStyle.normal.textColor=color;textStyle.alignment=align==1?TextAnchor.MiddleCenter:align==2?TextAnchor.MiddleRight:TextAnchor.MiddleLeft;
+        if(s.Length*size*.75f>w){
+            float requested=textStyle.CalcSize(new GUIContent(s)).x;
+            if(requested>w-3)textStyle.fontSize=Mathf.Max(11,Mathf.FloorToInt(size*(w-3)/requested));
+        }
         GUI.Label(new Rect(x,y,w,h),s,textStyle);
     }
     bool Btn(float x,float y,float w,float h,string s,bool active=false,string side="",bool enabled=true)
@@ -49,8 +54,14 @@ public sealed partial class Shift
         RectFill(x,y+3,w,h,new Color(0,0,0,.62f),5);
         RectFill(x,y,w,h,active||over?over?Snow:Gold:enabled?new Color(.153f,.144f,.182f,.98f):Panel,5);
         if(over)RectFill(x-8,y+5,4,h-10,Gold);
-        Label(x+20,y,w-24,h,s,h>53?25:20,fg);
-        if(side!="")Label(x+4,y,w-22,h,side,h>53?19:18,active||over?Ink:enabled?Gold:Dim,2);
+        int sideSize=h>53?19:18;
+        float badge=0;
+        if(side!=""){
+            textStyle.font=bold;textStyle.fontStyle=FontStyle.Bold;textStyle.fontSize=sideSize;
+            badge=Mathf.Min(w*.45f,Mathf.Ceil(textStyle.CalcSize(new GUIContent(side)).x)+6);
+            Label(x+w-16-badge,y,badge,h,side,sideSize,active||over?Ink:enabled?Gold:Dim,2);
+        }
+        Label(x+18,y,w-34-(badge>0?badge+11:0),h,s,h>53?25:20,fg);
         if(enabled&&GUI.Button(rect,GUIContent.none,GUIStyle.none)){sound.Play("click");return true;}
         return false;
     }
@@ -70,6 +81,7 @@ public sealed partial class Shift
         if(!running)Title();
         else if(game.gathering)Lobby();
         else if(!game.live)Outcome();
+        else if(mode==ScreenMode.Workshop)Workshop();
         else if(mode==ScreenMode.Shop)Shop();
         else if(mode==ScreenMode.Pause)PauseMenu();
         else if(mode==ScreenMode.Guide)Guide();
@@ -110,7 +122,7 @@ public sealed partial class Shift
             if(Btn(x,y+225,412,55,"Выход"))ExitGame();
         }
         if(error!=""){RectFill(x-10,H-89,780,54,Ink,4);Label(x,H-89,780,54,error,20,Coral);}
-        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ДАЛЬНИЙ КОРДОН     0.2",15,Dim);
+        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ЛИНИЯ ОБОРОНЫ     0.3",15,Dim);
     }
     void Lobby()
     {
@@ -173,8 +185,8 @@ public sealed partial class Shift
         Label(x,y+73,950,77,"ПАМЯТКА БРИГАДЕ",57,Snow,0,true);
         string[] titles={"01    ВЫЛАЗКА","02    КАССА","03    ОБОРОНА","04    ЭВАКУАЦИЯ"};
         string[] lines={"По схеме TAB найдите три объекта. На каждом два щита.\nНачните с ключа [6], в лаборатории возьмите пробник [8].",
-            "Для каждого ресурса свой инструмент. Стойте и держите E.\nГруз сдайте у терминала и решите, сколько отдать в счёт долга.",
-            "Ночью смола вдвое дороже. Хозяин чует её издалека.\nОслепите его, стреляйте в грудь и бегите, пока он отступает.",
+            "Для каждого ресурса свой инструмент. Стойте и держите E.\nВ лагере продайте груз или разберите его на материалы.",
+            "Ночью смола вдвое дороже. Хозяин ломает ворота и дизель.\nПоставьте ворота [B]. H — бинты. T — вызов после настройки.",
             "Запустите три объекта и погасите долг. На третьем рассвете\nза 3 мин 30 с доберитесь до трапа к югу от лагеря и нажмите E."};
         for(int i=0;i<4;i++){
             float v=y+165+i*110;
@@ -182,13 +194,14 @@ public sealed partial class Shift
             Label(x,v+32,610,64,lines[i],18,Snow);
         }
         string[] keys={"WASD","Shift","Пробел","E","ЛКМ","ПКМ","F","X","1–8","R","Q","TAB","Esc"};
-        string[] defs={"Движение","Бег","Прыжок","Работа / помощь / сдача","Удар / выстрел","Прицел [4] / вспышка","Налобный фонарь","Быстрая вспышка","Снаряжение","Перезарядка / сеть","Пеленг лагеря","Схема и рюкзак","Меню"};
+        string[] defs={"Движение","Бег","Прыжок","Работа / помощь / терминал","Удар / выстрел","Прицел [4] / вспышка","Налобный фонарь","Быстрая вспышка","Снаряжение","Перезарядка / сеть","Пеленг лагеря","Схема и рюкзак","Меню"};
         for(int i=0;i<keys.Length;i++){
             float v=y+164+i*38;
             RectFill(x+630,v,88,30,new Color(.24f,.228f,.243f),5);
             Label(x+630,v,88,30,keys[i],17,Snow,1);
             Label(x+733,v,245,30,defs[i],17,Snow);
         }
+        Label(x+312,y+619,313,53,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
         if(Btn(x,y+621,285,53,"Назад",true,"ESC"))Show(beforeHelp);
     }
     void Outcome()
@@ -205,23 +218,30 @@ public sealed partial class Shift
     }
     void Shop()
     {
-        float x=(W-936)/2,y=(H-687)/2;
-        Shade(x,y,936,687);x+=42;
-        Brand(x,y+31);
-        Label(x,y+79,570,62,"СНАБЖЕНИЕ",49,Snow,0,true);
-        Label(x+450,y+76,400,55,game.cash+" кр.   /   общая касса",25,Gold,2);
-        Label(x,y+145,830,36,"Внесено   "+game.paid+"   /   "+game.target+" кр.        •        Бак   "+Mathf.CeilToInt(game.fuel)+"%        •        Сеть   "+(game.boosted?"8":"4")+" кВт",21,Snow);
-        bool owes=game.paid<game.target;
-        int pay=Mathf.Min(game.cash,game.target-game.paid);
-        if(Btn(x,y+202,852,60,owes?"Внести в счёт долга":"Долг погашен",pay>0,pay+" кр.",pay>0))Submit(Op.Deposit);
-        for(int i=0;i<9;i++){
-            Op op=(Op)(i+8);
-            int k=(int)op;
-            int price=Contract.Costs[k];bool own=game.Own(me,op);
-            if(Btn(x+i%2*432,y+286+i/2*54,420,46,Contract.Items[k],false,own?"Готово":price+" кр.",!own&&game.cash>=price))Submit(op);
+        float x=(W-962)/2,y=(H-810)/2;
+        Shade(x,y,962,810);x+=45;
+        Label(x,y+22,540,65,"СНАБЖЕНИЕ",46,Snow,0,true);
+        Label(x+445,y+26,420,53,game.cash+" кр.   /   общая касса",24,Gold,2);
+        Label(x,y+89,870,30,"ГРУЗ    "+me.cargo+" / "+me.Capacity+"        Дрова   "+me.timber+"       Детали   "+me.load[2]+"       Доски на складе   "+game.boards,17,Dim);
+        if(Btn(x,y+132,428,49,"Продать весь груз",me.cargo>0,"+"+me.haul+" кр.",me.cargo>0))Submit(Op.Sell);
+        if(Btn(x+444,y+132,428,49,"Разобрать дрова и детали",false,"на склад",me.timber+me.load[2]>0))Submit(Op.Recycle);
+        int owed=game.target-game.paid;
+        Label(x,y+200,870,32,"ДОЛГ    "+owed+" кр.      /      внесено   "+game.paid+" из "+game.target,20,owed>0?Coral:Green);
+        Meter(x,y+242,872,6,game.paid/(float)game.target,Gold);
+        void Pay(Op op,float dx,float width,string tag){
+            int pay=game.Payment(op);
+            if(Btn(x+dx,y+271,width,50,tag,false,pay.ToString(),pay>0))Submit(op);
         }
-        Label(x,y+559,850,40,"R у генератора переключает зарядку и прожектор. С модулем работают оба.",19,Dim);
-        if(Btn(x+560,y+610,292,49,"Закрыть",true,"ESC"))Show(ScreenMode.Play);
-        if(notice>0)Label(x,y+609,540,50,toast,20,Teal);
+        Pay(Op.Pay100,0,157,"До 100");Pay(Op.Pay500,167,160,"До 500");
+        Pay(Op.Reserve,337,321,"Оставить 45 кр.");Pay(Op.Deposit,668,204,"Внести всё");
+        Label(x,y+332,871,38,"В наличии     •     Дробь   "+me.ammo+"     /     Винтовочные   "+me.rounds+"     /     Вспышки   "+me.flashes+"     /     Бак   "+Mathf.CeilToInt(game.fuel)+"%",17,Snow);
+        for(int i=0;i<9;i++){
+            Op op=(Op)(i+8);int k=(int)op;
+            int price=Contract.Costs[k];bool own=game.Own(me,op);
+            if(Btn(x+i%2*444,y+385+i/2*54,428,46,Contract.Items[k],false,own?"Готово":price+" кр.",!own&&game.cash>=price))Submit(op);
+        }
+        Label(x,y+654,875,37,"R у дизеля переключает зарядку и прожектор. Модуль питает обе линии.",18,Dim);
+        if(Btn(x+575,y+717,295,54,"Закрыть",true,"ESC"))Show(ScreenMode.Play);
+        if(notice>0)Label(x,y+714,565,52,toast,20,Teal);
     }
 }

@@ -204,7 +204,9 @@ public static class ContractTests
                 Input(5,Op.Use,true);
                 Check(player.task==game.FirstLocker+i,"locker task");
                 Tick(60);
-                Check(game.Opened(i)&&player.hp==62&&Close(player.charge,60)&&player.flashes==before+1,"emergency supplies "+i);
+                Check(game.Opened(i)&&player.hp==34&&game.meds==1&&Close(player.charge,60)&&player.flashes==before+1,"emergency supplies "+i);
+                game.Do(0,Op.Bandage);
+                Check(player.hp==76&&game.meds==0,"bandage used "+i);
                 Input(5,Op.Use,true);
                 Check(player.task<0&&game.Locker(player)==-1,"locker only once");
             }

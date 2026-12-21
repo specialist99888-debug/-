@@ -53,8 +53,6 @@ public static partial class Outposts
             g.Rod(P(x,1.24f,1.34f),P(x,1.24f,2.54f),.131f,.131f,Silver,7);
             g.Rod(P(x,1.06f,1.089f),P(x,1.06f,1.213f),.072f,.071f,Coal,6);
         }
-        g.Rod(P(-11.87f,1.68f,1.94f),P(-7.29f,1.68f,1.94f),.32f,.346f,Wood,9);
-        g.Rod(P(-7.29f,1.68f,1.94f),P(-7.264f,1.68f,1.94f),.306f,.306f,Bone,9);
         Stripe(g,P(-6.07f,.987f,1.172f),7,.246f);
         var blade=new Geo();
         blade.Rod(Z*.11f,-Z*.11f,1.351f,1.351f,"a39081",32);

@@ -21,7 +21,7 @@ public sealed class ResinNet : IDisposable
     // First payload in both directions is "BRS", protocol version, then name (C) or slot (S).
     const int MaxPayload = 8192;
     const int MaxWaiting = 128;
-    const byte Version = 2;
+    const byte Version = 3;
     static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
     static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
     static string localIP;

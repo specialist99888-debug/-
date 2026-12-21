@@ -7,6 +7,70 @@ public sealed partial class Contract
 {
     sealed partial class HorrorPuppet
     {
+        // Familiar safety tape and hard hat, but no face or call sign. On a
+        // lunge the folded claws extend and the empty visor splits at the jaw.
+        void Mimic()
+        {
+            Geo g=new();
+            g.Ball(-Y*.19f,new V(.293f,.343f,.237f),Orange,12);
+            g.Rod(-Y*.39f,Y*.014f,.25f,.281f,Rust,12);
+            g.Rod(-Y*.325f,-Y*.26f,.279f,.298f,Tape,12);
+            g.Rod(-Y*.45f,-Y*.39f,.263f,.269f,Leather,12);
+            g.Rod(Y*.04f,Y*.51f,.179f,.073f,Tar,9);
+            Press(g,new V(0,-.165f,-.265f),new V(.55f,.588f,.279f),.055f,Leather,Ink);
+            g.Rod(new V(-.3f,.11f,-.31f),new V(.3f,.11f,-.31f),.1f,.1f,"945e3e",10);
+            Press(g,new V(.102f,-.108f,.241f),new V(.143f,.217f,.083f),.018f,Iron,Ink);
+            g.Box(new V(.101f,-.073f,.284f),new V(.115f,.047f,.012f),Aqua);
+            g.Rod(new V(.15f,.003f,.245f),new V(.23f,.27f,.262f),.012f,.008f,Ink,5);
+            for(int j=0;j<4;j++)g.Box(new V(.1f,-.112f-.022f*j,.284f),new V(.087f,.011f,.013f),Ink);
+            for(int i=-1;i<=1;i+=2){
+                g.Bar(new V(.176f*i,-.37f,.215f),new V(.204f*i,.069f,.169f),.057f,.043f,Leather);
+                g.Box(new V(.184f*i,-.202f,.241f),new V(.07f,.063f,.027f),Safety);
+                g.Box(new V(.184f*i,-.202f,.258f),new V(.049f,.035f,.009f),Ink);
+            }
+            g.Make(torso,"Recovered uniform");
+
+            g=new Geo();
+            g.Ball(V.zero,new V(.275f,.28f,.237f),Tar,11,7);
+            g.Ball(Z*.126f,new V(.233f,.166f,.18f),"07080e",11,6);
+            g.Ball(Y*.155f,new V(.298f,.22f,.28f),Safety,12);
+            g.Ball(Y*.115f+Z*.057f,new V(.331f,.039f,.354f),Safety,14);
+            g.Rod(Y*.164f+Z*.251f,Y*.164f+Z*.315f,.081f,.077f,Ink,9);
+            g.Rod(Y*.164f+Z*.315f,Y*.164f+Z*.32f,.059f,.059f,Bolt,9);
+            var chin=new Geo();
+            chin.Ball(new V(0,-.049f,.126f),new V(.214f,.12f,.152f),Tar,11,6);
+            for(int j=-3;j<=3;j++){
+                V a=new V(j*.052f,.015f,.304f-.006f*j*j);
+                g.Rod(a,a-Y*(.06f+.014f*(j%3)),.021f,0,Pale,5);
+                V b=new V(j*.048f,-.022f,.264f-.004f*j*j);
+                chin.Rod(b,b+Y*(.105f+.035f*(j%2)),.019f,0,Pale,5);
+                if(j%2==0)chin.Rod(b-Y*.054f,b-Y*(.24f+.04f*j),.018f,0,Tar,5);
+            }
+            g.Make(head,"Borrowed helmet");
+            jaw=chin.Make(head,"False voice");jaw.localPosition=new V(0,-.107f,.037f);
+            for(int i=0;i<2;i++){
+                float s=i==0?-1:1;
+                g=new Geo();
+                g.Rod(V.zero,-Y*.45f,.114f,.091f,Orange);
+                g.Rod(-Y*.236f,-Y*.308f,.118f,.116f,Tape);
+                g.Ball(-Y*.447f,new V(.113f,.124f,.097f),Ink);
+                arms[i]=g.Make(torso,"Sleeve");arms[i].localPosition=new V(.293f*s,-.073f,0);
+                g=new Geo();
+                for(int j=-2;j<=2;j++){
+                    V joint=new V(.078f*j,-.29f-.036f*(j%2),.04f*j);
+                    Finger(g,new V(.039f*j,0,0),joint,
+                        joint+new V(-.03f*s,-.272f+.019f*j*j,.118f),.046f,Tar);
+                }
+                tips[i]=g.Make(arms[i],"Folded fingers");tips[i].localPosition=-Y*.528f;
+                g=new Geo();
+                g.Rod(V.zero,-Y*.512f,.139f,.108f,Orange);
+                g.Rod(-Y*.318f,-Y*.386f,.129f,.133f,Tape);
+                g.Rod(-Y*.437f,-Y*.603f,.135f,.14f,Leather);
+                Press(g,new V(0,-.578f,.071f),new V(.273f,.178f,.394f),.054f,Ink,Leather);
+                feet[i]=g.Make(torso,"Boot");feet[i].localPosition=new V(.145f*s,-.449f,0);
+            }
+        }
+
         void Rattle()
         {
             // A blind, slate-plated runner. The pinnae rattle and split just

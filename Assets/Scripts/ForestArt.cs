@@ -7,8 +7,6 @@ public sealed partial class ResinField
     readonly string[] leaf={"727531","555d31","a39c42","91903b","6a702d","878344"};
     readonly string[] conifer={"314739","243e37","385341","3c5235","293b31","4b5c3a"};
     readonly string[] bark={"553630","644031","432f2c","4b302b","75503b","322729"};
-    readonly string[] ground={"66613c","6e683e","59583b","555435","67653a","8c784a"};
-    readonly string[] earth={"9b7758","987659","826149","977154","775a4a","81624c"};
     static V Dir(float a)=>new(Mathf.Cos(a),0,Mathf.Sin(a));
     readonly V up=V.up;
     System.Random rng=new(173);
@@ -25,64 +23,159 @@ public sealed partial class ResinField
                 else g.Ball(p,new V(s,s*.32f,s*.8f),Pick(rock),5,3);
             }
         }
-        // Mud, chips and reflecting pools in the wheel ruts.
-        for(int i=0;i<128;i++){
-            var z=R(-11,31);
-            var p=new V(z>12?0+R(-1.6f,1.6f):R(-9,9),.012f,z);
-            var s=R(.1f,1.21f); bool puddle=R()<.25f;
-            g.Ball(p,new V(s,.005f,s*.46f),puddle?"5e6568":Pick(bark),7,2);
-            if(puddle)for(int j=0;j<4;j++){
-                var a=p+new V(R(-.45f,.45f)*s,.007f,R(-.23f,.23f)*s);
-                g.Tri(a,a+V.right*s*R(.12f,.58f),a+V.forward*.042f,j%2==0?"b6aa95":"829196");
-            }
-        }
         g.Make(scene,"Глина, колеи и лужи");
     }
-    void Pine(Geo g,V p,float h,bool near)
+    const int Variants=6;
+    readonly Geo[,,] trees=new Geo[2,4,Variants]; // near/far, species, variant
+    readonly Geo[] stones=new Geo[Variants];
+    readonly string[] alder={"a08036","9f5726","896430","b39743","976932","c69032"};
+    readonly string[] firBough={"253c39","1d3937","425945","3a5549","293b31","4b6251"};
+    static int Species(Stand region,float t)
     {
-        float w=near?.38f+h*.008f:.39f;
-        V tilt=Dir(R(0,6.28f))*R(.12f,1.6f);
-        V At(float v)=>p+up*h*v+tilt*v*v;
-        g.Rod(p,At(.89f),w,.08f,Pick(bark),near?9:5);
-        if(near){
+        switch(region){
+            case Stand.Birch:return t<.69f?1:t>.94f?2:0;
+            case Stand.Ridge:return t<.31f?2:t<.78f?3:0;
+            case Stand.Thicket:return t<.38f?1:t>.91f?2:3;
+            case Stand.Scorched:return t<.72f?2:t>.92f?1:0;
+            case Stand.Quarantine:return t<.52f?2:3;
+            case Stand.Fen:return 2;
+            default:return t<.25f?1:t>.92f?2:t>.63f?3:0;
+        }
+    }
 
-            for(int j=0;j<12;j++){
-                var a=Dir(j*.524f);
-                float y=R(1.4f,7);
-                if(j%2==0)g.Tri(p+a*1.35f,At(.08f)+a*w,p+Dir(j*.524f+.7f)*w,Pick(bark));
-                g.Tri(p+a*w*1.06f,p+Dir(j*.524f+.29f)*w*1.04f,At(y/h)+a*w,Pick(bark));
-                if(j%3==0){
-                    V start=At(.18f+.06f*j/3);
-                    V end=start+a*R(.75f,1.72f)+up*R(-.86f,.45f);
-                    g.Rod(start,end,.12f,.023f,Pick(bark),5);
-                    g.Rod(V.Lerp(start,end,.63f),end+a*.42f+up*.32f,.048f,0,Pick(bark),4);
+    void PrepareNursery()
+    {
+        for(int i=0;i<Variants;i++){
+            // A distant tree uses the same trunk lean, height and canopy placements as its close twin.
+            for(int lod=0;lod<2;lod++)for(int kind=0;kind<4;kind++){
+                rng=new System.Random(1798+i*3104+kind*39);
+                var g=trees[lod,kind,i]=new Geo();
+                BuildTree(g,kind,lod==0);
+            }
+            var b=stones[i]=new Geo();
+            b.Ball(V.zero,new V(1,1.07f,.91f),rock[i%rock.Length],7,4,Quaternion.Euler(7*i,0,9));
+            if(i%3!=0)b.Ball(up*.67f,new V(.73f,.43f,.63f),i%2==0?"465035":"616636",6,3,Quaternion.Euler(-14,0,15));
+            b.Ball(new V(.64f,.14f,-.41f),new V(.51f,.54f,.56f),rock[(i+2)%rock.Length],5,3);
+        }
+        SeedUnderstory();
+        rng=new System.Random(173);
+    }
+
+    void BuildTree(Geo g,int kind,bool close)
+    {
+        bool white=kind==1,dead=kind==2,spire=kind==3;
+        float h=white?R(12,16):dead?R(7,14):spire?R(17,21):R(15,19);
+        var tilt=Dir(R(0,6.28f))*R(.28f,dead?2.45f:1.55f);
+        var kink=Dir(R(0,6.28f))*(dead?.82f:.26f);
+        var coat=white?"b6a48b":dead?"352930":Pick(bark);
+        V At(float v)=>up*h*v+tilt*v*v+kink*(Mathf.Max(0,v-.55f)*2);
+        // Keep the first metre upright around the resin and fell markers.
+        float radius=white?.404f:dead?.46f:.534f;
+        V bend=At(.34f),crown=At(.74f),tip=At(1);
+        if(close){
+            g.Rod(V.zero,bend,radius,radius*.78f,coat,8);
+            g.Rod(bend,crown,radius*.81f,radius*.42f,coat,7);
+            g.Rod(crown,tip,radius*.43f,dead?.115f:.04f,coat,6);
+        }else g.Rod(V.zero,tip,radius,.045f,coat,5);
+        var accents=new System.Random(rng.Next());
+        float A(float min,float max)=>min+(float)accents.NextDouble()*(max-min);
+        if(close){
+            for(int j=0;j<7;j++){
+                float angle=j*.898f;
+                V d=Dir(angle),side=Dir(angle+1.57f);
+                V root=d*A(.99f,1.6f)-up*.14f,a=d*radius*.7f+up*.08f;
+                V end=d*radius*.94f+up*A(.95f,1.66f);
+                string color=white?"67534c":coat;
+                g.Tri(root,a+side*.26f,end,color);
+                g.Tri(root,end,a-side*.26f,color);
+                g.Tri(root,a-side*.26f,a+side*.26f,"443432");
+            }
+            if(white){
+                // Tapered horizontal scars in the pale bark.
+                for(int j=0;j<30;j++){
+                    float y=A(.13f,.64f),angle=j*2.39f;
+                    V mid=At(y)+Dir(angle)*(.431f-.311f*y);
+                    V side=Dir(angle+1.57f);
+                    g.Tri(mid-side*.19f,mid+up*A(.025f,.105f),mid+side*.154f,"453239");
+                }
+            } else if(!dead){
+                for(int j=0;j<4;j++){
+                    V basePoint=At(.17f+j*.047f);
+                    V d=Dir(j*2.39f);
+                    V end=basePoint+d*A(.69f,1.49f)+up*A(-.53f,.31f);
+                    g.Rod(basePoint,end,.098f,.026f,coat,4);
+                    g.Rod(V.Lerp(basePoint,end,.58f),end+up*.25f,.043f,0,"463431",3);
                 }
             }
         }
-        int tiers=near?7:4;
-        for(int t=0;t<tiers;t++){
-            float v=t/(float)tiers;
-            float m=.35f+.56f*v;
-            float rad=h*R(.118f,.178f)*(1-v*.68f);
-            V tip=At(Mathf.Min(1.03f,m+.17f));
-            int k=near?12:7;
-            float start=R(0,6);
-            string baseColor=Pick(conifer);
-            V Point(int j,float r,float y)=>At(m)+Dir(start+j*6.283185f/k)*rad*r+up*y*rad;
-            for(int j=0;j<k;j++){
-                V a=Point(j,.48f,0),b=Point(j+1,.48f,0);
-                V mid=Point(j,R(.78f,1.20f),R(-.58f,-.14f));
-                string col=R()<.56f?baseColor:Pick(conifer);
-                g.Tri(tip,a,b,col); g.Tri(a,b,mid,col);
-                if(near){
-                    g.Tri(tip,mid,b,col);
-                    V spur=Point(j,.78f,-.13f);
-                    V tangent=Dir(start+j*6.283185f/k+1.57f)*rad;
-                    g.Tri(tip,Point(j,.27f,-.16f),mid,baseColor);
-                    g.Tri(spur,mid+tangent*.21f-up*rad*.07f,a,baseColor);
-                    g.Tri(tip,spur-tangent*.18f,mid,col);
-                    g.Tri(spur-tangent*.16f,mid-tangent*.15f,a,col);
-                    g.Tri(a,b,At(m-.05f),"21372f");
+        if(dead||white){
+            int count=dead?8:9;
+            for(int j=0;j<count;j++){
+                float angle=j*2.39f;
+                V d=Dir(angle),side=Dir(angle+1.57f);
+                V a=At((dead?.26f:.31f)+.073f*j);
+                V b=a+d*R(.7f,1.41f)+up*R(-.26f,1.5f);
+                V c=b+d*R(.6f,1.21f)+up*R(.35f,1.68f)+side*R(-.6f,.68f);
+                if(close){
+                    g.Rod(a,b,.161f,.096f,coat,4);
+                    g.Rod(b,c,.101f,.028f,coat,4);
+                    g.Rod(b,c-d*.69f+side*.58f,.061f,0,coat,3);
+                }else g.Tri(a-up*.18f,c,a+up*.18f,coat);
+                if(dead){
+                    if(close&&j%3==0){
+                        for(int k=0;k<4;k++){
+                            V v=V.Lerp(b,c,k*.16f);
+                            g.Tri(v,v+d*.086f+up*.08f,v-up*A(.4f,1.54f),"47482d");
+                        }
+                    }
+                    continue;
+                }
+                string shade=Pick(alder);
+                V span=new(R(1.38f,2),R(1.05f,2.1f),R(1.42f,2.02f));
+                if(close){
+                    g.Ball(c,span,shade,6,3,Quaternion.Euler(A(-21,21),angle*57,12));
+                    // Uneven hanging sprays break the crown's outline.
+                    for(int k=0;k<6;k++){
+                        V dir=Dir(k*1.047f),tangent=Dir(k*1.047f+1.57f);
+                        V root=c+V.Scale(dir,span)*.62f;
+                        V low=root+dir*A(.19f,.71f)-up*A(.75f,1.93f);
+                        g.Tri(root-tangent*.58f,low,root+tangent*.59f,shade);
+                        g.Tri(root+up*.27f,low+tangent*.26f,root+dir*.82f,alder[k]);
+                    }
+                } else g.Ball(c,span,shade,5,2);
+            }
+            return;
+        }
+        int tiers=spire?8:6;
+        float start=spire?R(.28f,.41f):R(.39f,.53f);
+        float spread=spire?R(.097f,.147f):R(.124f,.18f);
+        for(int j=0;j<tiers;j++){
+            float v=j/(float)tiers;
+            float m=Mathf.Lerp(start,.96f,v),r=h*spread*(1-v*.77f)*R(.91f,1.07f);
+            V origin=At(m),peak=At(Mathf.Min(1.04f,m+.17f));
+            float phase=R(0,6.28f);
+            string shade=Pick(spire?firBough:conifer);
+            int fans=close?10:7;
+            for(int k=0;k<fans;k++){
+                float angle=phase+k*6.283185f/fans;
+                V d=Dir(angle),side=Dir(angle+1.57f);
+                float width=(close?.17f:.55f)*r;
+                V heart=origin+d*r*.51f;
+                V outer=origin+d*r*A(.79f,1.24f)-up*r*A(.21f,.54f);
+                if(!close){
+                    g.Tri(peak,outer-side*width,outer+side*width,shade);
+                    continue;
+                }
+                string tint=k%3==0?(spire?firBough:conifer)[j%Variants]:shade;
+                g.Tri(peak,heart-side*width,heart+side*width,tint);
+                g.Tri(heart-side*width,outer,heart+side*width,tint);
+                g.Tri(peak,outer,heart-side*width,shade);
+                g.Tri(peak,outer,heart+side*width,shade);
+                g.Tri(origin-up*.42f,heart-side*width,heart+side*width,"192e2a");
+                for(int sign=-1;sign<=1;sign+=2){
+                    V startLeaf=heart+side*width*.41f*sign;
+                    V endLeaf=outer-d*.19f*r+side*width*1.41f*sign-up*r*A(0,.22f);
+                    g.Tri(startLeaf+up*.1f*r,endLeaf,V.Lerp(heart,outer,.83f),tint);
                 }
             }
         }
@@ -92,7 +185,7 @@ public sealed partial class ResinField
         var g=new Geo();
         if(kind<=1){
             // Reflective tape and cuts follow the trunk all the way around.
-            g.Rod(up*.96f,up*1.16f,.61f,.60f,kind==0?"!ffa129":"!0cd5b8",10);
+            g.Rod(up*.96f,up*1.16f,.61f,.60f,kind==0?"!e68b24":"!19c9aa",10);
             g.Rod(up*.99f,up*1.03f,.618f,.614f,"392834",10);
             for(int i=0;i<7;i++){
                 V a=Dir(i*.898f)*.56f+up*R(1.26f,1.54f);
