@@ -19,6 +19,7 @@ public sealed partial class Shift
         internal Transform brass;
         internal V speed,spin;
         internal int bounces;
+        internal float initialScale;
         internal float age;
     }
     struct TraceLine {
@@ -156,7 +157,8 @@ public sealed partial class Shift
         V start=id==local&&!me.ThroughScope?hands.Chamber:
             id==local?shot.eye+shot.dir*.44f-up*.25f:workers[id].Eject(shot.gun);
         c.brass.SetPositionAndRotation(start,Q.LookRotation(shot.dir)*Q.Euler(12,21,0));
-        c.brass.localScale=V.one*(id==local?.39f:1);c.brass.gameObject.SetActive(true);
+        c.initialScale=id==local?(shell?.294f:.186f):1;
+        c.brass.localScale=V.one*c.initialScale;c.brass.gameObject.SetActive(true);
         c.speed=side*Range(.85f,1.56f)+up*Range(1.6f,2.1f)+shot.dir*Range(.4f,.82f);
         c.spin=new V(Range(468,742),Range(147,328),Range(579,971));c.age=0;c.bounces=0;
         SmokeAt(start,side*.12f+up*.36f,new Color(.42f,.39f,.35f,.32f),.087f,.32f);
@@ -243,7 +245,7 @@ public sealed partial class Shift
             c.age+=dt;
             if(title||c.age>8){c.brass.gameObject.SetActive(false);continue;}
             if(c.bounces>=2)continue;
-            c.brass.localScale=V.one*Mathf.Min(1,.39f+c.age*3.1f);
+            c.brass.localScale=V.one*Mathf.Lerp(c.initialScale,1,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.054f,.427f,c.age)));
             c.speed-=up*(dt*10.6f);c.brass.Rotate(c.spin*dt);
             V p=c.brass.position+c.speed*dt;
             float floor=FloorHeight(p,out V normal,out bool wet)+.018f;

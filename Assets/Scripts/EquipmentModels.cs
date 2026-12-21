@@ -102,18 +102,14 @@ internal static class EquipmentModels
         Press(g,new V(0,-.061f,.081f),new V(.053f,.009f,.125f),.003f,Ink);
         g.Box(new V(0,-.067f,.103f),new V(.037f,.005f,.065f),Steel);
         g.Box(new V(0,-.069f,.082f),new V(.025f,.004f,.025f),Black);
-        // A red side saddle sits on the side most visible to the player.
+        // The cartridges are separate meshes mounted by AmmoArt.
         g.Box(new V(-.056f,.003f,.006f),new V(.025f,.069f,.209f),Leather);
-        for(int i=0;i<5;i++)
-        {
-            V basePin=new V(-.075f,-.04f,-.072f+i*.039f);
-            g.Rod(basePin,basePin+Y*.094f,.017f,.017f,Lacquer,9);
-            g.Rod(basePin+Y*.08f,basePin+Y*.099f,.018f,.018f,Brass,9);
-            g.Rod(basePin+Y*.097f,basePin+Y*.102f,.02f,.02f,"ffce68",9);
-            if(detail){
-                g.Rod(basePin+Y*.101f,basePin+Y*.103f,.009f,.009f,Copper,7);
-                g.Rod(basePin+Y*.018f,basePin+Y*.031f,.019f,.019f,Ink,9);
-            }
+        for(int i=0;i<5;i++){
+            var pin=AmmoArt.Pocket(i);
+            g.Box(pin+new V(-.018f,-.006f,0),new V(.006f,.029f,.036f),Ink);
+            g.Box(pin+new V(-.0215f,.003f,0),new V(.003f,.003f,.033f),Brown);
+            for(int j=-1;j<=1;j+=2)
+                g.Box(pin+new V(0,-.006f,.0176f*j),new V(.036f,.029f,.003f),Black);
         }
         if(!detail)return;
         for(int j=0;j<4;j++){
@@ -157,7 +153,7 @@ internal static class EquipmentModels
             g.Box(new V(j*.043f,-.008f,.072f),new V(.004f,.031f,.035f),Ink);
             g.Box(new V(j*.046f,-.009f,.072f),new V(.004f,.013f,.025f),Safety);
         }
-        if(!detail) Magazine(g);
+
         Press(g,new V(0,-.053f,.122f),new V(.084f,.018f,.124f),.006f,Ink,Dark);
         Guard(g);
         g.Rod(new V(0,.025f,-.104f),new V(0,.025f,.157f),.03f,.03f,Ink,12);
@@ -215,7 +211,10 @@ internal static class EquipmentModels
         for(int j=0;j<3;j++)
             g.Box(new V(-.035f,-.105f,.094f+j*.026f),new V(.006f,.086f,.013f),Black);
         for(int j=0;j<4;j++)g.Box(new V(-.037f,-.077f-j*.019f,.162f),new V(.004f,.007f,.01f),j==0?Safety:Ink);
-        // Visible feed lips and the top cartridge when the box is out.
+        for(int j=-1;j<=1;j+=2)
+            g.Box(new V(j*.021f,-.041f,.12f),new V(.013f,.024f,.088f),Ink);
+    }
+    internal static void TopRound(Geo g){
         g.Rod(new V(0,-.039f,.083f),new V(0,-.039f,.139f),.012f,.011f,Brass,9);
         g.Rod(new V(0,-.039f,.139f),new V(0,-.039f,.161f),.008f,.001f,Copper,7);
     }

@@ -78,12 +78,14 @@ public static class Views {
                         }
                     }
                 }
-                p.task=-1;p.reload=0;
+                p.task=-1;p.reload=0;p.tube=6;p.ammo=(int)Opt("ammo",12);p.mag=5;p.rounds=15;
                 p.cycling=false;p.cool=0;
                 if(F(13)>0)p.reload=F(13);
                 if(Opt("load",-1)>=0){
                     p.reloadStart=(int)Opt("before",0);p.reloadCount=(int)Opt("count",p.MagSize-p.reloadStart);
                     p.reload=p.ReloadDuration-Opt("load");
+                    if(p.tool==2)p.tube=p.reloadStart+GunTiming.Seated(p.ReloadAge,p.reloadCount);
+                    if(p.tool==3)p.mag=p.reloadStart+(p.ReloadAge>=GunTiming.Latch?p.reloadCount:0);
                 }
                 if(Opt("shot",-1)>=0){
                     p.cycling=true;p.cool=(p.tool==2?GunTiming.Pump:GunTiming.Bolt)-Opt("shot");

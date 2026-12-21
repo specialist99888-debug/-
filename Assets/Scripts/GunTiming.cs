@@ -5,7 +5,7 @@ public static class GunTiming
 {
     public const float Pump=.86f,Bolt=1.37f;
     public const float Reach=.33f,Insert=.565f,Seat=.39f,Finish=.39f;
-    public const float DropMag=.74f,NewMag=1.17f,Latch=1.495f,Lock=2.245f;
+    public const float DropMag=.74f,LiftMag=.91f,NewMag=1.17f,Latch=1.495f,Lock=2.245f;
     public const float RifleLoad=2.51f;
     public static float Duration(int gun,int count,int before) =>
         gun==3?RifleLoad:Reach+Insert*count+Finish+(before==0?.46f:0);

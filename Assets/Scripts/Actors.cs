@@ -67,6 +67,7 @@ public sealed class WorkerArt
     readonly Transform body, head, eyes, cargo, mouth;
     readonly Transform[] legs = new Transform[2], arms = new Transform[2], equipment = new Transform[EquipmentModels.Count];
     readonly Transform[] moving = new Transform[EquipmentModels.Count];
+    readonly AmmoArt ammunition;
     float action;
     int equipped = -1;
     readonly Transform[] items=new Transform[(int)HandProps.Item.Count];
@@ -150,6 +151,7 @@ public sealed class WorkerArt
             moving[i]=EquipmentModels.ActionPart(equipment[i],i);
             equipment[i].gameObject.SetActive(false);
         }
+        ammunition=new AmmoArt(equipment[2],equipment[3]);
         for(int i=0;i<items.Length;i++)items[i]=HandProps.Create(body,(HandProps.Item)i);
         Pose(0,0,0,false,false);
     }
@@ -406,13 +408,22 @@ public sealed class WorkerArt
             V palm=new V(.167f,.123f+work*.08f+walk*.02f,.344f-.022f*work);
             V stockGrip=new V(.021f,-.094f,-.036f);
             V leftGrip=tool==2?new V(-.049f,-.09f,.285f-work*.077f):new V(-.044f,-.071f,.235f);
+            V cartridge=tool==2?ammunition.Shell(actor,new V(-.098f,-.26f,.059f),out _,out _):
+                ammunition.Magazine(actor);
             if(actor!=null&&actor.reload>0){
                 float phase=Mathf.Clamp01(actor.ReloadAge/actor.ReloadDuration);
                 float load=Mathf.Clamp01(Mathf.Sin(phase*Mathf.PI)*3.1f);
                 aim=Q.Slerp(aim,Q.Euler(-14,-63,tool==2?-74:-31),load);
-                float reach=tool==2?Contract.WorkBeat(Mathf.Max(0,actor.ReloadAge-GunTiming.Reach)):
-                    Mathf.Clamp01(1-Mathf.Abs(actor.ReloadAge-.88f)*1.85f);
-                leftGrip=V.Lerp(leftGrip,new V(-.09f,-.176f-(tool==2?.048f:.21f)*(1-reach),.098f),load);
+                leftGrip=V.Lerp(leftGrip,cartridge,load);
+                if(tool==3&&actor.ReloadAge>1.55f){
+                    float t=actor.ReloadAge;
+                    float pull=Mathf.Clamp01(1-Mathf.Abs(t-2.04f)*6.82f);
+                    float twist=Mathf.Clamp01(1-Mathf.Abs(t-2.04f)*3.9f);
+                    EquipmentModels.Articulate(moving[tool],tool,pull,twist);
+                    float handle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.55f,1.86f,t))*
+                        (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.23f,2.48f,t)));
+                    leftGrip=V.Lerp(leftGrip,new V(-.117f,.018f,-.078f-.116f*pull),handle);
+                }
             }else if(actor!=null&&actor.cycling){
                 float cycle=actor.ShotAge;
                 float action=Mathf.Clamp01(1-Mathf.Abs(cycle-GunTiming.SlideAge(tool))*(tool==2?5:3.06f));

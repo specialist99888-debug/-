@@ -75,13 +75,10 @@ public sealed partial class HandArt
     }
 
     WorkGlove left,right;
-    Transform looseShell,magazine;
+    AmmoArt ammo;
     void MakeGloves(){
         left=new WorkGlove(root,true);right=new WorkGlove(root,false);
-        var g=new Geo();EquipmentModels.Case(g,true,false);
-        looseShell=g.Make(tools[2],"Патрон 12 калибра");looseShell.gameObject.SetActive(false);
-        g=new Geo();EquipmentModels.Magazine(g);
-        magazine=g.Make(tools[3],"Съёмный магазин");
+        ammo=new AmmoArt(tools[2],tools[3]);
     }
 
     static float Smooth(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
@@ -135,37 +132,16 @@ public sealed partial class HandArt
             hand+=part.localPosition;
             float returnAt=last-(actor!=null&&actor.reloadStart==0?.67f:.264f);
             supportChange=Interval(.031f,.302f,returnAt-.124f,returnAt+.07f,age);
-            float when=Mathf.Max(0,age-GunTiming.Reach);
-            int i=Mathf.FloorToInt(when/GunTiming.Insert);
-            float progress=when-i*GunTiming.Insert;
-            bool next=age>=GunTiming.Reach&&i<actor.reloadCount;
-            float present=next?Interval(.012f,.254f,.401f,.554f,progress):0;
-            float push=next?Smooth(.24f,GunTiming.Seat+.029f,progress):0;
-            V entry=new V(-.001f,-.101f,.038f);
-            V start=Q.Inverse(rotation)*(new V(-.189f,-.52f,.445f)-anchor);
-            V cartridge=V.Lerp(start,entry,present);
-            looseShell.localPosition=V.Lerp(cartridge,new V(0,-.037f,.155f),push*present);
-            looseShell.localRotation=Q.Euler(7*(1-present),-24*(1-present),0);
-            V target=cartridge+new V(.066f,-.019f,.031f)+new V(-.012f,.02f,.049f)*push*present;
+            V pouch=Q.Inverse(rotation)*(new V(-.189f,-.52f,.445f)-anchor);
+            V target=ammo.Shell(actor,pouch,out float push,out float fromSide);
             hand=V.Lerp(hand,target,supportChange);
-            fingers=Q.Slerp(fingers,Q.Inverse(rotation)*Q.Euler(-35,-29,36),supportChange);
+            Q take=Q.Slerp(Q.Inverse(rotation)*Q.Euler(-35,-29,36),Q.Euler(13,79,-115),fromSide);
+            fingers=Q.Slerp(fingers,take,supportChange);
             grip=Mathf.Lerp(grip,.39f+.17f*push,supportChange);pinch=Mathf.Lerp(pinch,.55f,supportChange);
-            bool visible=next&&progress<GunTiming.Seat+.029f;
-            if(looseShell.gameObject.activeSelf!=visible)looseShell.gameObject.SetActive(visible);
         }else{
             // The old magazine drops into a pouch and a fresh one comes up from the left.
-            float lower=Smooth(.44f,GunTiming.DropMag,age);
-            float lift=Smooth(.91f,1.32f,age);
-            float locked=Smooth(1.315f,GunTiming.Latch,age);
-            float removed=lower*(1-locked);
             float dock=Interval(.11f,.428f,1.55f,1.84f,age);
-            float reach=(1-lift)*removed;
-            V off=new V(-.113f*reach,-.165f*removed-.5f*reach,-.152f*reach);
-            magazine.localRotation=Q.Euler(5*reach,-21*reach,-19*reach);
-            magazine.localPosition=off;
-            bool visible=age<.765f||age>.894f;
-            if(magazine.gameObject.activeSelf!=visible)magazine.gameObject.SetActive(visible);
-            V hold=off+magazine.localRotation*new V(-.065f,-.132f,.12f);
+            V hold=ammo.Magazine(actor);
             hand=V.Lerp(hand,hold,dock)-X*.082f*Mathf.Sin(dock*Mathf.PI);
             fingers=Q.Slerp(fingers,Q.Euler(19,87,-102),dock);
             grip=Mathf.Lerp(grip,.74f,dock);
