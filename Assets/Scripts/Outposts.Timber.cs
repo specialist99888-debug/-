@@ -73,9 +73,12 @@ public static partial class Outposts
         s.motion=blade.Make(s.root,"Дисковая пила");
         s.motion.localPosition=P(-6.02f,1.684f,1.583f);
         s.Block(-6,1.84f,1.59f,2.73f,2.47f,.4f);
-        for(int j=0;j<21;j++){
-            V a=P(-5.09f+.069f*j,1.431f+Mathf.Abs(Mathf.Sin(j*7.61f))*.088f*j,1.1f+.24f*Mathf.Cos(j));
-            lit.Bar(a,a+P(.06f,.116f,.03f),.034f,.03f,j%2==0?Hot:Gold);
+        // Sawdust already on the ground is distinct from the spray during cutting.
+        var chips=new System.Random(184);
+        for(int i=0;i<123;i++){
+            float r=(float)chips.NextDouble(),theta=i*2.39996f;
+            V a=P(-5.31f+Mathf.Sin(theta)*1.44f*r,.009f,1.08f-Mathf.Abs(Mathf.Cos(theta))*1.09f*r);
+            g.Box(a,P(.026f+.041f*r,.017f,.078f),i%4==0?"cb9160":"a87247",Ry(61*i));
         }
         for(int i=0;i<12;i++)
             B(g,8.54f,.09f+i*.155f,-11.2f,6.33f,.137f,1.77f,Timber(i),Ry(Mathf.Sin(i)*3));
@@ -90,7 +93,7 @@ public static partial class Outposts
         // A lane below the saw and stairs to a view over the yard.
         Ramp(s,g,P(13.51f,0,-8),P(13.51f,3.8f,4.75f),2.08f,false);
         B(g,13.54f,3.619f,8.59f,2.116f,.36f,7.764f,Board);
-        s.Block(13.54f,3.619f,8.59f,2.116f,.36f,7.764f);
+        s.Floor(P(13.54f,3.619f,8.59f),P(2.116f,.36f,7.764f),"wood");
         for(int j=0;j<3;j++)
             B(g,13.97f,1.81f,5.11f+j*3.2f,.34f,3.62f,.34f,Creosote);
         s.Block(13.97f,1.81f,8.31f,.34f,3.62f,6.72f);
@@ -109,7 +112,7 @@ public static partial class Outposts
             g.Box(center+Y*.194f,P(width+.052f*Mathf.Sin(65*i),.152f,len/n-.024f),Timber(37*i),q);
         }
         V mid=(start+stop)*.5f+Y*.142f;
-        s.Block(mid,P(Mathf.Abs(dir.x)>.5f?len:width,.256f,Mathf.Abs(dir.x)>.5f?width:len));
+        s.Floor(mid,P(Mathf.Abs(dir.x)>.5f?len:width,.256f,Mathf.Abs(dir.x)>.5f?width:len),"wood");
         for(int k=-1;k<=1;k+=2){
             V offset=q*X*k*(width*.5f-.177f);
             g.Bar(start+offset+Y*.107f,stop+offset+Y*.107f,.19f,.17f,Creosote);
@@ -120,7 +123,7 @@ public static partial class Outposts
     static void Cottage(Site s,Geo g,Geo lit,float x,float z,bool bell=false)
     {
         float eave=bell?6.83f:4.22f;
-        B(g,x,.153f,z,8.224f,.234f,8.24f,Board);s.Block(x,.143f,z,8.224f,.254f,8.24f);
+        B(g,x,.153f,z,8.224f,.234f,8.24f,Board);s.Floor(P(x,.143f,z),P(8.224f,.254f,8.24f),"wood");
         B(g,x,eave*.5f,z+3.89f,8,eave,.21f,Creosote);
         s.Block(x,eave*.5f,z+3.89f,8,eave,.22f);
         for(int side=-1;side<=1;side+=2){

@@ -135,7 +135,7 @@ public static partial class Structures
         for(int j=-2;j<=2;j++)
             B(g,j*1.375f,7.726f,4.688f,.936f,.186f,.078f,Glass);
         var t=Place(g,parent,"Трюм",Vector3.zero);
-        Solid(t,V(0,2.879f,-.55f),V(8.212f,.649f,9.5f));
+        Solid(t,V(0,2.879f,-.55f),V(8.212f,.649f,9.5f),"metal");
         Solid(t,V(0,5.238f,-5.161f),V(7.909f,4.344f,.352f));
         for(int i=-1;i<=1;i+=2)
         {
@@ -173,7 +173,7 @@ public static partial class Structures
         }
         var ramp=Place(g,parent,"Аппарель",V(0,rise,4.2f));
         ramp.localRotation=Rx(Mathf.Atan2(rise,span)*Mathf.Rad2Deg);
-        Solid(ramp,V(0,-.151f,d*.5f),V(6.432f,.381f,d));
+        Solid(ramp,V(0,-.151f,d*.5f),V(6.432f,.381f,d),"metal");
         for(int i=-1;i<=1;i+=2)
             Solid(ramp,V(i*3.18f,.566f,d*.5f),V(.171f,1.191f,d));
         var posts=new Geo();

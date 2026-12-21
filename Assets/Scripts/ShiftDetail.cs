@@ -123,7 +123,9 @@ public sealed partial class Shift
                     g.Rod(mid+a,mid+b,.063f,.063f,"c3361b",6);
                     if(k%3==0)g.Bar(mid,mid+a,.068f,.07f,"c3361b");
                 }
-            }else if(n==4||n==2){
+            }else if(n==2){
+                Outposts.Mineral(g,V.zero,1.07f);
+            }else if(n==4){
                 for(int j=-1;j<=1;j++){
                     var p=Pt(j*.27f,.86f,0);
                     g.Rod(p,p+up*(.56f-.14f*j),.137f,.14f,n==4?"!41e0cf":"!d788f0",6);
@@ -186,7 +188,7 @@ public sealed partial class Shift
             Active(shedDoors[i],title||!game.Unlocked(i));Active(vault[i],title||!game.Emptied(i));
         }
         float cycle=title||game.sawTime==0?0:1-game.sawTime/9;
-        logFeed.position=District.Sites[0]+Pt(-11.87f+5.73f*cycle,1.68f,1.94f);
+        logFeed.position=District.Sites[0]+Pt(-11.87f+6.04f*cycle,1.68f,1.81f);
         Active(logFeed,title||!game.sawReady);
         Active(cutBoards,!title&&(game.sawReady||cycle>.24f));
         cutBoards.localScale=Pt(cycle==0?1:Mathf.InverseLerp(.2f,1,cycle),1,1);

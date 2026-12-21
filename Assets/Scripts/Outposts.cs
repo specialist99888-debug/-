@@ -53,6 +53,9 @@ public static partial class Outposts
         public void Block(V p,V size){
             var box=root.gameObject.AddComponent<BoxCollider>();box.center=p;box.size=size;
         }
+        public void Floor(V center,V size,string cue){
+            Block(center,size);Footing.Register(root,center,size,cue);
+        }
         public void Block(float x,float y,float z,float w,float h,float d)=>Block(P(x,y,z),P(w,h,d));
     }
     static readonly Site[] sites=new Site[6];
@@ -198,6 +201,7 @@ public static partial class Outposts
         var rail=new GameObject("Сходни").transform;rail.SetParent(s.root,false);
         rail.localPosition=mid;rail.localRotation=rot;
         rail.gameObject.AddComponent<BoxCollider>().size=size;
+        Footing.Register(rail,V.zero,size,steel?"metal":"wood");
         int n=Mathf.CeilToInt(V.Distance(a,b)*2);
         for(int j=0;j<n;j++){
             V p=V.Lerp(a,b,(j+.5f)/n);

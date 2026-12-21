@@ -54,8 +54,27 @@ public sealed partial class Shift
             piece.gameObject.SetActive(true);
         }
     }
+    float chipsClock;
+    void Sawdust(float dt,bool title){
+        if(title||game.sawTime<=.15f||game.sawTime>7.23f||!me.Near(District.Sites[0],28)){
+            chipsClock=0;return;
+        }
+        // Local ballistic debris emitted where the moving log meets the teeth.
+        chipsClock-=dt;
+        while(chipsClock<=0){
+            chipsClock+=Range(.029f,.054f);
+            int i=splinter++&15;
+            var chip=splinters[i];
+            life[i]=Range(.49f,.84f);
+            drift[i]=new V(Range(1.13f,3.8f),Range(1.6f,3.55f),Range(-2.51f,-.79f));
+            chip.position=District.Sites[0]+new V(-5.96f,1.88f,1.46f);
+            chip.localScale=V.one*Range(.36f,.91f);
+            chip.gameObject.SetActive(true);
+        }
+    }
     void UpdateImpacts(float dt,bool title)
     {
+        Sawdust(dt,title);
         bool muzzle=!title&&gunBurst>0&&!me.scoped&&!me.Dead&&(me.tool==2||me.tool==3);
         if(muzzleStar.gameObject.activeSelf!=muzzle)muzzleStar.gameObject.SetActive(muzzle);
         if(muzzle){
@@ -76,7 +95,7 @@ public sealed partial class Shift
         for(int i=0;i<32;i++)if(life[i]>0){
             life[i]-=dt;
             var t=splinters[i];
-            drift[i]-=up*(dt*12.7f);
+            drift[i]-=up*(dt*10.65f);
             t.position+=drift[i]*dt;t.Rotate(451*dt,i*22*dt,171*dt);
             if(life[i]<=0||title||t.position.y<District.Height(t.position.x,t.position.z)){
                 t.gameObject.SetActive(false);life[i]=0;

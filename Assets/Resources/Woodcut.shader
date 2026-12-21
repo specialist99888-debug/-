@@ -7,7 +7,16 @@ Shader "Pine/Woodcut"
   HLSLINCLUDE
   // The same displacement is used in all three passes, so the ink edge and
   // shadow of a bending fern stay attached to the colour image.
-  float _Woodland;
+  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+  float _Woodland, _Held;
+  TEXTURE2D(_FirNeedles);
+  SAMPLER(sampler_FirNeedles);
+  bool sprig(float tag){return tag>.74 && tag<.86;}
+  float2 Sprays(float2 uv) {
+    float4 pine=SAMPLE_TEXTURE2D(_FirNeedles,sampler_FirNeedles,uv);
+    clip(pine.a-.318);
+    return pine.rg;
+  }
   float3 Wind(float3 p,float3 tint,float t) {
     if(_Woodland>.5&&tint.g>tint.r*1.04&&tint.g>tint.b){
       float a=sin(dot(p.xz,float2(.37,.21))+p.y*.48-t*1.54);
@@ -28,7 +37,7 @@ Shader "Pine/Woodcut"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    struct Input { float4 vertex:POSITION; float3 normal:NORMAL; float4 tint:COLOR; float4 data:TEXCOORD0; float2 lane:TEXCOORD1; };
-   struct Inter { float4 vertex:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 tint:COLOR; float4 data:TEXCOORD2; float3 meta:TEXCOORD3; };
+   struct Inter { float4 vertex:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 tint:COLOR; float4 data:TEXCOORD2; float3 meta:TEXCOORD3; float3 obj:TEXCOORD4; };
    float _Night, _Twilight, _Grid, _Torch, _Burst, _Rain, _Haze, _Optics, _Powered;
    float3 _Mist, _Aim, _Eye, _Enemy;
    float4 _Lamps[12];
@@ -40,8 +49,8 @@ Shader "Pine/Woodcut"
      o.n=TransformObjectToWorldNormal(i.normal);
      o.tint=i.tint;
      o.data=i.data;
-     float3 sx=mul((float3x3)GetObjectToWorldMatrix(),float3(1,0,0));
-     o.meta=float3(i.lane,step(dot(sx,sx),.43));
+     o.meta=float3(i.lane,_Held);
+     o.obj=i.vertex.xyz;
      return o;
    }
    TEXTURE2D(_PineGrain);
@@ -56,11 +65,35 @@ Shader "Pine/Woodcut"
       float3 ray=p-_WorldSpaceCameraPos;
       float dist=length(ray);
       float3 view=-ray/max(.001,dist);
-      float3 n=normalize(dot(i.n,view)<0?-i.n:i.n);
+      float3 n=dot(i.n,view)<0?-i.n:i.n;
+      n*=rsqrt(max(1.e-6,dot(n,n)));
       float3 raw=i.tint.rgb;
       float3 sun=_MainLightPosition.xyz;
       float nd=dot(n,sun);
-      float hand=i.meta.z*(1.-smoothstep(.72,1.14,dist));
+      bool fir=sprig(i.tint.a);
+      if(fir){
+        float2 needles=Sprays(i.data.xy);
+        raw*=.55+.47*needles.r+needles.g*.38;
+        raw+=float3(.076,.097,.012)*needles.g;
+      }
+      // No world-space hotspots or HDR on first person hands and tools.
+      if(i.meta.z>.5) {
+        float2 plane=(abs(n.y)>.65?i.obj.xz:float2(i.obj.x+.6*i.obj.z,i.obj.y));
+        float4 texel=grain(plane*4.85);
+        float4 weave=grain(plane*15.);
+        float light=dot(n,normalize(float3(-.6,.81,-.49)));
+        float rim=pow(saturate(1.-abs(dot(n,view))),4.);
+        float3 ambient=lerp(float3(.651,.645,.681),float3(.32,.33,.442),_Night);
+        float3 lamp=lerp(float3(.318,.29,.205),float3(.158,.191,.262),_Night);
+        float3 hue=ambient+lamp*(.27+.38*light+.39*smoothstep(-.05,.08,light));
+        float3 bounce=float3(.99,.53,.18)*(.158*_Torch+.164*_Burst);
+        float wear=(texel.r-.5)*.51+(weave.b-.5)*.214-.13*step(texel.g,.243);
+        float3 pigment=raw*(1.+wear);
+        float3 lit=pigment*(hue+bounce)+float3(.114,.1,.092)*rim;
+        if(i.tint.a>.92)lit=raw*.91;
+        lit=clamp(lit,0.,.935);
+        return float4(lit*lit,1);
+      }
       bool land=i.tint.a>.1&&i.tint.a<.25;
       bool water=i.tint.a>.3&&i.tint.a<.5;
       float2 uv=abs(n.y)>.65?p.xz:float2(abs(n.z)>.66?p.x:p.z,p.y);
@@ -106,21 +139,22 @@ Shader "Pine/Woodcut"
       } else {
          // Bark follows the trunk; stone, chipped paint and fabric receive a
          // quieter version of the same pigment so tools stay readable.
-         float timber=_Woodland*(1.-smoothstep(.51,.89,abs(n.y)));
+         float timber=_Woodland*(1.-smoothstep(.51,.89,abs(n.y)))*(fir?0.:1.);
          float grooves=1.-smoothstep(.22,.37,fine.g);
          float stripe=step(.73,fine.g)*.125-grooves*.32;
          float scuff=(fine.b-.5)*.24+(fine.r-.5)*.31;
-         raw*=1.+(1.-hand*.69)*(scuff+timber*(stripe+.46*(wash.r-.5))-.09*step(fine.b,.22));
-         film=_Rain*smoothstep(.52,.65,fine.r)*saturate(n.y)*(1.-hand)*.62;
+         raw*=1.+scuff+timber*(stripe+.53*(wash.r-.5))-.09*step(fine.b,.22);
+         film=_Rain*smoothstep(.52,.65,fine.r)*saturate(n.y)*.54;
       }
       float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(p+n*.013));
       shadow=lerp(shadow,1,smoothstep(35,50,dist));
       float key=(.15+.45*saturate(nd)+.40*smoothstep(.22,.285,nd))*shadow;
-      float3 ambient=lerp(float3(.51,.54,.59),float3(.145,.211,.35),_Night);
+      float3 ambient=lerp(float3(.373,.464,.543),float3(.126,.201,.329),_Night);
       ambient+=_Twilight*float3(.052,.006,.096);
-      float3 keyCol=lerp(float3(.58,.50,.345),float3(.119,.16,.265),_Night);
+      float3 keyCol=lerp(float3(.846,.621,.361),float3(.125,.166,.277),_Night);
       keyCol*=(1.-.52*_Rain)*lerp(float3(1.,1.,1.),float3(1.32,.81,.80),_Twilight);
-      float3 lighting=ambient*(.87+.18*n.y)+keyCol*key;
+      float3 lighting=ambient*(.92+.19*n.y)+keyCol*key;
+      if(fir)lighting+=float3(.167,.188,.108)*saturate(.6+nd)*shadow*(1.-_Night);
       float3 extra=0;
       float3 glints=0;
       [loop] for(int j=0;j<_Count;j++){
@@ -140,11 +174,6 @@ Shader "Pine/Woodcut"
       float v=spot(p-_Eye,_Aim,.084,29.)*_Torch;
       v+=_Grid*spot(p-float3(4,2,6),normalize(_Enemy-float3(4,2,6)),.064,38.);
       extra+=(v*1.35+_Burst*saturate(1.-dist/24.))*float3(1.12,.84,.49);
-      // Camera-mounted geometry is rendered at 0.23–0.45 world scale.
-      // A carried resin light at the player's chest mustn't bleach the gloves.
-      float3 gloveLight=lerp(float3(.88,.846,.80),float3(.51,.465,.50),_Night);
-      lighting=lerp(lighting,gloveLight+.19*n.y+.09*n.x,hand);
-      extra=lerp(extra,float3(1.,.685,.32)*(.137*_Torch+.26*_Burst),hand);
       float3 col=raw*(lighting+extra)+extra*.059;
       float fres=pow(saturate(1.-dot(n,view)),4.);
       col+=fres*(.043+.053*key)*float3(1.15,.88,.61);
@@ -156,7 +185,7 @@ Shader "Pine/Woodcut"
          float thread=smoothstep(1.38,1.51,ripple.y);
          col+=thread*(.22+.48*edge)*(_Mist+.16+extra*.27);
          col+=v*float3(.29,.19,.09)*smoothstep(.72,1.23,ripple.y);
-      }else if(i.tint.a>.5){
+      }else if(i.tint.a>.92){
          col=pow(saturate(i.tint.rgb),1.55)*lerp(1.29,1.45,_Night);
          if(max(abs(p.x),abs(p.z))<13.&&dist>1.3&&raw.r>raw.b*1.38&&p.y>1.2)
             col*=.22+.78*_Powered;
@@ -164,14 +193,19 @@ Shader "Pine/Woodcut"
          float glaze=saturate(.104+.85*fres+.11*key);
          col=lerp(col,col*.76+glaze*(_Mist*.73+extra*.19)+glints*.83,film);
       }
-      float density=lerp(.0133,.032,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
+      float density=lerp(.0168,.034,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
       float drift=grain((p.xz+_Eye.xz)*.009+float2(.004,.001)*_Time.y).r;
       float layer=saturate(1.-abs(p.y-_Eye.y+1.)*.135);
-      float falloff=.89+layer*(.08+drift*.49);
+      float falloff=.77+layer*(.18+drift*.87);
       float veil=1.-exp2(-pow(abs(dist*density),1.56)*falloff);
-      if(i.tint.a>.5)veil*=.72;
+      if(i.tint.a>.92)veil*=.72;
       float fog=max(veil,smoothstep(142,178,dist));
-      col=lerp(col,_Mist,fog);
+      float3 skyHue=lerp(_Mist,_Mist*float3(.69,.85,.98),.45+.36*saturate(p.y*.026));
+      float toward=saturate(dot(-view,sun));
+      float rayLight=smoothstep(.35,.8,grain((p.xz+p.y*.47)*.029).r)*pow(toward,3.8);
+      skyHue+=float3(.53,.364,.194)*(pow(toward,7.)+rayLight*.59)*(1.-_Rain*.83)*(1.-_Night);
+      col=lerp(col,skyHue,fog);
+      col=clamp(col,0.,1.45);
       return float4(col*col,1);
    }
    ENDHLSL
@@ -184,16 +218,17 @@ Shader "Pine/Woodcut"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   struct DepthV {float4 p:SV_POSITION;float3 uv:TEXCOORD0;};
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
    float3 _LightDirection;
-   float4 vert(float4 vertex:POSITION,float3 n:NORMAL,float4 tint:COLOR):SV_POSITION{
+   DepthV vert(float4 vertex:POSITION,float3 n:NORMAL,float4 tint:COLOR,float2 uv:TEXCOORD0){
      float3 p=Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y);
      float3 normal=TransformObjectToWorldNormal(n);
      if(dot(normal,_LightDirection)<0)normal=-normal;
-     return TransformWorldToHClip(ApplyShadowBias(p,normal,_LightDirection));
+     DepthV o; o.p=TransformWorldToHClip(ApplyShadowBias(p,normal,_LightDirection));
+     o.uv=float3(uv,tint.a);return o;
    }
-   float4 frag():SV_Target{return 0;}
+   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy);return 0;}
    ENDHLSL
   }
   Pass
@@ -204,11 +239,12 @@ Shader "Pine/Woodcut"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-   float4 vert(float4 vertex:POSITION,float4 tint:COLOR):SV_POSITION {
-     return TransformWorldToHClip(Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y));
+   struct DepthV {float4 p:SV_POSITION;float3 uv:TEXCOORD0;};
+   DepthV vert(float4 vertex:POSITION,float4 tint:COLOR,float2 uv:TEXCOORD0) {
+     DepthV o;o.p=TransformWorldToHClip(Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y));
+     o.uv=float3(uv,tint.a);return o;
    }
-   float4 frag(float4 p:SV_POSITION):SV_Target{return p.z;}
+   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy);return i.p.z;}
    ENDHLSL
   }
  }

@@ -142,7 +142,7 @@ public static partial class Structures
         Crate(g,V(-3.866f,.024f,-4.939f),1.257f,7);
         Crate(g,V(-4.922f,.021f,-4.773f),.829f,-10);
         var mill=Place(g,parent,"Заброшенная пилорама",V(9.588f,0,55));
-        Solid(mill,V(0,3.491f,0),V(15.139f,.625f,10.807f));
+        Solid(mill,V(0,3.491f,0),V(15.139f,.625f,10.807f),"wood");
         for(int s=-1;s<=1;s+=2)
             Solid(mill,V(0,1.687f,4.526f*s),V(13.932f,3.557f,.47f));
         Solid(mill,V(4.973f,.921f,-6.217f),V(4.381f,1.933f,2.278f));

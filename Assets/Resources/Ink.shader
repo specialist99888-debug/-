@@ -27,7 +27,8 @@ Shader "Pine/Ink" {
    float z=depth(uv),u=depth(uv+dy),d=depth(uv-dy),l=depth(uv-dx),r=depth(uv+dx);
    float front=min(min(min(u,d),min(l,r)),z);
    float diff=max(abs(u+d-2*z),abs(l+r-2*z))/max(.01,front);
-   float ink=smoothstep(.017,.077,diff)*(.94-.94*smoothstep(3,43,front));
+   float ink=smoothstep(.025,.107,diff)*(.94-.94*smoothstep(2.5,35,front));
+   ink*=1.-.33*smoothstep(2.,7.,front);
    float3 world=ComputeWorldSpacePosition(uv,SampleSceneDepth(uv),UNITY_MATRIX_I_VP);
    float3 dir=normalize(world-_WorldSpaceCameraPos);
    float rain=0;
@@ -40,16 +41,16 @@ Shader "Pine/Ink" {
      rain=smoothstep(.91,1.,seed)*(1.-smoothstep(.04,.27,abs(local.x-.5)))*smoothstep(0.,.47,local.y)
          *(1.-smoothstep(.45,.8,local.y))*smoothstep(3.,16.,z)*.34*_Rain*(1.-_Optics*.67);
    }
-   if(z>195 && front>100){
-     float3 sky=lerp(float3(.29,.407,.54),float3(.017,.028,.08),_Night);
-     sky=lerp(sky,float3(.43,.275,.51),_Twilight*.86);
+   if(z>195){
+     float3 sky=lerp(float3(.166,.31,.445),float3(.017,.028,.08),_Night);
+     sky=lerp(sky,float3(.385,.22,.46),_Twilight*.86);
      float3 horizon=lerp(_Mist,float3(1,.70,.48),_Twilight*.87);
      float3 col=lerp(horizon,sky,saturate(dir.y*1.72));
      float2 co=dir.xz/max(.08,dir.y+.08);
      float2 drift=float2(.0028,.00061)*_Time.y;
      float cloud=grain(co*.16+drift).r*.69+grain(co*.43+drift*1.4).r*.31;
-     float cover=smoothstep(.463,.539,cloud);
-     float breaks=smoothstep(.55,.561,cloud)*.48+smoothstep(.607,.634,cloud)*.52;
+     float cover=smoothstep(.403,.586,cloud);
+     float breaks=smoothstep(.528,.598,cloud)*.48+smoothstep(.607,.658,cloud)*.52;
      float2 star=co*47;
      float spark=step(.982,hash(floor(star)))*(1.-smoothstep(.03,.15,length(frac(star)-.5)));
      col+=spark*_Night*.57*smoothstep(.11,.47,dir.y);
@@ -58,7 +59,7 @@ Shader "Pine/Ink" {
      float3 silver=lerp(float3(1.,.823,.53),float3(.64,.77,.94),_Night);
      col+=silver*(.26*exp(-sun*6.)+.18*exp(-sun*16.));
      col+=silver*(1.-smoothstep(.046,.048,sun))*(.91+.14*grain(co*4.).b);
-     float3 clouds=lerp(float3(.81,.758,.70),float3(.101,.147,.26),_Night);
+     float3 clouds=lerp(float3(.69,.768,.784),float3(.101,.147,.26),_Night);
      clouds=lerp(clouds,float3(.892,.55,.49),_Twilight*.77);
      col=lerp(col,clouds*(1.-breaks*.39),cover*(.45+breaks*.41));
      col=lerp(col,_Mist*(.95-.31*saturate(dir.y))*(.88+.25*cloud),_Rain*.84);
@@ -66,7 +67,7 @@ Shader "Pine/Ink" {
      float ridge=grain(dir.xz*.84).r*.22+grain(dir.xz*4.3).r*.034-.045;
      col=lerp(col,_Mist*.94,1.-smoothstep(ridge-.005,ridge+.013,dir.y));
      col=lerp(col,_Mist,1.-smoothstep(.004,.057,dir.y));
-     return float4(col*col+rain*.34,1);
+     return float4(col*col*(1.-ink*.88)+rain*.34,1);
    }
    float glow=0;
    if(_Grid>0&&z>.5){
@@ -89,9 +90,9 @@ Shader "Pine/Ink" {
      if(along>0 && along<length(world-_WorldSpaceCameraPos)+.58 && _Lamps[j].w>0)
          glow+=.45*exp2(-d*3.4)*(.32+.68*_Night)*smoothstep(.45,1.1,z);
    }
-   glow=min(.87,glow);
-   float a=ink+(1.-ink)*glow;
-   float3 lit=lerp(float3(.002,.001,.005),float3(1.48,.65,.16),glow/max(.0001,a));
+   glow=clamp(glow,0.,.77)*smoothstep(.66,1.67,z);
+   float a=saturate(ink+(1.-ink)*glow);
+   float3 lit=lerp(float3(.002,.001,.005),float3(1.39,.581,.135),glow/max(.0001,a));
    float alpha=a+rain*(1.-a);
    return float4((lit*a+rain*(1.-a)*float3(.47,.61,.73))/max(.0001,alpha),alpha);
  }

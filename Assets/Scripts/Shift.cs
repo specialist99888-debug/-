@@ -72,11 +72,12 @@ public sealed partial class Shift : MonoBehaviour
         eye.fieldOfView=68;eye.nearClipPlane=.034f;eye.farClipPlane=210;eye.allowHDR=true;
         eye.clearFlags=CameraClearFlags.SolidColor;
         UniversalAdditionalCameraData settings=eye.GetUniversalAdditionalCameraData();
-        settings.renderPostProcessing=true;settings.requiresDepthTexture=true;
+        settings.stopNaN=true;settings.renderPostProcessing=true;settings.requiresDepthTexture=true;
         settings.antialiasing=AntialiasingMode.FastApproximateAntialiasing;
         var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=8;
-        var bloom=vol.profile.Add<Bloom>();bloom.intensity.Override(.44f);bloom.threshold.Override(.98f);bloom.scatter.Override(.86f);
-        var vig=vol.profile.Add<Vignette>();vig.intensity.Override(.29f);vig.smoothness.Override(.47f);
+        // A bounded, depth-aware glow is drawn only around actual lamps in Ink.
+        // Screen-wide bloom was spreading specular spikes across the view model.
+        var vig=vol.profile.Add<Vignette>();vig.intensity.Override(.335f);vig.smoothness.Override(.47f);
         var ink=Piece("Контур",eye.transform);
         var mesh=new Mesh{name="Экран"};
         mesh.vertices=new V[]{new(-1,-1,1),new(-1,1,1),new(1,1,1),new(1,-1,1)};
@@ -327,9 +328,9 @@ public sealed partial class Shift : MonoBehaviour
         Shader.SetGlobalFloat("_Powered",title||game.powered?1:0);
         Structures.UpdateEquipment(title?null:game);
         sun.transform.rotation=Quaternion.Euler(43-14*twilight,132+8*night,0);
-        V mist=V.Lerp(new V(.49f,.565f,.59f),new V(.055f,.104f,.191f),night);
-        mist=V.Lerp(mist,new V(.69f,.50f,.56f),twilight*.77f);
-        mist=V.Lerp(mist,new V(.41f,.49f,.52f)*(1-night*.72f),rain*.46f);
+        V mist=V.Lerp(new V(.368f,.496f,.553f),new V(.042f,.093f,.165f),night);
+        mist=V.Lerp(mist,new V(.69f,.50f,.51f),twilight*.78f);
+        mist=V.Lerp(mist,new V(.275f,.398f,.455f)*(1-night*.72f),rain*.59f);
         Shader.SetGlobalVector("_Mist",mist);Shader.SetGlobalFloat("_Night",night);Shader.SetGlobalFloat("_Twilight",twilight);
         Shader.SetGlobalVector("_Aim",eye.transform.forward);Shader.SetGlobalVector("_Eye",eye.transform.position);
         Shader.SetGlobalFloat("_Burst",flare*1.65f);

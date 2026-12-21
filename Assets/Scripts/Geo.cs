@@ -8,6 +8,17 @@ public sealed class Geo
     readonly List<Vector3> pos = new(), norm = new();
     readonly List<Color32> col = new();
     readonly List<int> idx = new();
+    readonly List<int> sprigs=new();
+    public void Frond(Vector3 foot,Vector3 tip,Vector3 halfWidth,string tint){
+        // Keep the four corners together for the procedural needle mask (UV0).
+        int i=pos.Count;
+        var k=C(tint);k.a=204;
+        Vector3 n=Vector3.Cross(tip-foot,halfWidth).normalized;
+        if(n==Vector3.zero)return;
+        sprigs.Add(i);
+        V(foot-halfWidth,n,k);V(tip-halfWidth,n,k);V(tip+halfWidth,n,k);V(foot+halfWidth,n,k);
+        idx.Add(i);idx.Add(i+1);idx.Add(i+2);idx.Add(i);idx.Add(i+2);idx.Add(i+3);
+    }
     static readonly Dictionary<string,Color32> swatch = new();
     static Material shared;
     public static Color32 C(string text)
@@ -87,11 +98,12 @@ public sealed class Geo
             }
         }
     }
-    public void Reset(){pos.Clear();norm.Clear();col.Clear();idx.Clear();}
+    public void Reset(){pos.Clear();norm.Clear();col.Clear();idx.Clear();sprigs.Clear();}
     public bool Empty=>pos.Count==0;
     public void Stamp(Geo model,Vector3 at,float scale,Quaternion turn)
     {
         int begin=pos.Count;
+        foreach(var i in model.sprigs)sprigs.Add(i+begin);
         for(int i=0;i<model.pos.Count;i++)
             V(at+turn*(model.pos[i]*scale),turn*model.norm[i],model.col[i]);
         for(int i=0;i<model.idx.Count;i++)idx.Add(begin+model.idx[i]);
@@ -108,6 +120,13 @@ public sealed class Geo
         t.SetParent(parent,false);
         var mesh=new Mesh{name=name, indexFormat=pos.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
         mesh.SetVertices(pos);mesh.SetNormals(norm);mesh.SetColors(col);mesh.SetTriangles(idx,0);
+        if(sprigs.Count>0){
+            var uv=new Vector2[pos.Count];
+            foreach(int i in sprigs){
+                uv[i+1]=Vector2.up;uv[i+2]=Vector2.one;uv[i+3]=Vector2.right;
+            }
+            mesh.uv=uv;
+        }
         mesh.UploadMeshData(true);
         t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
         if(!shared)shared=new Material(Resources.Load<Shader>("Woodcut"));

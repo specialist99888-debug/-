@@ -86,6 +86,7 @@ public static partial class Outposts
         for(int j=-2;j<=2;j++){
             float z=-11.4f+j*.854f;
             B(g,0,.03f,z,4.321f,.059f,.808f,Steel);
+            Footing.Register(s.root,P(0,.03f,z),P(4.321f,.059f,.808f),"metal");
             for(int i=-4;i<=4;i++)B(g,.445f*i,.067f,z,.09f,.016f,.547f,Coal);
         }
         // Open containment ring. Reflections along thin strips leave the specimen visible.
@@ -233,6 +234,7 @@ public static partial class Outposts
         for(int i=0;i<12;i++){
             V a=P(-7.811f+i*1.429f,.055f,-15.733f+i*1.684f);
             g.Box(a,P(2.34f,.13f,3.421f),Zinc(i),Ry(42));
+            Footing.Register(s.root,a,P(2.34f,.13f,3.421f),"metal",Ry(42));
         }
         Sign(g,P(-10.23f,2.233f,-12.715f),"ОПАСНО",3.933f,1.231f);
         Column(g,P(-10.23f,0,-12.635f),2.39f,.126f,Metal);

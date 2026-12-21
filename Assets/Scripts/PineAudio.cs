@@ -197,14 +197,7 @@ public sealed class PineAudio : IDisposable
         Emit(id);
     }
 
-    public static string Ground(V p)
-    {
-        if (District.Depth(p)>.08f) return District.Marsh(p) ? "mud" : "water";
-        int site=District.Site(p,24);
-        if (site==0 || site==1 || District.CampAt(p,3)>=0) return "wood";
-        if (site>=2 || Mathf.Abs(p.x)<4.5f && p.z< -13 && p.z> -34) return "metal";
-        return "grass";
-    }
+    public static string Ground(V p)=>Footing.Under(p);
 
     void Workers(int local)
     {

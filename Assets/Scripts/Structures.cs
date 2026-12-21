@@ -25,11 +25,12 @@ public static partial class Structures
         return t;
     }
 
-    static void Solid(Transform t,Vector3 center,Vector3 size)
+    static void Solid(Transform t,Vector3 center,Vector3 size,string surface=null)
     {
         var b=t.gameObject.AddComponent<BoxCollider>();
         b.center=center;
         b.size=size;
+        if(surface!=null)Footing.Register(t,center,size,surface);
     }
 
     // Thin linework made from quads, independent of the importer's fonts and locale.

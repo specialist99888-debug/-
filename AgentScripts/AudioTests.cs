@@ -43,9 +43,11 @@ public static class AudioTests
             Check(key!="click" && ids.ContainsKey(key) && tools.Add(key),"tool "+i);
         }
         Check(PineAudio.Ground(new V(35,0,20))=="grass","forest");
-        Check(PineAudio.Ground(District.Sites[0])=="wood","mill");
-        Check(PineAudio.Ground(District.Sites[1]+V.up*.27f)=="wood","docks");
-        Check(PineAudio.Ground(District.Sites[4])=="metal","lab");
+        Check(PineAudio.Ground(District.Sites[0])=="mud","mill dirt");
+        Check(PineAudio.Ground(District.Sites[2]+new V(-1,0,3))=="mud","mine dirt");
+        Check(PineAudio.Ground(District.Sites[3])=="mud","tower yard");
+        Check(PineAudio.Ground(District.Sites[4]+new V(3,0,-12))=="mud","lab dirt near a plate");
+        Check(PineAudio.Ground(District.Sites[5]+new V(-4,0,-14))=="mud","dam dirt");
         foreach (var lake in District.Lakes)
             Check(PineAudio.Ground(lake.origin-V.up*.47f)==(lake.bog?"mud":"water"),"basin "+lake.origin);
         return "PASS   "+clips.Length+" clips, "+ids.Count+" groups, 5 tool cues and 5 step surfaces";

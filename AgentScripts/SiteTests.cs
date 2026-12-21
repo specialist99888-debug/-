@@ -101,6 +101,10 @@ public static class SiteTests
             }
             for(int i=0;i<5;i++){
                 V a=i<2?Outposts.Approach(site,i):Outposts.Loot(site,i-2);
+                if(i>=2&&map.nodes.Exists(d=>d.kind==3&&(d.p-anchor-a).sqrMagnitude<.01f)){
+                    Check(!Clear(anchor+a),"ore should be solid");
+                    a-=V.forward*1.52f;
+                }
                 Check(Clear(anchor+a),"obstruction at "+a);
                 Check(reached[m+Mathf.RoundToInt(a.x*2),m+Mathf.RoundToInt(a.z*2)],"no ground route to "+a);
             }
@@ -159,7 +163,7 @@ public static class SiteTests
             V point=anchor+Outposts.Loot(site,j);
             int node=map.nodes.FindIndex(n=>(n.p-point).sqrMagnitude<.01f);
             Check(node>=0,"missing resource "+j);
-            Walk(point-V.forward*.82f);
+            Walk(point-V.forward*(map.nodes[node].kind==3?1.52f:.82f));
             int kind=map.nodes[node].kind,tool=ResinField.Tool[kind];
             Check(game.Find(worker)==node,"wrong resource selected");
             int previous=worker.haul;

@@ -225,6 +225,7 @@ public sealed partial class ResinField
         if(points.TryGetValue(q,out var ids))foreach(int id in ids){
             var d=nodes[id];
             d.art=harvest[d.kind].Make(t,Names[d.kind]);d.art.position=d.p;
+            if(d.kind==1||d.kind==3)d.art.localRotation=Quaternion.Euler(0,(id*137)%90,0);
         }
     }
     void Surface(Cell q,Geo g,bool physics,Geo water)
@@ -276,6 +277,10 @@ public sealed partial class ResinField
         }
         if(points.TryGetValue(q,out var list))foreach(int k in list){
             var n=nodes[k];
+            if(n.kind==3){
+                if(physics)g.Box(n.p+up*.28f,new V(1.19f,.675f,1.06f),"453947");
+                else Outposts.StoneBed(g,n.p,1);
+            }
             if(n.kind>=2)continue;
             if(physics)g.Box(n.p+up*2.7f,new V(.94f,6,.94f),"554444");
             else g.Stamp(trees[detailed?0:1,0,k%Variants],n.p-up*.15f,1,Quaternion.identity);

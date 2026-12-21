@@ -28,8 +28,12 @@ public sealed class HandArt
         tools[0]=Axe();
         tools[1]=Lamp();
         for(int i=2;i<tools.Length;i++)tools[i]=Tool(i);
-        foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
+        var held=new MaterialPropertyBlock();
+        held.SetFloat("_Held",1);
+        foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true)){
             renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.SetPropertyBlock(held);
+        }
         foreach (var t in tools) t.gameObject.SetActive(false);
         Pose(0,0,0,0,false);
         swap=0;

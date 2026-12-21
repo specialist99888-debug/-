@@ -95,7 +95,7 @@ public sealed partial class ResinField
     {
         V origin=Base(q);
         rng=new System.Random(Seed(q)+216);
-        for(int i=0;i<835;i++){
+        for(int i=0;i<1100;i++){
             var p=Ground(origin+new V(R(0,Tile),0,R(0,Tile)));
             if(Clearing(p))continue;
             int pool=Pool(p,.12f);
@@ -114,7 +114,7 @@ public sealed partial class ResinField
                 continue;
             }
             if(road<.04f){
-                if(i%5==1)g.Ball(p,new V(s*.12f,s*.068f,s*.105f),Pick(rock),5,2);
+                if(i%7==1)g.Ball(p,new V(s*.12f,s*.068f,s*.105f),Pick(rock),5,2);
                 else if(i%5==2){
                     V end=Ground(p+Dir(R(0,6))*s*.42f);
                     g.Bar(p+up*.022f,end+up*.012f,.026f,.042f,Pick(bark));
@@ -127,9 +127,16 @@ public sealed partial class ResinField
             Geo model;
             if(road>1.3f&&i%119==7){model=snags[i%3];s=Mathf.Min(1.13f,s);}
             else if(i%71==9&&biome!=(int)Stand.Scorched)model=caps;
-            else if(i%11==3&&patch>-.2f)model=ferns[biome];
+            else if(i%8==3&&patch>-.31f)model=ferns[biome];
             else model=sprays[biome,i%4];
             g.Stamp(model,p,s,turn);
+            if(i%4==0&&patch>.08f){
+                for(int m=0;m<3;m++){
+                    V shoulder=Ground(p+Dir(2.4f*m+i)*.44f);
+                    if(Road(shoulder)<0)continue;
+                    g.Stamp(sprays[biome,(i+m)%4],shoulder,s*.75f,Quaternion.Euler(0,53*m+i,0));
+                }
+            }
         }
     }
 }

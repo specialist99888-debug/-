@@ -3,18 +3,43 @@ using V=UnityEngine.Vector3;
 
 public static partial class Outposts
 {
-    static void OreSeam(Geo g,V p,float scale)
-    {
+    // Irregular host rock stays behind when the mineral is pried out.
+    public static void StoneBed(Geo g,V p,float scale){
+        g.Ball(p+Y*.212f*scale,P(.93f,.587f,.719f)*scale,"453947",8,5,Rz(11));
         for(int i=0;i<8;i++){
-            V d=Ry(i*137.5f)*X;
-            float radius=.298f*scale;
-            V a=p+d*scale*.41f,b=a+(Y*(.63f+i%4*.241f)+d*.362f)*scale;
-            g.Rod(a,b,radius,radius*.79f,i%2==0?"411e51":"692b82",5);
-            V tip=b+Y*scale*.41f+d*scale*.081f;
-            g.Rod(b,tip,radius*.794f,0,"!c04cfa",5);
-            g.Bar(a-Z*radius,b-Z*radius*.79f,.023f*scale,.019f*scale,"!d38efa");
+            V dir=Ry(i*137.5f)*X;
+            float size=scale*(.29f+.07f*(i%3));
+            g.Ball(p+dir*.623f*scale+Y*size*.32f,P(1,1.08f,.723f)*size,i%3==0?"584851":"332e3c",6,3,Ry(i*25)*Rz(14));
         }
     }
+    public static void Mineral(Geo g,V p,float scale){
+        string[] tint={"2b192e","804d8e","422151","663079","412054","23162d"};
+        for(int i=0;i<10;i++){
+            V d=Ry(i*137.5f)*X;
+            float radius=(.121f+.035f*(i%4))*scale;
+            V a=p+d*scale*(i==0?.02f:.33f+.057f*(i%5))+Y*scale*.292f;
+            V b=a+(Y*(i==0?1.128f:.331f+i%4*.171f)+d*(i==0?.071f:.27f))*scale;
+            V apex=b+(Y*.213f+d*.078f)*scale;
+            Vector3 axis=(b-a).normalized;
+            V Edge(int j)=>Quaternion.AngleAxis(j*60,axis)*V.Cross(axis,d).normalized*radius;
+            for(int j=0;j<6;j++){
+                V u=Edge(j),v=Edge(j+1);
+                V x=b+u*.88f,y=b+v*.88f;
+                g.Quad(a+u,x,y,a+v,tint[(i+j)%6]);
+                g.Tri(x,apex,y,j==2||j==4?"!9752b5":tint[(i+j+1)%6]);
+                if(j%2==0){
+                    g.Tri(x,x+(y-x)*.133f,a+u*1.05f,"!bd77e0");
+                    g.Tri(x,apex,x+(y-x)*.118f,"!ecabe8");
+                }
+            }
+        }
+        for(int i=0;i<7;i++){
+            V dir=Ry(i*51.41f)*X;
+            V a=p+Y*.714f*scale,b=p+(dir*.437f+Y*.571f)*scale;
+            g.Bar(a,b,.032f*scale,.027f*scale,"!ab5ce1");
+        }
+    }
+    static void OreSeam(Geo g,V p,float scale){StoneBed(g,p,scale);Mineral(g,p,scale);}
 
     static void Mine(Site s,Geo g,Geo lit)
     {
@@ -85,11 +110,13 @@ public static partial class Outposts
         for(int j=0;j<49;j++){
             float z=-19.5f+j*.867f;
             B(g,2.24f,.033f,z,2.525f,.097f,.297f,Timber(j),Ry(Mathf.Sin(j*31)*2.1f));
+            Footing.Register(s.root,P(2.24f,.033f,z),P(2.525f,.097f,.297f),"wood",Ry(Mathf.Sin(j*31)*2.1f));
             if(j%2==0)for(int k=-1;k<=1;k+=2)
                 B(g,2.24f+k*.896f,.094f,z,.129f,.095f,.138f,Metal);
         }
         for(int k=-1;k<=1;k+=2){
             B(g,2.24f+.738f*k,.115f,1.573f,.129f,.09f,42.982f,Silver);
+            Footing.Register(s.root,P(2.24f+.738f*k,.115f,1.573f),P(.129f,.09f,42.982f),"metal");
             B(g,2.24f+1.215f*k,2.975f,20,.199f,5.967f,.293f,Rust);
         }
         B(g,2.24f,5.874f,20,3.429f,.43f,.353f,Gold);
@@ -101,11 +128,11 @@ public static partial class Outposts
         Lamp(g,P(4.458f,6.95f,-8.73f),1.36f);Lamp(g,P(-4.458f,6.95f,-8.73f),1.36f);
         Crate(s,g,-3.725f,0,-14.5f,1.568f,8);Crate(s,g,-1.62f,0,-14.3f,.952f,-3);
         Crate(s,g,12.455f,0,14.127f,1.439f,3);
-        OreSeam(g,P(-3.413f,0,3.824f),1.32f);
-        OreSeam(g,P(3.783f,0,8.733f),.82f);
-        OreSeam(g,P(18.9f,0,20.3f),1.74f);
-        OreSeam(g,P(12.948f,0,20.5f),1.38f);
-        OreSeam(g,P(1.129f,0,25.9f),1.16f);
+        StoneBed(g,P(-3,0,3.8f),1);
+
+
+
+
 
         var cart=new Geo();
         B(cart,0,.536f,0,1.953f,.229f,2.473f,Coal);
@@ -170,7 +197,7 @@ public static partial class Outposts
         // A freestanding parabolic receiving dish with a motorized azimuth stage.
         V mount=P(0,9.377f,8);
         B(g,0,5.41f,8,11.047f,.334f,11.1f,Metal);
-        s.Block(0,5.41f,8,11.047f,.334f,11.1f);
+        s.Floor(P(0,5.41f,8),P(11.047f,.334f,11.1f),"metal");
         Column(g,center+Y*5.52f,3.856f,.652f,Rust,10);
         Column(g,center+Y*8.112f,.526f,.78f,Metal,10);
         var dish=new Geo();
@@ -220,7 +247,7 @@ public static partial class Outposts
         }
         Ramp(s,g,P(10,0,-7.6f),P(10,5.612f,5.023f),2.271f,true);
         B(g,7.99f,5.435f,8.16f,6.331f,.311f,6.31f,Metal);
-        s.Block(7.99f,5.435f,8.16f,6.331f,.311f,6.31f);
+        s.Floor(P(7.99f,5.435f,8.16f),P(6.331f,.311f,6.31f),"metal");
         for(int k=0;k<2;k++){
             float x=10.386f-k*2.224f;
             B(g,x,2.656f,10.6f,.366f,5.32f,.353f,Rust);
