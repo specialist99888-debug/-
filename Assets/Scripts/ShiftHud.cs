@@ -139,6 +139,10 @@ public sealed partial class Shift
         string hint="",extra="";
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
         if(me.Dead)hint="Ждите помощи напарника или рассвета";
+        else if(game.courier==local&&game.FieldJob(me)<0){
+            hint="Отнесите батарею на восточный причал";
+            extra="G   Вернуть на место     •     "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м";
+        }
         else if(who>=0)hint="E     Поднять  "+game.crew[who].name;
         else if(depart&&me.Near(Contract.Pier,4.6f))hint="E     Подняться на борт";
         else if(me.Near(Contract.Dock))hint="E     Снабжение и долг";
@@ -148,7 +152,7 @@ public sealed partial class Shift
         } else if(game.FieldJob(me)>=0){
             int task=game.FieldJob(me),need=game.WorkTool(task);
             hint=game.FieldName(task);extra=game.Condition(me,task);
-            if(extra=="")extra=need<0||me.tool==need?"Удерживайте E":"["+(need+1)+"]    "+ResinField.Gear[need];
+            if(extra=="")extra=need<0?"Удерживайте E   /   Свободные руки":me.tool==need?"Удерживайте E":"["+(need+1)+"]    "+ResinField.Gear[need];
         } else if(item<0&&Contract.GateAt(me.p)>=0&&game.gates[Contract.GateAt(me.p)]>0){
             int side=Contract.GateAt(me.p);
             hint=(game.open[side]?"G    Закрыть":"G    Открыть")+"    /    "+game.gates[side]+" из 3";
@@ -183,6 +187,7 @@ public sealed partial class Shift
         RectFill(start,H-150,464,45,Panel,6);
         Label(start+12,H-150,164,45,"Груз  "+me.cargo+"/"+me.Capacity+"    •    "+me.haul+" кр.",17,Snow);
         string tool=ResinField.Gear[me.tool];
+        if(game.Hands(local).Manual)tool=game.courier==local?"Батарея":"Руки";
         if(me.tool==2||me.tool==3)tool+="   "+me.Loaded+"/"+(me.Stock-me.Loaded);
         Label(start+175,H-150,201,45,tool,17,Gold,2);
         Label(start+377,H-150,75,45,"X  ×"+me.flashes,18,me.flashes>0?Gold:Coral,2);

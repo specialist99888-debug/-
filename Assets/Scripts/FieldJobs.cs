@@ -42,6 +42,7 @@ public sealed partial class Contract
         return site;
     }
     public int FieldJob(Crew p){
+        if(courier>=0&&crew[courier]==p)return (Machine(7)-p.p).sqrMagnitude<2.8f*2.8f?FirstMachine+7:-1;
         int i=Trails.Near(p.p,2.7f);
         if(i>=0&&!Searched(i)&&Mathf.Abs(p.p.y-Trails.At(i).y)<1.9f)return FirstTrail+i;
         int site=District.Site(p.p);
@@ -58,7 +59,7 @@ public sealed partial class Contract
     }
     public int FieldTool(int work){
         if(work<FirstMachine)return Trails.Tool[Trails.Type(work-FirstTrail)];
-        return (work-FirstMachine) switch{0=>0,2=>6,4=>7,5 or 6=>5,_=>-1};
+        return (work-FirstMachine) switch{2=>6,4=>7,_=>-1};
     }
     public float FieldTime(int work)=>work<FirstMachine?1.9f:(work-FirstMachine) switch{
         0=>1.15f,1=>1,2=>4.35f,3=>2.8f,4=>3.7f,5 or 6=>2.4f, _=>.8f

@@ -69,6 +69,8 @@ public sealed class WorkerArt
     readonly Transform[] moving = new Transform[EquipmentModels.Count];
     float action;
     int equipped = -1;
+    readonly Transform[] items=new Transform[(int)HandProps.Item.Count];
+    int display=-1;
     public V Bore(int tool)=>equipment[tool].TransformPoint(EquipmentModels.Tips[tool]);
     public V Eject(int tool)=>equipment[tool].TransformPoint(new V(tool==2?.058f:-.055f,.036f,.016f));
     float step;
@@ -143,6 +145,7 @@ public sealed class WorkerArt
             moving[i]=EquipmentModels.ActionPart(equipment[i],i);
             equipment[i].gameObject.SetActive(false);
         }
+        for(int i=0;i<items.Length;i++)items[i]=HandProps.Create(body,(HandProps.Item)i);
         Pose(0,0,0,false,false);
     }
 
@@ -302,6 +305,35 @@ public sealed class WorkerArt
     }
 
     /// <summary>Pose intensity for a tool use, between zero (idle) and one (impact).</summary>
+    void ActWithHands(Contract.HandPose action){
+        float phase=action.phase;
+        int item=action.kind switch{
+            Contract.Gesture.Lift or Contract.Gesture.Install or Contract.Gesture.Carry=>(int)HandProps.Item.Battery,
+            Contract.Gesture.Beacon or Contract.Gesture.Turn=>(int)HandProps.Item.Radio,
+            Contract.Gesture.Wrap or Contract.Gesture.Help=>(int)HandProps.Item.Gauze,
+            Contract.Gesture.Boards=>(int)HandProps.Item.Boards,
+            Contract.Gesture.Give=>(int)HandProps.Item.Parcel,
+            Contract.Gesture.Fuel or Contract.Gesture.Feed=>(int)HandProps.Item.Firewood,
+            Contract.Gesture.Flare=>(int)HandProps.Item.Flare,Contract.Gesture.Unlock=>(int)HandProps.Item.Card,_=>-1
+        };
+        if(item!=display){
+            if(display>=0)items[display].gameObject.SetActive(false);
+            display=item;
+            if(item>=0)items[item].gameObject.SetActive(true);
+        }
+        float reach=Mathf.Sin(phase*Mathf.PI);
+        V mid=new V(0,.202f,.461f+.112f*reach),side=V.right*.149f;
+        if(action.kind==Contract.Gesture.Wheel)side=Q.AngleAxis(192*phase,V.forward)*side;
+        if(action.kind==Contract.Gesture.Pull)mid.y+=.21f-.29f*phase;
+        if(action.kind==Contract.Gesture.Search||action.kind==Contract.Gesture.Lift||action.kind==Contract.Gesture.Help)mid.y-=.318f*(1-phase);
+        if(item>=0){
+            if(item<=3)side=V.right*(item==1?.262f:.224f);
+            else {side=V.right*.086f;mid.y+=.06f;}
+            items[item].localPosition=mid;items[item].localRotation=Q.Euler(-5,0,0);
+        }
+        Reach(arms[0],mid-side);Reach(arms[1],mid+side);
+    }
+
     public void Act(float swing) => action=Mathf.Clamp01(swing);
 
     static readonly V grip=new V(0,-.469f,.195f);
@@ -315,7 +347,7 @@ public sealed class WorkerArt
         arm.localScale=V.one*Mathf.Clamp(dir.magnitude/grip.magnitude,.87f,1.15f);
     }
 
-    public void Pose(float time,float pace,int tool,bool down,bool carrying)
+    public void Pose(float time,float pace,int tool,bool down,bool carrying,Contract.Crew actor=null,Contract.HandPose motion=default)
     {
         tool=Mathf.Clamp(tool,0,equipment.Length-1);
         if(equipped!=tool)
@@ -348,8 +380,16 @@ public sealed class WorkerArt
 
         Transform held=equipment[tool];
         EquipmentModels.Articulate(moving[tool],tool,work,work);
-        held.gameObject.SetActive(!down);
+        held.gameObject.SetActive(!down&&!motion.Manual);
+        if(down||!motion.Manual){
+            if(display>=0)items[display].gameObject.SetActive(false);
+            display=-1;
+        }
         if(down)return;
+        if(motion.Manual){
+            ActWithHands(motion);
+            return;
+        }
         if(gun)
         {
             // Moving from low-ready to the firing stance turns the body as well
@@ -358,6 +398,20 @@ public sealed class WorkerArt
             V palm=new V(.167f,.123f+work*.08f+walk*.02f,.344f-.022f*work);
             V stockGrip=new V(.021f,-.094f,-.036f);
             V leftGrip=tool==2?new V(-.049f,-.09f,.285f-work*.077f):new V(-.044f,-.071f,.235f);
+            if(actor!=null&&actor.reload>0){
+                float phase=Mathf.Clamp01(actor.ReloadAge/actor.ReloadDuration);
+                float load=Mathf.Clamp01(Mathf.Sin(phase*Mathf.PI)*3.1f);
+                aim=Q.Slerp(aim,Q.Euler(-14,-63,tool==2?-74:-31),load);
+                float reach=tool==2?Contract.WorkBeat(Mathf.Max(0,actor.ReloadAge-GunTiming.Reach)):
+                    Mathf.Clamp01(1-Mathf.Abs(actor.ReloadAge-.88f)*1.85f);
+                leftGrip=V.Lerp(leftGrip,new V(-.09f,-.176f-(tool==2?.048f:.21f)*(1-reach),.098f),load);
+            }else if(actor!=null&&actor.cycling){
+                float cycle=actor.ShotAge;
+                float action=Mathf.Clamp01(1-Mathf.Abs(cycle-GunTiming.SlideAge(tool))*(tool==2?5:3.06f));
+                EquipmentModels.Articulate(moving[tool],tool,action,Mathf.Sqrt(action));
+                if(tool==3)leftGrip=V.Lerp(leftGrip,new V(-.103f,.032f,-.08f),action);
+                else leftGrip.z-=.078f*action;
+            }
             held.localRotation=aim;
             held.localPosition=palm-aim*stockGrip;
             Reach(arms[1],palm);

@@ -88,6 +88,16 @@ public static class Views {
                 if(Opt("shot",-1)>=0){
                     p.cycling=true;p.cool=(p.tool==2?GunTiming.Pump:GunTiming.Bolt)-Opt("shot");
                 }
+                p.actionTime=0;c.courier=-1;
+                if(Opt("hand")>0){
+                    p.action=(Contract.Gesture)Opt("hand");
+                    p.actionTime=Contract.GestureDuration(p.action)*(1-Opt("phase",.54f));
+                }
+                if(Opt("work",-1)>=0){
+                    int kind=(int)Opt("work");
+                    int node=c.map.nodes.FindIndex(node=>node.kind==kind);p.task=node;
+                    p.progress=c.Duration(node)*Opt("phase",.49f);
+                }
                 for(int i=0;i<60;i++)c.map.Render(p.p,c.hits,.04f);
                 for(int i=0;i<6;i++)render.Invoke(shift,new object[]{.04f});
                 Set(hand,"swap",0f);

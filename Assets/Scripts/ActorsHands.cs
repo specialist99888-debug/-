@@ -28,7 +28,7 @@ public sealed partial class HandArt
         tools[0]=Axe();
         tools[1]=Lamp();
         for(int i=2;i<tools.Length;i++)tools[i]=Tool(i);
-        MakeGloves();
+        MakeGloves();MakeWork();
         var held=new MaterialPropertyBlock();
         held.SetFloat("_Held",1);
         foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true)){
@@ -47,9 +47,19 @@ public sealed partial class HandArt
                 cells[i].gameObject.SetActive(fraction>i*.25f);
     }
 
-    public void Pose(float time,float pace,int tool,float swing,bool carrying,Contract.Crew actor=null)
+    public void Pose(float time,float pace,int tool,float swing,bool carrying,Contract.Crew actor=null,Contract.HandPose motion=default)
     {
         tool=Mathf.Clamp(tool,0,tools.Length-1);
+        if(motion.Manual){
+            if(current>=0&&tools[current].gameObject.activeSelf)tools[current].gameObject.SetActive(false);
+            showingHands=true;
+            ActHands(time,pace,motion);return;
+        }
+        if(showingHands){
+            showingHands=false;
+            Prop(HandProps.Item.Count);
+            current=-1;
+        }
         if(current!=tool)
         {
             if(current>=0) tools[current].gameObject.SetActive(false);
@@ -110,6 +120,7 @@ public sealed partial class HandArt
         wrists.localRotation=q;
         wrists.localPosition=offset+pivot-q*pivot;
         FirearmPose(tool,actor);
+        UseTool(tool,strike,motion);
     }
 
     // Work gloves have rolled dark seams, knuckle pads and a reflective cuff.

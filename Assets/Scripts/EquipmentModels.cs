@@ -255,11 +255,11 @@ internal static class EquipmentModels
             g.Rod(Y*(.045f-i*.031f),Y*(.052f-i*.031f),.034f,.034f,Leather,9);
     }
 
-    static void Reservoir(Geo g,V p,float h,float r,string metal,string glass,string glow)
+    static void Reservoir(Geo g,V p,float h,float r,string metal,string glass,string glow,bool dynamic=false)
     {
         V basePoint=p-Y*h*.5f;
         g.Rod(basePoint,basePoint+Y*h,r,r,glass,12);
-        g.Rod(basePoint+Y*(h*.22f),basePoint+Y*(h*.77f),r*1.013f,r*1.013f,glow,12);
+        if(!dynamic)g.Rod(basePoint+Y*(h*.22f),basePoint+Y*(h*.77f),r*1.013f,r*1.013f,glow,12);
         for(int i=0;i<2;i++){
             V edge=basePoint+Y*h*i;
             g.Rod(edge-Y*.017f,edge+Y*.017f,r*1.18f,r*1.18f,Ink,12);
@@ -284,7 +284,7 @@ internal static class EquipmentModels
         Plate(g,new V(.01f,.294f,-.044f),.009f);
         Press(g,new V(-.057f,.291f,0),new V(.181f,.067f,.091f),.018f,Leather,Brass);
         g.Rod(new V(-.101f,.274f,0),new V(-.101f,.211f,0),.043f,.04f,Brass,9);
-        Reservoir(g,new V(-.101f,.158f,0),.139f,.048f,Brass,"145f61","!19cdaf");
+        Reservoir(g,new V(-.101f,.158f,0),.139f,.048f,Brass,"145f61","!19cdaf",detail);
         g.Rod(new V(-.101f,.069f,0),new V(-.101f,.058f,0),.045f,.036f,Dark,10);
         V a=new V(-.047f,.302f,0),b=new V(-.071f,.357f,0),c=new V(-.133f,.367f,0);
         Capsule(g,a,b,.018f,Brass);
@@ -389,7 +389,7 @@ internal static class EquipmentModels
         for(int i=0;i<4;i++)
             g.Box(new V(-.02f+i*.019f,.136f,-.049f),new V(.01f,.033f,.002f),Ink,Q.Euler(0,0,-23));
         // A sample tube clips into the port. The other end terminates in a toothed claw.
-        Reservoir(g,new V(.093f,.17f,0),.157f,.034f,Steel,"37625a","!a6e933");
+        Reservoir(g,new V(.093f,.17f,0),.157f,.034f,Steel,"37625a","!a6e933",detail);
         g.Bar(new V(.091f,.249f,0),new V(.015f,.24f,0),.037f,.032f,Black);
         g.Rod(Y*.239f,Y*.31f,.032f,.026f,Dark);
         g.Rod(Y*.256f,Y*.285f,.036f,.034f,"a2d32b",9);

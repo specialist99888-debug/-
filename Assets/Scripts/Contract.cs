@@ -10,7 +10,7 @@ public sealed partial class Contract
     public enum Result:byte { Live, Evacuation, Escaped, Wiped, Defaulted }
     public enum ActionId:byte { None, Use, Attack, Flash, Lamp, Jump, Power, Deposit, Gun, Rifle, Ammo, Cells, Flood, Backpack, Diesel, Med, Servo, Reload, SignalPing,
         Pay100, Pay500, Reserve, Recycle, Stock, GateN,GateE,GateS,GateW, SnareN,SnareE,SnareS,SnareW,
-        GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell }
+        GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell, ReturnCell }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
     public static readonly string[] Items={"","","","","","","","Внести в счёт долга","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
@@ -22,6 +22,8 @@ public sealed partial class Contract
         public bool beam,pack,shellGun,longGun,scoped,holding;
         public float progress,reload,signal,receiver;
         public bool cycling;
+        public Gesture action;
+        public float actionTime;
         public int reloadCount,reloadStart;
         public float ReloadDuration=>GunTiming.Duration(tool,reloadCount,reloadStart);
         public float ReloadAge=>ReloadDuration-reload;
@@ -98,12 +100,21 @@ public sealed partial class Contract
         var p=crew[id];
         if(gathering||!live||p==null||p.Dead||op==ActionId.None)return;
         if(Knocked(id)&&op!=ActionId.Flash||Dimmed(id)&&op==ActionId.Lamp)return;
+        if(op==ActionId.ReturnCell){
+            if(courier==id){courier=-1;p.task=-1;p.progress=0;Tell(id,"Батарея возвращена на причал","repair");}
+            return;
+        }
+        if(courier==id&&op!=ActionId.Jump&&op!=ActionId.Lamp&&op!=ActionId.SignalPing){
+            if(op==ActionId.Use&&FieldJob(p)==FirstMachine+7)BeginWork(id,p,FirstMachine+7);
+            else Tell(id,"Руки заняты    /    G   Вернуть батарею");
+            return;
+        }
         if(op>ActionId.SignalPing){CampOrder(id,op);return;}
         if(op==ActionId.Reload){Reload(id,p);return;}
         if(op==ActionId.SignalPing){
             if(p.receiver>0){Tell(id,"Приёмник остывает");return;}
             if(p.charge<6){Tell(id,"Для сигнала нужно 6% заряда");return;}
-            p.signal=5;p.receiver=stations[3]==2?8:44;p.charge-=6;Tell(id,"Маяк базы   /   5 секунд","click");return;
+            PlayHands(p,Gesture.Beacon);p.signal=5;p.receiver=stations[3]==2?8:44;p.charge-=6;Tell(id,"Маяк базы   /   5 секунд","click");return;
         }
         if(op>=ActionId.Deposit){
             if(!p.Near(Dock)||op>ActionId.Servo||Own(p,op))return;
@@ -133,31 +144,31 @@ public sealed partial class Contract
         }
         if(op==ActionId.Power&&p.Near(Engine)){
             if(!flood||boosted){Tell(id,boosted?"Обе линии уже запитаны":"Купите прожектор в терминале");return;}
-            charging=!charging;News(charging?"Сеть   /   Зарядка":"Сеть   /   Прожектор","click");return;
+            PlayHands(p,Gesture.Press);charging=!charging;News(charging?"Сеть   /   Зарядка":"Сеть   /   Прожектор","click");return;
         }
         if(op==ActionId.Use){
             int who=Rescue(p);
-            if(who>=0){crew[who].hp=50;News(crew[who].name+" снова в строю","upgrade");return;}
+            if(who>=0){PlayHands(p,Gesture.Help);crew[who].hp=50;News(crew[who].name+" снова в строю","upgrade");return;}
             if(state==Result.Evacuation && p.Near(Pier,4.6f)){
                 if(CanBoard&&time>=5){state=Result.Escaped;News("Бригада на борту","win");}
                 else Tell(id,time<5?"Дождитесь посадки":Completed<Required?"Запустите три объекта":"Закройте долг у терминала");
                 return;
             }
             if(p.Near(Dock)){
-                if(p.cargo>0){cash+=p.haul;Tell(id,"Груз принят   +"+p.haul+" кр.","sale");p.cargo=p.haul=p.timber=p.tar=p.premiumWood=0;Array.Clear(p.load,0,p.load.Length);}
+                if(p.cargo>0){PlayHands(p,Gesture.Give);cash+=p.haul;Tell(id,"Груз принят   +"+p.haul+" кр.","sale");p.cargo=p.haul=p.timber=p.tar=p.premiumWood=0;Array.Clear(p.load,0,p.load.Length);}
                 return;
             }
             if(p.Near(Engine)){
                 if(broken){CampOrder(id,ActionId.Repair);return;}
                 if(fuel>=99){Tell(id,"Бак заполнен");return;}
                 if(p.timber==0){Tell(id,"Нужны дрова или топливо из терминала");return;}
-                p.timber--;p.load[0]--;p.haul-=p.premiumWood>0?60:30;if(p.premiumWood>0)p.premiumWood--;p.cargo--;fuel=Mathf.Min(100,fuel+58);Tell(id,"Топливо   +58%","upgrade");return;
+                PlayHands(p,Gesture.Fuel);p.timber--;p.load[0]--;p.haul-=p.premiumWood>0?60:30;if(p.premiumWood>0)p.premiumWood--;p.cargo--;fuel=Mathf.Min(100,fuel+58);Tell(id,"Топливо   +58%","upgrade");return;
             }
         }
         if(op==ActionId.Flash){
             if(p.blind>0)return;
             if(p.flashes==0){Tell(id,"Нет вспышек");return;}
-            p.task=-1;p.flashes--;p.blind=3.1f;
+            p.task=-1;p.flashes--;p.reload=0;PlayHands(p,Gesture.Flare);p.blind=3.1f;
             FlashHorrors(p);
             V ray=Heart-AtEyes(p);
             bool cone=hunting&&ray.magnitude<25&&V.Dot(ray.normalized,p.Aim)>.59f&&Visible(AtEyes(p),Heart);
@@ -205,6 +216,7 @@ public sealed partial class Contract
         int nearest=-1;float best=float.MaxValue;
         for(int i=0;i<Limit;i++){
             var p=crew[i]; if(p==null)continue;
+            p.actionTime=Mathf.Max(0,p.actionTime-dt);
             p.cool-=dt;p.blind-=dt;p.panic-=dt;
             p.signal=Mathf.Max(0,p.signal-dt);p.receiver=Mathf.Max(0,p.receiver-dt);
             if(p.Dead){p.speed=0;p.task=-1;p.scoped=false;p.reload=0;p.cycling=false;continue;}

@@ -78,7 +78,7 @@ public static partial class Outposts
         s.powered=lit.Make(site,"Линия под напряжением");
         UpdateStation(id,0);
     }
-    public static void UpdateStation(int id,int completed)
+    public static void UpdateStation(int id,int completed,float progress=0)
     {
         var s=sites[id];if(s==null||!s.root)return;
         if(s.active!=completed){
@@ -89,6 +89,7 @@ public static partial class Outposts
             s.powered.gameObject.SetActive(completed>=2);
             s.active=completed;
         }
+        if(completed<2)s.switches[completed].localRotation=Rx(18+133*progress);
         if(!s.motion||!s.root.gameObject.activeInHierarchy)return;
         float t=Application.isPlaying?Time.time:0;
         switch(id){

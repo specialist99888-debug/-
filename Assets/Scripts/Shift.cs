@@ -233,7 +233,7 @@ public sealed partial class Shift : MonoBehaviour
             if(me.Near(Contract.Dock)&&game.Rescue(me)<0&&!me.Dead){Show(ScreenMode.Shop);Submit();return;}
             op=Op.Use;
         }
-        else if(Input.GetKeyDown(KeyCode.G))op=Op.GateLever;
+        else if(Input.GetKeyDown(KeyCode.G))op=game.courier==local?Op.ReturnCell:Op.GateLever;
         else if(Input.GetKeyDown(KeyCode.H))op=Op.Bandage;
         else if(Input.GetKeyDown(KeyCode.T))op=Op.Radio;
         else if(Input.GetKeyDown(KeyCode.Space))op=Op.Jump;
@@ -290,7 +290,8 @@ public sealed partial class Shift : MonoBehaviour
             if(game.face.sqrMagnitude>.02f)beast.root.rotation=Quaternion.LookRotation(game.face);
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
             else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing);
-            hands.Pose(t,me.speed,me.tool,me.task>=0?Mathf.Abs(Mathf.Sin(me.progress*6.05f)):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me);
+            hands.Focus(game.WorkContact(me));
+            hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
             hands.Battery(me.charge*.01f);
         }
         beast.root.gameObject.SetActive(title||game.BearVisible);
@@ -310,8 +311,8 @@ public sealed partial class Shift : MonoBehaviour
             } else {
                 a.root.position=was?V.Lerp(a.root.position,p.p,1-Mathf.Exp(-dt*23)):p.p;
                 a.root.rotation=Quaternion.Euler(0,p.yaw,0);
-                a.Act(p.task>=0?Mathf.Abs(Mathf.Sin(p.progress*6.05f)):p.cool>0&&p.tool<=3?Mathf.Min(1,p.cool*2):0);
-                a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0);
+                a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&p.tool==0?Mathf.Min(1,p.cool*2):0);
+                a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0,p,game.Hands(i));
             }
         }
         UpdateDetail(title,dt);
@@ -319,7 +320,14 @@ public sealed partial class Shift : MonoBehaviour
         field.Render(eye.transform.position,title?null:game.hits,dt);
         if(horrorRoot.gameObject.activeSelf==title)horrorRoot.gameObject.SetActive(!title);
         if(!title)game.ShowHorrors(horrorRoot,eye.transform.position,t);
-        for(int i=0;i<6;i++)Outposts.UpdateStation(i,title?0:game.stations[i]);
+        for(int i=0;i<6;i++){
+            int completed=title?0:game.stations[i];float work=0;
+            if(!title&&completed<2)foreach(var p in game.crew){
+                if(p!=null&&p.task==game.hits.Length+2*i+completed)
+                    work=Mathf.Max(work,Contract.LeverPhase(p.progress/game.Duration(p.task)));
+            }
+            Outposts.UpdateStation(i,completed,work);
+        }
         float rain=title?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.81f,Mathf.Sin(game.time*.048f+game.day*3.1f)));
         float haze=title?0:Mathf.Max(rain*.65f,District.Pool(me.p,.24f)>=0?1:0);
         Shader.SetGlobalFloat("_Rain",rain);

@@ -115,14 +115,23 @@ public sealed partial class Shift
         for(int n=0;n<8;n++){
             var g=new Geo();
             if(n==5||n==6){
-                Box(g,0,.73f,0,.32f,1.46f,.28f,tin);
+                var support=new Geo();Box(support,0,.73f,0,.32f,1.46f,.28f,tin);
+                var post=support.Make(scene,"Стойка затвора");post.position=Contract.Machine(n);
                 for(int k=0;k<12;k++){
                     var a=Q.Euler(0,0,k*30)*V.right*.49f;
                     var b=Q.Euler(0,0,(k+1)*30)*V.right*.49f;
-                    var mid=Pt(0,1.34f,-.22f);
+                    var mid=Pt(0,0,-.22f);
                     g.Rod(mid+a,mid+b,.063f,.063f,"c3361b",6);
                     if(k%3==0)g.Bar(mid,mid+a,.068f,.07f,"c3361b");
                 }
+            }else if(n==1){
+                var pedestal=new Geo();
+                Box(pedestal,0,.319f,0,.64f,.638f,.472f,darkMetal);
+                Box(pedestal,0,.655f,0,.78f,.073f,.558f,tin);
+                var caseBase=pedestal.Make(scene,"Стойка аккумулятора");caseBase.position=Contract.Machine(1);
+                var load=HandProps.Create(scene,HandProps.Item.Battery);
+                load.localScale=V.one*1.72f;load.position=Contract.Machine(1)+up*.873f;
+                projects[n]=load;continue;
             }else if(n==2){
                 Outposts.Mineral(g,V.zero,1.07f);
             }else if(n==4){
@@ -138,7 +147,7 @@ public sealed partial class Shift
                 for(int k=-1;k<=1;k+=2)Box(g,.22f*k,1.07f,0,.1f,.21f,.12f,tin);
                 if(n==3)g.Rod(Pt(.18f,.91f,0),Pt(.34f,2.37f,0),.028f,.018f,tin,6);
             }
-            projects[n]=g.Make(scene,"Оснастка");projects[n].position=Contract.Machine(n);
+            projects[n]=g.Make(scene,"Оснастка");projects[n].position=Contract.Machine(n)+(n==5||n==6?up*1.34f:V.zero);
         }
         for(int site=0;site<6;site++){
             var house=Piece("Архив",scene);house.position=District.Sites[site]+Pt(24.6f,0,-20);
@@ -198,7 +207,12 @@ public sealed partial class Shift
             if(!title&&i==1&&game.courier>=0)show=false;
             Active(projects[i],show);
         }
-        if(!title)for(int j=5;j<=6;j++)projects[j].localRotation=Q.Euler(0,0,(game.wheels&(1<<(j-5)))!=0?45:0);
+        if(!title)for(int j=5;j<=6;j++){
+            float phase=(game.wheels&(1<<(j-5)))!=0?1:0;
+            foreach(var p in game.crew)if(p!=null&&p.task==game.FirstMachine+j)
+                phase=Mathf.Max(phase,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.17f,.82f,p.progress/game.Duration(p.task))));
+            projects[j].localRotation=Q.Euler(0,0,phase*186);
+        }
         for(int i=0;i<evidence.Length;i++)Active(evidence[i],title||!game.Searched(i));
     }
 }

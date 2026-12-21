@@ -81,5 +81,5 @@ public static class Trails
     public const int Kinds=7;
     public static int Type(int i)=>i%Kinds;
     public static readonly string[] Names={"Кузов лесовоза","Сейф егеря","Аварийный передатчик","Жила в гроте","Вагон почты","Завал у моста","Фургон лазарета"};
-    public static readonly int[] Tool={5,5,5,6,5,0,7};
+    public static readonly int[] Tool={5,-1,-1,6,-1,0,-1};
 }

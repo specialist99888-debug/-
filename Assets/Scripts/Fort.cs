@@ -44,17 +44,17 @@ public sealed partial class Contract
         Crew p=crew[id];
         if(op==Op.Radio){
             if(!transmitter||radioDelay>0||p.charge<18){Tell(id,"Передатчик недоступен");return;}
-            radioDelay=64;p.charge-=18;
+            PlayHands(p,Gesture.Beacon);radioDelay=64;p.charge-=18;
             V position=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*33);
             Lure(position,id);News("Ложный вызов в эфире","lure");return;
         }
         if(op==Op.Bandage){
-            if(meds<1||p.hp>=100)return;meds--;p.hp=Mathf.Min(100,p.hp+42);Tell(id,"Перевязка","repair");return;
+            if(meds<1||p.hp>=100)return;meds--;p.hp=Mathf.Min(100,p.hp+42);PlayHands(p,Gesture.Wrap);Tell(id,"Перевязка","repair");return;
         }
         if(op==Op.GateLever){
             int i=GateAt(p.p);if(i<0||gates[i]==0)return;
             if(open[i]&&Occupied(i)){Tell(id,"Отойдите от створок");return;}
-            open[i]=!open[i];Tell(id,open[i]?"Ворота открыты":"Ворота закрыты","repair");return;
+            PlayHands(p,Gesture.Pull);open[i]=!open[i];Tell(id,open[i]?"Ворота открыты":"Ворота закрыты","repair");return;
         }
         if(!InCamp(p))return;
         if(op==Op.Sell){
@@ -96,7 +96,7 @@ public sealed partial class Contract
                 else if(cash>=45)cash-=45;
                 else if(p.load[2]>0){p.load[2]--;p.haul-=90;p.cargo--;}
                 else {Tell(id,"Нужна деталь или 45 кр.");return;}
-                broken=false;raidDelay=18;break;
+                PlayHands(p,Gesture.Repair);broken=false;raidDelay=18;break;
             case Op.Battery: if(cell||!Pay(0,1,55))return;cell=true;break;
             case Op.Shells:
                 if(!p.shellGun&&!p.longGun){Tell(id,"Нужно оружие");return;}

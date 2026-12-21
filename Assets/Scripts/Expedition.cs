@@ -73,7 +73,7 @@ public sealed partial class Contract
             Tell(id,"Нужен "+ResinField.Gear[need].ToLowerInvariant()+"   ["+(need+1)+"]");return;
         }
         if(work<hits.Length&&p.cargo>=p.Capacity){Tell(id,"Рюкзак полон • К терминалу");return;}
-        p.task=work;p.progress=0;p.holding=true;
+        p.task=work;p.progress=0;p.holding=true;p.scoped=false;p.actionTime=0;
         Tell(id,"",PineAudio.ToolCue(need));
     }
     void Work(int id,Crew p,float dt)
@@ -91,7 +91,7 @@ public sealed partial class Contract
         int beat=(int)(p.progress/.52f);
         p.progress+=dt;
         if(p.progress<Duration(work)){
-            if(required>=0&&(int)(p.progress/.52f)!=beat)Tell(id,"",PineAudio.ToolCue(required));
+            if(required>=0&&!Hands(id).Manual&&(int)(p.progress/.52f)!=beat)Tell(id,"",PineAudio.ToolCue(required));
             return;
         }
         p.task=-1;p.progress=0;p.cool=.33f;
@@ -119,7 +119,7 @@ public sealed partial class Contract
     {
         if(p.reload>0||p.task>=0||p.tool!=2&&p.tool!=3)return;
         if(p.Loaded>=p.MagSize||p.Stock<=p.Loaded){Tell(id,p.Stock==0?"Патронов нет":"Магазин заполнен");return;}
-        p.scoped=false;
+        p.scoped=false;p.actionTime=0;
         p.reloadStart=p.Loaded;
         p.reloadCount=Mathf.Min(p.MagSize,p.Stock)-p.reloadStart;
         // An early R queues the load behind the current extraction, with no second bolt stroke.
@@ -134,6 +134,7 @@ public sealed partial class Contract
         }
         if(p.tool==1){Do(id,ActionId.Flash);return;}
         if(p.tool>3)return;
+        p.actionTime=0;
         if(p.tool>=2&&p.Loaded<=0){p.cool=.32f;Reload(id,p);return;}
         if(p.tool==2){p.ammo--;p.tube--;}
         if(p.tool==3){p.rounds--;p.mag--;}

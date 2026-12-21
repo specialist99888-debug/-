@@ -223,7 +223,7 @@ public sealed class PineAudio : IDisposable
                     if (p.cool>cooldown[i]+.13f && p.cool>.39f && p.tool==0)Emit("swing",where,.8f);
                     if (p.task>=0 && (lastTask[i]!=p.task || beat!=lastBeat[i])) {
                         int required=world.WorkTool(p.task);
-                        if(required>=0 || lastTask[i]!=p.task)Emit(ToolCue(required),where,.73f);
+                        if(required>=0&&!world.Hands(i).Manual || lastTask[i]!=p.task)Emit(ToolCue(required),where,.73f);
                     }
                 }
                 if(p.reload>0&&(p.tool==2||p.tool==3)){
