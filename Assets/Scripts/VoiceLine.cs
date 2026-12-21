@@ -49,7 +49,11 @@ internal sealed class VoiceLine : IDisposable
         Level=Mathf.Max(Level*.55f,Mathf.Clamp01(peak*4));
         output.audioQueue.Write(mono);
         Array.Clear(mono,0,mono.Length);
-        if(!source.isPlaying&&!Application.isBatchMode)source.Play();
+        bool play=!Application.isBatchMode;
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        play|=VoiceOutput.renderTest;
+#endif
+        if(play&&!source.isPlaying)source.Play();
     }
     public void Push(byte[] packet,int member,int creature,bool radio,float time){
         ushort seq=(ushort)(packet[2]|packet[3]<<8);

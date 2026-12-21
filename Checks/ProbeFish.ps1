@@ -1,16 +1,21 @@
 [CmdletBinding()]
-param([ValidateRange(2,6)][int]$Players=2,[switch]$Relay,[switch]$Reject,[switch]$Cycle,[string]$GatewayPath="")
+param([ValidateRange(2,6)][int]$Players=2,[switch]$MicStall,[switch]$Relay,[switch]$Reject,[switch]$Cycle,[string]$GatewayPath="")
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
 if($Cycle -and $Players -ne 6){throw 'Use -Players 6 to test a full room'}
+$render=if($MicStall){'-screen-width 480 -screen-height 270 -force-d3d11'}else{'-nographics'}
 $testCycle=if($Cycle){'yes'}else{'no'}
 $via=if($Relay){'relay'}else{'direct'}
 $logDir=(New-Item -ItemType Directory -Path "$root/Logs/Probe-$via-$((Get-Date).ToString('HHmmssfff'))").FullName
 $port=Get-Random -Minimum 38120 -Maximum 48100
+$micMode=if($MicStall){'synthetic'}else{'normal'}
+$fake=Join-Path $root 'Logs/ResinMicSynthetic.exe'
+if(!(Test-Path -LiteralPath $fake)){& "$PSScriptRoot/BuildMic.ps1" -Variant Synthetic}
+Copy-Item -LiteralPath $fake -Destination "$root/Builds/NetProbe/ResinMicSynthetic.exe"
 $jobs=[System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 function Start-ResinProbe([string]$role){
-    $arguments="-batchmode -nographics -job-worker-count 1 -logFile `"$logDir/$role.log`" -resinProbe $role -via $via -players $Players -cycle $testCycle -qaPort $port -qaDir `"$logDir`""
+    $arguments="-batchmode $render -job-worker-count 1 -logFile `"$logDir/$role.log`" -micProbe $micMode -resinProbe $role -via $via -players $Players -cycle $testCycle -qaPort $port -qaDir `"$logDir`""
     $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $arguments -PassThru
     $jobs.Add($game)
     return $game

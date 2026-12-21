@@ -78,8 +78,10 @@ public sealed class SpeechQueue
         }
     }
     public void Read(float[] result,int channels,int rate,bool radio,bool echo){
-        if(rate<=0||channels<=0)return;
-        lock(queue){
+        if(rate<=0||channels<=0||!System.Threading.Monitor.TryEnter(queue)){
+            Array.Clear(result,0,result.Length);return;
+        }
+        try{
             double step=(double)SpeechCodec.Rate/rate*(echo?.952:1);
             if(!started&&available>=Frame*3)started=true;
             if(available>Frame*7)step*=1.025;
@@ -102,6 +104,6 @@ public sealed class SpeechQueue
                 }
                 for(int c=0;c<channels;c++)result[i+c]=last;
             }
-        }
+        }finally{System.Threading.Monitor.Exit(queue);}
     }
 }

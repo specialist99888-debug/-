@@ -16,7 +16,7 @@ public sealed partial class Shift
         Label(x,y+226,462,30,"ВАШ МИКРОФОН",16,Gold);
         if(Btn(x,y+262,459,48,voice.Enabled?"Выключить микрофон":"Включить по клавише",voice.Enabled))
             voice.Enable(!voice.Enabled);
-        if(Btn(x,y+325,459,45,voice.Device,false,"Сменить",voice.Enabled))voice.SelectDevice();
+        if(Btn(x,y+325,459,45,voice.Device,false,"Сменить",voice.Enabled&&!voice.Selecting))voice.SelectDevice();
         Label(x,y+397,462,30,"ПОДРАЖАТЕЛЬ",16,Gold);
         if(Btn(x,y+433,459,46,"Повторять мои фразы",voice.CanRepeat,voice.CanRepeat?"Да":"Нет",voice.Enabled||voice.CanRepeat))
             voice.PermitEcho(!voice.CanRepeat);
@@ -45,11 +45,11 @@ public sealed partial class Shift
     }
     void MicStatus(float y){
         bool active=voice.Capturing,problem=voice.Problem!="";
-        if(!active&&!problem&&game.time>19)return;
+        if(!active&&!voice.Starting&&!problem&&game.time>19)return;
         float width=problem?425:active?217:258;
         RectFill(27,y,width,37,Panel,5);
         if(problem){Label(38,y,width-22,37,voice.Problem,16,Coral);return;}
-        string hint=active?voice.Radio(local)?"В эфире":"Говорю рядом":voice.Enabled?"V   Рядом       C   Рация":"Esc    Включить микрофон";
+        string hint=voice.Starting?"Подключаю микрофон…":active?voice.Radio(local)?"В эфире":"Говорю рядом":voice.Enabled?"V   Рядом       C   Рация":"Esc    Включить микрофон";
         Label(38,y,width-22,37,hint,16,active?Teal:Dim);
         if(active)VoiceMeter(187,y+9,local);
     }

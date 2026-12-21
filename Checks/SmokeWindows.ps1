@@ -2,7 +2,7 @@
 param([string]$GamePath="",[switch]$Graphics)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.4.1/BlackResin.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.4.2/BlackResin.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
 $data=Join-Path (Split-Path -Parent $exe) 'BlackResin_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
@@ -10,18 +10,21 @@ Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
 try{
     $types=@($asm.MainModule.Types)
-    foreach($type in 'FishSession','CrewVoice','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
+    foreach($type in 'FishSession','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview|Reel|FilmTick)')
     if($testMethods.Count){throw "Unexpected test driver in release: $($testMethods.Name)"}
+    if($asm.MainModule.GetTypeReferences().FullName -contains 'UnityEngine.Microphone'){throw 'Synchronous Unity microphone left in player'}
     if($asm.MainModule.GetType('ResinNet').Methods.Name -contains 'Host'){throw 'Legacy transport in release'}
     if(!($asm.MainModule.AssemblyReferences.Name -contains 'FishNet.Runtime')){throw 'Missing network runtime'}
 }finally{$asm.Dispose()}
 foreach($lib in 'Opus','libsodium'){
     if(!(Test-Path -LiteralPath "$data/Plugins/x86_64/$lib.dll")){throw "Missing $lib"}
 }
-$log=Join-Path $root "Logs/Smoke041-$((Get-Date).ToString('HHmmssfff')).log"
+$helper=Join-Path $data 'StreamingAssets/ResinMic.exe'
+if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/ResinMic.exe").Hash){throw 'Microphone helper mismatch'}
+$log=Join-Path $root "Logs/Smoke042-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {
