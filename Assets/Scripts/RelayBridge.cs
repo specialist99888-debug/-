@@ -7,7 +7,21 @@ using System.Threading.Tasks;
 // and gateway deal only in FishNet datagrams. The gateway never gets a room key.
 public sealed partial class FishSession
 {
-    const int Head=22;
+    const int Head=26;
+    // A seat on the relay can be reused before FishNet times out the previous peer.
+    // Bind each such lifetime to one authenticated connection via the login ticket.
+    readonly uint[] admissions=new uint[Seats],links=new uint[9],retired=new uint[9];
+    bool RelayAdmission(uint ticket){
+        if(!ThroughRelay)return ticket==0;
+        return ticket!=0&&Array.IndexOf(links,ticket)>0&&Array.IndexOf(admissions,ticket)<0;
+    }
+    void Retire(int slot,uint ticket){
+        if(ticket==0||links[slot]!=ticket)return;
+        links[slot]=0;retired[slot]=ticket;
+        hostPipes[slot]?.Dispose();hostPipes[slot]=null;
+        int i=Array.IndexOf(admissions,ticket);
+        if(i>0&&peers[i]!=null)peers[i].Disconnect(true);
+    }
     Socket relay,guestPipe;
     readonly Socket[] hostPipes=new Socket[9];
     readonly byte[] upstream=new byte[2048],downstream=new byte[2048];
@@ -44,6 +58,9 @@ public sealed partial class FishSession
     }
     void ToGateway(byte type,int seat,int length=0){
         upstream[4]=type;upstream[5]=(byte)seat;
+        uint ticket=IsHost?links[seat]:gate.ticket;
+        upstream[22]=(byte)ticket;upstream[23]=(byte)(ticket>>8);
+        upstream[24]=(byte)(ticket>>16);upstream[25]=(byte)(ticket>>24);
         relay.Send(upstream,Head+length,SocketFlags.None);
     }
     void PollBridge(){
@@ -63,23 +80,35 @@ public sealed partial class FishSession
                 int length=relay.Receive(downstream);
                 if(length<Head||downstream[0]!=66||downstream[1]!=82||downstream[2]!=4||downstream[3]!=17)continue;
                 int seat=downstream[5];bool matches=true;
-                for(int k=6;k<Head;k++)if(downstream[k]!=upstream[k]){matches=false;break;}
+                for(int k=6;k<22;k++)if(downstream[k]!=upstream[k]){matches=false;break;}
                 if(!matches)continue;
+                uint ticket=BitConverter.ToUInt32(downstream,22);
                 switch(downstream[4]){
-                    case 3:accepted=true;ackAt=Now;break;
+                    case 3:
+                        if(!IsHost){
+                            if(ticket==0)continue;
+                            if(accepted&&ticket!=gate.ticket){Fail("Место на сервере изменилось. Войдите заново.");return;}
+                            gate.ticket=ticket;
+                        }
+                        accepted=true;ackAt=Now;break;
                     case 4:Fail(seat==3?"Нет свободных мест.":seat==2?"Комната не найдена. Проверьте приглашение.":"Ретранслятор занят.");return;
                     case 6:
-                        if(IsHost&&seat>0&&seat<hostPipes.Length){hostPipes[seat]?.Dispose();hostPipes[seat]=null;}
+                        if(IsHost&&seat>0&&seat<hostPipes.Length)Retire(seat,ticket);
                         else if(!IsHost)Fail("Комната закрыта ведущим.");
                         break;
                     case 2:
                         if(!accepted||length<=Head||seat<=0||seat>=hostPipes.Length)continue;
                         if(IsHost){
+                            if(ticket==0||ticket<=retired[seat]||ticket<links[seat])continue;
+                            if(ticket!=links[seat]){
+                                Retire(seat,links[seat]);
+                                links[seat]=ticket;
+                            }
                             if(hostPipes[seat]==null){
                                 var s=Pipe();s.Connect(authority);hostPipes[seat]=s;
                             }
                             hostPipes[seat].Send(downstream,Head,length-Head,SocketFlags.None);
-                        }else if(guest!=null)guestPipe.SendTo(downstream,Head,length-Head,SocketFlags.None,guest);
+                        }else if(ticket==gate.ticket&&guest!=null)guestPipe.SendTo(downstream,Head,length-Head,SocketFlags.None,guest);
                         break;
                 }
             }

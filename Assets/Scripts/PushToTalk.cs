@@ -24,7 +24,7 @@ public sealed partial class CrewVoice
         if(Application.isBatchMode)return;
         StopCapture();retry=false;
         var devices=Microphone.devices;
-        if(devices.Length==0){device=null;armed=false;Problem="Микрофон не найден. Проверьте доступ в Windows.";return;}
+        if(devices.Length==0){device=null;armed=false;if(permitted)PermitEcho(false);Problem="Микрофон не найден. Проверьте доступ в Windows.";return;}
         int index=Array.IndexOf(devices,device);
         device=devices[index<0?0:cycle?(index+1)%devices.Length:index];
         armed=true;Problem="";
@@ -53,7 +53,7 @@ public sealed partial class CrewVoice
         }catch(Exception){CaptureError();}
     }
     void CaptureError(){
-        StopCapture();retry=true;
+        StopCapture();retry=true;if(permitted)PermitEcho(false);
         Problem="Нет сигнала. Выберите микрофон и проверьте доступ в Windows.";
     }
     void Capture(bool controls,float now){

@@ -12,6 +12,8 @@ public sealed partial class Shift
     string probeDir,probeRole;
     bool probing,probeDone,probeRelay,probeShot,probeReload;
     int probeCount;
+    bool cycle,cycled;
+    float awayUntil;int lastSeat=-1;
     float probeStart,probeReady,probeStep;
     string ProbePath(string name)=>Path.Combine(probeDir,name);
     static string Option(string key){
@@ -24,7 +26,7 @@ public sealed partial class Shift
         if(!Application.isBatchMode||probeRole==""||!Directory.Exists(probeDir))return false;
         probing=true;probeStart=Time.realtimeSinceStartup;
         probeRelay=Option("-via")=="relay";
-        probeCount=int.Parse(Option("-players"));
+        probeCount=int.Parse(Option("-players"));cycle=Option("-cycle")=="yes";
         alias="Проверка "+probeRole;
         publicEndpoint="127.0.0.1:"+Option("-qaPort");
         relayHost=publicEndpoint;
@@ -49,21 +51,50 @@ public sealed partial class Shift
     void ProbeTick(){
         if(probeDone)return;
         float now=Time.realtimeSinceStartup;
+        if(net==null&&awayUntil>0){
+            if(now<awayUntil)return;
+            alias="Возврат";awayUntil=0;StartContract(2);return;
+        }
         if(net==null){
-            bool rejected=probeRole=="reject"&&(error.Contains("приглашение")||error.Contains("Комната не найдена"));
+            bool rejected=probeRole=="reject"&&(error.Contains("приглашение")||error.Contains("Комната не найдена"))||
+                probeRole=="extra"&&error.Contains("уже заполнена");
             ProbeEnd(rejected,error);return;
         }
         if(now-probeStart>45){
             ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails}");return;
         }
         if(!net.Ready||!net.RelayReady)return;
-        if(probeRole=="reject"){ProbeEnd(false,"bad invitation accepted");return;}
+        if(probeRole=="reject"||probeRole=="extra"){ProbeEnd(false,"unexpected admission");return;}
         if(!client&&probeReady==0){
             File.WriteAllText(ProbePath("invite"),net.Invitation);probeReady=now;
         }
         if(!running)return;
         int n=0;foreach(var p in game.crew)if(p!=null)n++;
         if(game.gathering){
+            if(cycle){
+                if(!client&&n==probeCount&&!File.Exists(ProbePath("full")))File.WriteAllText(ProbePath("full"),"full");
+                if(!File.Exists(ProbePath("extra.result"))||voice==null)return;
+                if(probeRole=="guest1"){
+                    if(!cycled){
+                        if(!voice.CanRepeat){voice.PermitEcho(true);lastSeat=local;return;}
+                        if(!File.Exists(ProbePath("permit")))return;
+                        cycled=true;Home();awayUntil=now+.53f;return;
+                    }
+                    if(local!=lastSeat||voice.CanRepeat||voice.Enabled){ProbeEnd(false,"rejoin leaked consent or wrong slot");return;}
+                }
+                if(!client){
+                    if(!cycled){
+                        for(int i=1;i<N;i++)
+                            if(game.crew[i]?.name=="Проверка guest1"&&voice.ProbePermit(i)){
+                                lastSeat=i;cycled=true;File.WriteAllText(ProbePath("permit"),"ready");
+                            }
+                        return;
+                    }
+                    if(game.crew[lastSeat]?.name!="Возврат")return;
+                    if(voice.ProbePermit(lastSeat)||voice.Muted(lastSeat)){ProbeEnd(false,"stale preferences");return;}
+                    Debug.Log("REJOINED, fresh preferences, slot="+lastSeat);
+                }
+            }
             if(client||n<probeCount)return;
             for(int i=1;i<n;i++){
                 var p=game.crew[i];p.shellGun=true;p.tube=6;p.ammo=12;p.weapon=p.tool=2;
@@ -126,6 +157,7 @@ public sealed partial class CrewVoice
             return $"opus={count} mimic={echo.Decoded} echoOwner={stolen} consent={permit[1]}";
         }
     }
+    internal bool ProbePermit(int slot)=>permit[slot];
     internal bool ProbeLoud=>Array.Exists(lines,l=>l.Level>.035f);
     internal bool ProbeOK(int count){
         for(int i=0;i<count;i++){

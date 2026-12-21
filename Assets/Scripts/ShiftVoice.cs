@@ -18,7 +18,7 @@ public sealed partial class Shift
             voice.Enable(!voice.Enabled);
         if(Btn(x,y+325,459,45,voice.Device,false,"Сменить",voice.Enabled))voice.SelectDevice();
         Label(x,y+397,462,30,"ПОДРАЖАТЕЛЬ",16,Gold);
-        if(Btn(x,y+433,459,46,"Повторять мои фразы",voice.CanRepeat,voice.CanRepeat?"Да":"Нет",voice.Enabled))
+        if(Btn(x,y+433,459,46,"Повторять мои фразы",voice.CanRepeat,voice.CanRepeat?"Да":"Нет",voice.Enabled||voice.CanRepeat))
             voice.PermitEcho(!voice.CanRepeat);
         Label(x,y+492,462,96,"Монстр может выманить вас голосом напарника.\nДо 3,2 с вашей речи останется в памяти ведущего\nна 45 с. При отключении повтора фраза стирается.",17,Dim);
         Label(x+525,y+226,410,30,"ГРОМКОСТЬ БРИГАДЫ    /    "+Mathf.RoundToInt(voice.Mix*100)+"%",16,Gold);

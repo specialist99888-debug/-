@@ -99,8 +99,10 @@ public sealed partial class FishSession : IDisposable
         return Open(entry,name,false);
     }
 
-    int Reserve(NetworkConnection conn,string name){
+    int Reserve(NetworkConnection conn,string name,uint ticket){
+        if(!RelayAdmission(ticket))return -1;
         for(int i=1;i<Seats;i++)if(peers[i]==null){
+            admissions[i]=ticket;
             peers[i]=conn;names[i]=name;activeAt[i]=window[i]=Now;
             moves[i]=talk[i]=0;return i;
         }
@@ -136,7 +138,7 @@ public sealed partial class FishSession : IDisposable
         waiting.Remove(args.ConnectionId);gate.Forget(args.ConnectionId);
         int i=Slot(conn);
         if(i>0){
-            peers[i]=null;names[i]=null;Disconnected?.Invoke(i);
+            peers[i]=null;admissions[i]=0;names[i]=null;Disconnected?.Invoke(i);
         }
     }
     void SeatAssigned(ResinSeat seat,Channel channel){
@@ -190,8 +192,15 @@ public sealed partial class FishSession : IDisposable
         if(!Ready||!IsHost||closed||!HasGuests||data==null||data.Length==0)return;
         if(data[0]==1){
             var packet=room.Seal(RoomEnvelope.Compress(++frame,data));LastFrameBytes=packet.Length;
-            manager.ServerManager.Broadcast(new ResinFrame{message=packet},true,packet.Length<=1080?Channel.Unreliable:Channel.Reliable);
-        }else manager.ServerManager.Broadcast(new ResinNotice{message=room.Seal(data)});
+            var ch=packet.Length<=1080?Channel.Unreliable:Channel.Reliable;
+            var state=new ResinFrame{message=packet};
+            for(int i=1;i<Seats;i++)if(peers[i]?.IsAuthenticated==true)
+                manager.ServerManager.Broadcast(peers[i],state,true,ch);
+        }else{
+            var notice=new ResinNotice{message=room.Seal(data)};
+            for(int i=1;i<Seats;i++)if(peers[i]?.IsAuthenticated==true)
+                manager.ServerManager.Broadcast(peers[i],notice);
+        }
     }
     public void Speak(byte[] data,int except=-1,bool reliable=false,int audience=-1){
         if(!Ready||closed||data==null||data.Length>352)return;

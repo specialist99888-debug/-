@@ -20,10 +20,11 @@ public struct ResinSpeech : IBroadcast { public byte[] message; }
 // The connection is kept outside the game until FishNet authentication succeeds.
 public sealed class FishGate : Authenticator
 {
-    const byte Revision=4;
+    const byte Revision=5;
+    internal uint ticket;
     internal RoomEnvelope room;
     internal string alias;
-    internal Func<NetworkConnection,string,int> Reserve;
+    internal Func<NetworkConnection,string,uint,int> Reserve;
     internal Action<string> Reject;
     readonly Dictionary<int,byte[]> challenges=new();
     public override event Action<NetworkConnection,bool> OnAuthenticationResult;
@@ -42,9 +43,10 @@ public sealed class FishGate : Authenticator
         if(room==null)return;
         if(hello.revision!=Revision||hello.challenge?.Length!=24){Reject?.Invoke("У ведущего другая версия игры.");return;}
         byte[] user=Encoding.UTF8.GetBytes(alias);
-        byte[] response=new byte[24+user.Length];
+        byte[] response=new byte[28+user.Length];
         Buffer.BlockCopy(hello.challenge,0,response,0,24);
-        Buffer.BlockCopy(user,0,response,24,user.Length);
+        Buffer.BlockCopy(BitConverter.GetBytes(ticket),0,response,24,4);
+        Buffer.BlockCopy(user,0,response,28,user.Length);
         NetworkManager.ClientManager.Broadcast(new ResinLogin{revision=Revision,proof=room.Seal(response)});
     }
     void Respond(NetworkConnection conn,ResinLogin login,Channel channel){
@@ -53,12 +55,12 @@ public sealed class FishGate : Authenticator
         byte reason=0;
         var response=room.Open(login.proof,110);
         if(login.revision!=Revision)reason=1;
-        else if(response==null||response.Length<=24)reason=2;
+        else if(response==null||response.Length<=28)reason=2;
         else{
             for(int i=0;i<24;i++)if(response[i]!=challenge[i])reason=2;
             if(reason==0){
-                string name=ResinNet.CleanName(Encoding.UTF8.GetString(response,24,response.Length-24));
-                if(Reserve==null||Reserve(conn,name)<1)reason=3;
+                string name=ResinNet.CleanName(Encoding.UTF8.GetString(response,28,response.Length-28));
+                if(Reserve==null||Reserve(conn,name,BitConverter.ToUInt32(response,24))<1)reason=3;
             }
         }
         if(reason!=0)NetworkManager.ServerManager.Broadcast(conn,new ResinSeat{reason=reason},false);

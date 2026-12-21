@@ -1,14 +1,16 @@
 [CmdletBinding()]
-param([ValidateRange(2,6)][int]$Players=2,[switch]$Relay,[switch]$Reject)
+param([ValidateRange(2,6)][int]$Players=2,[switch]$Relay,[switch]$Reject,[switch]$Cycle,[string]$GatewayPath="")
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
+if($Cycle -and $Players -ne 6){throw 'Use -Players 6 to test a full room'}
+$testCycle=if($Cycle){'yes'}else{'no'}
 $via=if($Relay){'relay'}else{'direct'}
 $logDir=(New-Item -ItemType Directory -Path "$root/Logs/Probe-$via-$((Get-Date).ToString('HHmmssfff'))").FullName
 $port=Get-Random -Minimum 38120 -Maximum 48100
 $jobs=[System.Collections.Generic.List[System.Diagnostics.Process]]::new()
 function Start-ResinProbe([string]$role){
-    $arguments="-batchmode -nographics -job-worker-count 1 -logFile `"$logDir/$role.log`" -resinProbe $role -via $via -players $Players -qaPort $port -qaDir `"$logDir`""
+    $arguments="-batchmode -nographics -job-worker-count 1 -logFile `"$logDir/$role.log`" -resinProbe $role -via $via -players $Players -cycle $testCycle -qaPort $port -qaDir `"$logDir`""
     $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $arguments -PassThru
     $jobs.Add($game)
     return $game
@@ -23,7 +25,8 @@ function Wait-ProbeFlag([string]$file,[System.Diagnostics.Process]$process,[int]
 Write-Output $logDir
 try {
     if($Relay){
-        $gateway=(Resolve-Path "$root/Builds/GatewayProbe/ResinRelay.exe").Path
+        if(!$GatewayPath){$GatewayPath="$root/Builds/GatewayProbe/ResinRelay.exe"}
+        $gateway=(Resolve-Path -LiteralPath $GatewayPath).Path
         $proxy=Start-Process -FilePath $gateway -WindowStyle Hidden -ArgumentList "--port $port" -RedirectStandardOutput "$logDir/relay.log" -PassThru
         $jobs.Add($proxy)
     }
@@ -42,12 +45,22 @@ try {
         $clients+=Start-ResinProbe "guest$i"
         Start-Sleep -Milliseconds 290
     }
+    if($Cycle){
+        Wait-ProbeFlag 'full' $server 18
+        $extra=Start-ResinProbe 'extra'
+        Wait-ProbeFlag 'extra.result' $extra 14
+        $extra.WaitForExit(3000)|Out-Null
+        $msg=Get-Content -LiteralPath "$logDir/extra.result"
+        Write-Output $msg
+        if($msg -notmatch '^PASS'){throw 'Full room did not refuse entry'}
+    }
     $watch=[Diagnostics.Stopwatch]::StartNew()
     do{
         Start-Sleep -Milliseconds 300
-        $results=@(Get-ChildItem "$logDir/*.result" | Where-Object BaseName -ne 'reject' | Get-Content)
+        $results=@(Get-ChildItem "$logDir/*.result" | Where-Object {$_.BaseName -notin 'reject','extra'} | Get-Content)
         if($results -match '^FAIL'){break}
     }while(($results.Count -lt $Players) -and $watch.Elapsed.TotalSeconds -lt 51)
+    if($Cycle){(Select-String -Path "$logDir/host.log" -Pattern "REJOINED").Line}
     $results
     if($results.Count -ne $Players -or $results -match '^FAIL'){throw "FishNet test failed in $logDir"}
     foreach($game in @($server)+$clients){
