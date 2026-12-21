@@ -21,7 +21,7 @@ public sealed partial class Contract
         Gesture.Give=>.86f,Gesture.Beacon=>.89f,Gesture.Flare=>.55f,_=>.687f
     };
     void PlayHands(Crew p,Gesture kind){
-        p.action=kind;p.actionTime=GestureDuration(kind);p.scoped=false;
+        p.action=kind;p.actionTime=GestureDuration(kind);p.scoped=false;p.reload=0;
     }
     public HandPose Hands(int id){
         var p=crew[id];

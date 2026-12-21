@@ -37,7 +37,7 @@ public sealed partial class Shift
     void Label(float x,float y,float w,float h,string s,int size,Color color,int align=0,bool display=false)
     {
         textStyle.font=display?heavy:bold;
-        // Fit translated labels, including long resource names and LAN callsigns.
+        // Fit translated labels, including long resource names and crew callsigns.
         textStyle.fontSize=size;textStyle.fontStyle=display?FontStyle.Normal:FontStyle.Bold;
         textStyle.normal.textColor=color;textStyle.alignment=align==1?TextAnchor.MiddleCenter:align==2?TextAnchor.MiddleRight:TextAnchor.MiddleLeft;
         if(s.Length*size*.75f>w){
@@ -179,7 +179,8 @@ public sealed partial class Shift
             Label(x+630,v,88,30,keys[i],17,Snow,1);
             Label(x+733,v,245,30,defs[i],17,Snow);
         }
-        Label(x+312,y+619,313,53,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
+        Label(x+312,y+612,313,31,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
+        Label(x+312,y+645,313,31,"V  Голос рядом    C  Рация",16,Teal);
         if(Btn(x,y+621,285,53,"Назад",true,"ESC"))Show(beforeHelp);
     }
     void Outcome()

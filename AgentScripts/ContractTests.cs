@@ -359,6 +359,14 @@ public static class ContractTests
             Act(Op.Reload);Tick(46);Check(player.mag==1&&player.reload>0,"no instant magazine");
             Tick(10);Check(player.mag==4&&player.reload>0,"magazine seats before bolt");
             Tick(20);Check(!player.cycling&&player.reload==0,"safely locked");
+            report=null;
+            Input(2);player.tube=0;player.ammo=7;
+            Act(Op.Reload);Tick(16);Act(Op.Attack);
+            Check(player.reload>.7f&&player.reloadCount==1&&report==null,"empty chamber needs a pump");
+            Tick(7);Act(Op.Attack);Check(report==null&&player.ammo==7,"no premature shot");
+            Tick(12);Act(Op.Attack);Check(report!=null&&player.tube==0&&player.ammo==6,"fire after partial empty reload");
+            Tick(20);Act(Op.Reload);Tick(16);Act(Op.SignalPing);
+            Check(player.tube==1&&player.reload==0&&game.Hands(0).Manual,"free hands stop loading without losing shells");
         }
 
         void Equipment()

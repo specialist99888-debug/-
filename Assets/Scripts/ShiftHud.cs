@@ -168,7 +168,8 @@ public sealed partial class Shift
             hint=job>=0?Contract.Jobs[job,game.stations[job]]:ResinField.Names[k]+"    "+game.Price(k)+" кр.";
             extra=need<0||me.tool==need?"Удерживайте E стоя на месте":"["+ (need+1)+"]    "+ResinField.Gear[need]+"     /     удерживайте E";
         } else if(me.reload>0)hint=me.tool==2?
-            "Зарядка   "+me.tube+" / 6"+(me.tube>me.reloadStart?"     ЛКМ   Выстрел":""):
+            (me.reloadStart==0&&me.tube>=me.reloadCount?"Досылание патрона":
+                "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел")):
             (me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона");
         else if((me.tool==2||me.tool==3)&&me.Loaded==0)hint=me.Stock==0?"Патроны закончились":"R    Перезарядить";
         if(hint!=""&&quiet){
@@ -191,7 +192,7 @@ public sealed partial class Shift
         Label(start+12,H-150,164,45,"Груз  "+me.cargo+"/"+me.Capacity+"    •    "+me.haul+" кр.",17,Snow);
         string tool=ResinField.Gear[me.tool];
         if(game.Hands(local).Manual)tool=game.courier==local?"Батарея":"Руки";
-        if(me.tool==2||me.tool==3)tool+="   "+me.Loaded+"/"+(me.Stock-me.Loaded);
+        else if(me.tool==2||me.tool==3)tool+="   "+me.Loaded+"/"+(me.Stock-me.Loaded);
         Label(start+175,H-150,201,45,tool,17,Gold,2);
         Label(start+377,H-150,75,45,"X  ×"+me.flashes,18,me.flashes>0?Gold:Coral,2);
         for(int i=0;i<8;i++){

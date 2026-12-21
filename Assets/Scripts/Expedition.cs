@@ -129,7 +129,15 @@ public sealed partial class Contract
     {
         if(p.task>=0||p.cool>0)return;
         if(p.reload>0){
-            if(p.tool!=2||p.tube<=p.reloadStart||p.reloadStart==0&&p.reload<.57f)return;
+            if(p.tool!=2||p.tube<=p.reloadStart)return;
+            if(p.reloadStart==0){
+                // From empty, cutting the load short still requires a full pump.
+                if(p.tube<p.reloadCount){
+                    p.reloadCount=p.tube;
+                    p.reload=GunTiming.Finish+.46f;
+                }
+                return;
+            }
             p.reload=0;
         }
         if(p.tool==1){Do(id,ActionId.Flash);return;}

@@ -14,7 +14,7 @@ public sealed class PineAudio : IDisposable
     readonly Transform group;
     readonly AudioSource day, nightForest, rain, engine, blade, rip, station, falls, creek, radio;
     readonly V[] previous = new V[N];
-    readonly float[] stride = new float[N], reload = new float[N], cooldown = new float[N], call = new float[N];
+    readonly float[] stride = new float[N], reloadAge = new float[N], cooldown = new float[N], call = new float[N];
     readonly int[] lastTask = new int[N], lastBeat = new int[N];
     readonly bool[] tracking = new bool[N];
     Contract world;
@@ -231,7 +231,7 @@ public sealed class PineAudio : IDisposable
                 }
                 if(p.reload>0&&(p.tool==2||p.tool==3)){
                     float now=p.ReloadAge;
-                    float last=reload[i]>p.reload?p.ReloadDuration-reload[i]:-.01f;
+                    float last=reloadAge[i]<=now?reloadAge[i]:-.01f;
                     bool Pass(float t)=>last<t&&now>=t;
                     if(Pass(.06f))Emit("cloth",where,1.67f);
                     if(p.tool==2){
@@ -246,7 +246,7 @@ public sealed class PineAudio : IDisposable
                     }
                 }
             }
-            previous[i]=p.p; cooldown[i]=p.cool; reload[i]=p.reload;
+            previous[i]=p.p; cooldown[i]=p.cool; reloadAge[i]=p.reload>0?p.ReloadAge:-.01f;
             lastBeat[i]=beat; lastTask[i]=p.task; tracking[i]=true;
         }
     }
