@@ -1,0 +1,36 @@
+[CmdletBinding()]
+param([string]$GamePath="",[switch]$Graphics)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/..").Path
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.4/BlackResin.exe"}
+$exe=(Resolve-Path -LiteralPath $GamePath).Path
+$data=Join-Path (Split-Path -Parent $exe) 'BlackResin_Data'
+$cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
+Add-Type -Path $cecil.FullName
+$asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
+try{
+    $types=@($asm.MainModule.Types)
+    foreach($type in 'FishSession','CrewVoice','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
+        if(!($types.Name -contains $type)){throw "No $type"}
+    }
+    $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview|Reel|FilmTick)')
+    if($testMethods.Count){throw "Unexpected test driver in release: $($testMethods.Name)"}
+    if($asm.MainModule.GetType('ResinNet').Methods.Name -contains 'Host'){throw 'Legacy transport in release'}
+    if(!($asm.MainModule.AssemblyReferences.Name -contains 'FishNet.Runtime')){throw 'Missing network runtime'}
+}finally{$asm.Dispose()}
+foreach($lib in 'Opus','libsodium'){
+    if(!(Test-Path -LiteralPath "$data/Plugins/x86_64/$lib.dll")){throw "Missing $lib"}
+}
+$log=Join-Path $root "Logs/Smoke04-$((Get-Date).ToString('HHmmssfff')).log"
+$render=if($Graphics){''}else{'-nographics'}
+$game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode $render -job-worker-count 2 -logFile `"$log`"" -PassThru
+try {
+    if($game.WaitForExit(9700)){throw "Exited with code $($game.ExitCode). See $log"}
+    $report=Get-Content $log
+    $errors=@($report|Where-Object {$_ -match 'Exception|not supported on this GPU|Could not load|^Error|[Cc]rash!!!|script .* missing|failed to load|^Shader error'})
+    if($errors.Count){$errors|Select-Object -First 12;throw "Launch errors in $log"}
+    if(!($report -match 'UnloadTime:')){throw "Did not load in time, see $log"}
+    $report|Where-Object {$_ -match 'engine version|Direct3D|Renderer:|UnloadTime'}
+    "PASS Release player loaded. FishNet + Opus, no test driver and no legacy TCP backend. $log"
+}finally{if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}}
+
