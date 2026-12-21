@@ -9,6 +9,24 @@ internal static class HandProps
     internal enum Item { Battery,Boards,Parcel,Firewood,Gauze,Card,Radio,Flare,Count }
     const string Dark="25212b",Paint="e89a2b",Metal="5b5760",Trim="8c817b",Light="!fcba51";
     static readonly V X=V.right,Y=V.up,Z=V.forward;
+    internal const float BoardScale=5.8f;
+    internal static void Bundle(Geo g,V centre,float scale){
+        for(int i=0;i<5;i++){
+            V p=centre+(i-2)*.133f*scale*Y;
+            g.Box(p,new V(3.55f,.12f,.59f)*scale,i%2==0?"dba85f":"ab763d");
+            for(int j=0;j<7;j++){
+                V a=p+new V(-1.68f+Mathf.Repeat(j*.288f+i*.41f,2.52f),-.045f+.014f*j,-.296f)*scale;
+                g.Tri(a,a+X*.69f*scale,a+Y*.018f*scale,"986135");
+            }
+            g.Box(p+Y*.057f*scale,new V(3.55f,.008f,.591f)*scale,"e6a862");
+        }
+        for(int i=-1;i<=1;i+=2){
+            V middle=centre+X*(.94f*i*scale);
+            g.Box(middle,new V(.134f,.675f,.614f)*scale,Leather);
+            g.Box(middle-Z*.315f*scale,new V(.151f,.112f,.035f)*scale,Trim);
+            g.Box(middle-Z*.336f*scale,new V(.085f,.046f,.012f)*scale,Metal);
+        }
+    }
     internal static Transform Create(Transform parent,Item id)
     {
         var g=new Geo();
@@ -32,17 +50,7 @@ internal static class HandProps
                 g.Bar(new V(-.095f,.166f,0),new V(.095f,.166f,0),.026f,.032f,Leather);
                 break;
             case Item.Boards:
-                for(int i=0;i<3;i++){
-                    var rot=Q.Euler(0,i*3-3,0);
-                    V p=new V(0,(i-1)*.067f,.013f*i);
-                    g.Box(p,new V(.612f,.058f,.182f),i==1?"985730":"bc8149",rot);
-                    for(int j=0;j<7;j++){
-                        V a=p+rot*new V(-.275f+(j*.0437f+i*.07f)%.36f,-.021f+.006f*j,-.092f);
-                        g.Tri(a,a+rot*new V(.18f,.004f,0),a+Y*.006f,"83512e");
-                    }
-                    g.Box(p+rot*(Y*.029f),new V(.612f,.005f,.172f),"e6a862",rot);
-                }
-                for(int i=-1;i<=1;i+=2)g.Box(X*(.164f*i)+Z*.008f,new V(.026f,.218f,.244f),Leather);
+                Bundle(g,V.zero,1/BoardScale);
                 break;
             case Item.Parcel:
                 Press(g,V.zero,new V(.412f,.24f,.306f),.023f,"95623a","d6a955");

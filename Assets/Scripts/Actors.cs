@@ -327,6 +327,7 @@ public sealed class WorkerArt
             Contract.Gesture.Fuel or Contract.Gesture.Feed=>(int)HandProps.Item.Firewood,
             Contract.Gesture.Flare=>(int)HandProps.Item.Flare,Contract.Gesture.Unlock=>(int)HandProps.Item.Card,_=>-1
         };
+        if(!action.Gripping)item=-1;
         if(item!=display){
             if(display>=0)items[display].gameObject.SetActive(false);
             display=item;
@@ -334,11 +335,11 @@ public sealed class WorkerArt
         }
         float reach=Mathf.Sin(phase*Mathf.PI);
         V mid=new V(0,.202f,.461f+.112f*reach),side=V.right*.149f;
-        if(action.kind==Contract.Gesture.Wheel)side=Q.AngleAxis(192*phase,V.forward)*side;
+        if(action.kind==Contract.Gesture.Wheel)side=Q.AngleAxis(-18+186*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.17f,.82f,phase)),V.forward)*side;
         if(action.kind==Contract.Gesture.Pull)mid.y+=.21f-.29f*phase;
         if(action.kind==Contract.Gesture.Search||action.kind==Contract.Gesture.Lift||action.kind==Contract.Gesture.Help)mid.y-=.318f*(1-phase);
         if(item>=0){
-            if(item<=3)side=V.right*(item==1?.262f:.224f);
+            if(item<=3)side=V.right*(item==1?.181f:.224f);
             else {side=V.right*.086f;mid.y+=.06f;}
             items[item].localPosition=mid;items[item].localRotation=Q.Euler(-5,0,0);
         }

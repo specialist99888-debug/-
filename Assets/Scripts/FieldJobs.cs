@@ -73,6 +73,10 @@ public sealed partial class Contract
     public string Condition(Crew p,int job){
         if(job<FirstMachine)return "";
         int j=job-FirstMachine;
+        if((j==1||j==8)&&p.task!=job){
+            foreach(var other in crew)if(other!=null&&other!=p&&!other.Dead&&other.task==job)
+                return "Напарник уже забирает груз";
+        }
         if(j>=9&&j<15&&stations[j-9]!=2&&keyring<4096)return "Нужна карта доступа или питание объекта";
         if(j==0){
             if(sawTime>0)return "Идёт распил   "+Mathf.CeilToInt(sawTime)+" с";

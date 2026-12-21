@@ -21,7 +21,7 @@ public sealed partial class HandArt
         }
     }
 
-    void Prop(Item which,V p=default,Q rotation=default){
+    void Prop(Item which,V p=default,Q rotation=default,float scale=1){
         if(heldItem!=which){
             if(heldItem!=Item.Count)goods[(int)heldItem].gameObject.SetActive(false);
             if(which!=Item.Count)goods[(int)which].gameObject.SetActive(true);
@@ -29,16 +29,24 @@ public sealed partial class HandArt
         }
         if(which==Item.Count)return;
         var model=goods[(int)which];
+        model.localScale=V.one*scale;
         model.localPosition=p;
         model.localRotation=rotation==default?Q.identity:rotation;
     }
 
     V? viewGoal;
+    V targetInCamera;
+    V ProjectPoint(V anchor,float depth){
+        var delta=targetInCamera+root.parent.InverseTransformDirection(anchor);
+        return new V(Mathf.Clamp(delta.x/Mathf.Max(.12f,delta.z),-.76f,.76f),
+            Mathf.Clamp(delta.y/Mathf.Max(.12f,delta.z),-.54f,.54f),1)*depth;
+    }
     public void Focus(V? point){
         viewGoal=null;
         if(!point.HasValue)return;
         V offset=root.parent.InverseTransformPoint(point.Value);
         if(offset.z<=.043f)return;
+        targetInCamera=offset;
         V target=offset/offset.z;
         viewGoal=new V(Mathf.Clamp(target.x,-.54f,.56f),Mathf.Clamp(target.y,-.32f,.34f),1);
     }
@@ -85,6 +93,7 @@ public sealed partial class HandArt
         Q l=Q.Euler(-11,27,6),r=Q.Euler(-11,-27,-6);
         float curl=.22f,pinch=.28f,other=.26f,point=0;
         Item item=Item.Count;
+        float itemScale=1;
         V pos=default;Q rot=Q.identity;
         switch(motion.kind){
             case Job.Carry:case Job.Lift:case Job.Install:case Job.Feed:
@@ -94,22 +103,42 @@ public sealed partial class HandArt
                 bool both=motion.kind==Job.Lift||dock||carry;
                 item=both?Item.Battery:motion.kind==Job.Give?Item.Parcel:
                     motion.kind==Job.Boards?Item.Boards:Item.Firewood;
-                float action=Smooth(.14f,.88f,t);
+                float gripTime=Contract.HandPose.PickUp,release=Contract.HandPose.SetDown;
+                float action=Smooth(take?gripTime:.085f,dock?release:.88f,t);
                 float forward=carry?0:take?1-action:action;
                 float raise=carry?1:dock?1-outro:motion.kind==Job.Lift?approach:f;
                 pos=new V(.009f*Mathf.Sin(3*time),-.243f+bob-(1-raise)*.48f+forward*.057f,.575f+.274f*forward);
                 rot=Q.Euler(-4+forward*11,Mathf.Sin(time*4)*pace*3,Mathf.Sin(6*time)*pace*3);
-                float spread=item==Item.Boards?.287f:.248f;
-                lp=pos+rot*new V(-spread,.012f,-.066f);rp=pos+rot*new V(spread,.012f,-.066f);
+                float grip=take?Smooth(0,gripTime,t):dock?1-Smooth(release,1,t):1;
+                if((take||dock)&&viewGoal.HasValue){
+                    // Project the real grip into the near camera rig. Match apparent size at transfer.
+                    const float depth=.868f;
+                    V start=ProjectPoint(V.zero,depth);
+                    float mix=take?1-action:action;
+                    pos=V.Lerp(pos,start,mix)+Y*(.052f*Mathf.Sin(action*Mathf.PI));
+                    if(both||item==Item.Boards){
+                        float size=both?Contract.BatteryScale:HandProps.BoardScale;
+                        float scale=Mathf.Clamp(size*depth/targetInCamera.z,.48f,both?1.58f:2.28f);
+                        itemScale=Mathf.Lerp(1,scale,mix);
+                        rot=Q.Slerp(rot,Q.Inverse(root.rotation),mix);
+                    }
+                }
+                bool bundle=item==Item.Boards;
+                float spread=bundle?.181f:.248f;
+                V inset=bundle?new V(0,-.055f,-.048f):new V(0,.012f,-.066f);
+                lp=V.Lerp(lp,pos+rot*(inset-X*spread)*itemScale,grip);
+                rp=V.Lerp(rp,pos+rot*(inset+X*spread)*itemScale,grip);
                 l=rot*Q.Euler(-9,33,-111);r=rot*Q.Euler(-9,-33,111);
-                curl=other=.74f;pinch=.69f;
+                if(bundle){l=rot*Q.Euler(-14,28,-142);r=rot*Q.Euler(-14,-28,142);}
+                curl=other=.23f+.51f*grip;pinch=.25f+.44f*grip;
                 break;
             }
             case Job.Wheel:{
                 float angle=-18+186*Smooth(.17f,.82f,t);
-                V centre=viewGoal.HasValue?viewGoal.Value*.73f:new V(0,-.078f,.73f);
-                V handle=Q.AngleAxis(angle,Z)*X*.196f;
-                lp=V.Lerp(lp,centre-handle,f);rp=V.Lerp(rp,centre+handle,f);
+                V centre=new V(0,-.078f,.73f);
+                V handle=Q.AngleAxis(angle,Z)*X;
+                lp=V.Lerp(lp,viewGoal.HasValue?ProjectPoint(-handle*.49f,.73f):centre-handle*.196f,f);
+                rp=V.Lerp(rp,viewGoal.HasValue?ProjectPoint(handle*.49f,.73f):centre+handle*.196f,f);
                 l=Q.AngleAxis(angle,Z)*Q.Euler(-17,41,-84);
                 r=Q.AngleAxis(angle,Z)*Q.Euler(-17,-41,84);
                 curl=other=.25f+.54f*f;pinch=.7f;break;
@@ -174,7 +203,7 @@ public sealed partial class HandArt
                 break;
             }
         }
-        Prop(item,pos,rot);
+        Prop(motion.Gripping?item:Item.Count,pos,rot,itemScale);
         left.Hold(lp,l,other,pinch);right.Hold(rp,r,curl,pinch,point);
     }
 }

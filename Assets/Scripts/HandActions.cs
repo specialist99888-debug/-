@@ -12,6 +12,12 @@ public sealed partial class Contract
         public readonly float phase,progress;
         public readonly bool working;
         public bool Manual=>kind!=Gesture.Idle;
+        public const float PickUp=.24f,SetDown=.79f;
+        public bool Gripping=>kind switch {
+            Gesture.Lift or Gesture.Boards=>phase>=PickUp,
+            Gesture.Install=>phase<SetDown,
+            _=>true
+        };
         public HandPose(Gesture kind,float phase,float progress=0,bool working=false){
             this.kind=kind;this.phase=Mathf.Clamp01(phase);this.progress=progress;this.working=working;
         }
@@ -46,6 +52,17 @@ public sealed partial class Contract
         }
         return new HandPose(job,phase,p.progress,true);
     }
+    // World, first-person and remote models must switch on the same simulation tick.
+    public bool Transferred(int station){
+        int job=FirstMachine+station;
+        for(int i=0;i<crew.Length;i++){
+            var p=crew[i];
+            if(p==null||p.Dead||p.task!=job)continue;
+            return Hands(i).Gripping!=(station==7);
+        }
+        return false;
+    }
+    public const float BatteryHeight=.873f,BatteryScale=1.72f;
     public Vector3? WorkContact(Crew p){
         int w=p.task;
         if(w<0)return null;
@@ -59,7 +76,8 @@ public sealed partial class Contract
         if(w<FirstTrail)return District.Camps[w-FirstLocker]+Vector3.up*.89f;
         if(w<FirstMachine)return Trails.At(w-FirstTrail)+Vector3.up*.89f;
         int j=w-FirstMachine;
-        return Machine(j)+(j switch { 5 or 6=>new Vector3(0,1.34f,-.22f),
+        return Machine(j)+(j switch { 1 or 7=>Vector3.up*BatteryHeight,
+            8=>new Vector3(-1.185f,1.696f,.99f),5 or 6=>new Vector3(0,1.34f,-.22f),
             >=9 and <15=>new Vector3(.76f,1.37f,-.31f),_=>Vector3.up });
     }
     public static float LeverPhase(float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(.31f,.68f,t));

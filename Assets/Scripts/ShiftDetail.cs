@@ -110,7 +110,7 @@ public sealed partial class Shift
         feed.Rod(V.right*4.55f,V.right*4.578f,.32f,.326f,"d5a862",11);
         logFeed=feed.Make(scene,"Бревно");
         var bundle=new Geo();
-        for(int n=0;n<5;n++)Box(bundle,0,n*.133f,0,3.55f,.12f,.59f,n%2==0?"dba85f":"ab763d");
+        HandProps.Bundle(bundle,up*.266f,1);
         cutBoards=bundle.Make(scene,"Распил");cutBoards.position=District.Sites[0]+Pt(-3.86f,1.46f,1.89f);
         for(int n=0;n<8;n++){
             var g=new Geo();
@@ -124,13 +124,24 @@ public sealed partial class Shift
                     g.Rod(mid+a,mid+b,.063f,.063f,"c3361b",6);
                     if(k%3==0)g.Bar(mid,mid+a,.068f,.07f,"c3361b");
                 }
-            }else if(n==1){
+            }else if(n==1||n==7){
                 var pedestal=new Geo();
                 Box(pedestal,0,.319f,0,.64f,.638f,.472f,darkMetal);
                 Box(pedestal,0,.655f,0,.78f,.073f,.558f,tin);
-                var caseBase=pedestal.Make(scene,"Стойка аккумулятора");caseBase.position=Contract.Machine(1);
+                if(n==7){
+                    Box(pedestal,0,.89f,.267f,.83f,.5f,.088f,darkMetal);
+                    for(int k=-1;k<=1;k+=2){
+                        Box(pedestal,.406f*k,.767f,0,.058f,.156f,.494f,paint);
+                        Box(pedestal,.269f*k,1.126f,.193f,.062f,.068f,.128f,copper);
+                    }
+                    Striped(pedestal,Pt(0,.553f,-.243f),.544f);
+                    Box(pedestal,0,.345f,-.244f,.402f,.118f,.029f,tin);
+                    for(int k=-1;k<=1;k++)Box(pedestal,k*.104f,.345f,-.262f,.061f,.063f,.015f,bulb);
+                }
+                var caseBase=pedestal.Make(scene,n==7?"Гнездо резерва":"Стойка аккумулятора");
+                caseBase.position=Contract.Machine(n);
                 var load=HandProps.Create(scene,HandProps.Item.Battery);
-                load.localScale=V.one*1.72f;load.position=Contract.Machine(1)+up*.873f;
+                load.localScale=V.one*Contract.BatteryScale;load.position=Contract.Machine(n)+up*Contract.BatteryHeight;
                 projects[n]=load;continue;
             }else if(n==2){
                 Outposts.Mineral(g,V.zero,1.07f);
@@ -205,13 +216,14 @@ public sealed partial class Shift
         logFeed.position=District.Sites[0]+Pt(edge,1.701f,1.81f);
         logFeed.localScale=Pt(Mathf.Max(.001f,remains),1,1);
         Active(logFeed,(title||!game.sawReady)&&remains>.009f);
-        Active(cutBoards,boardsOut>.01f);
+        Active(cutBoards,boardsOut>.01f&&!game.Transferred(8));
         cutBoards.position=District.Sites[0]+Pt(-5.96f+1.775f*boardsOut,1.43f,1.89f);
         cutBoards.localScale=Pt(Mathf.Max(.001f,boardsOut),1,1);
         for(int i=0;i<8;i++){
             int site=Contract.Area(i);
             bool show=title||!game.Perk(site)||i==0;
-            if(!title&&i==1&&game.courier>=0)show=false;
+            if(!title&&i==1&&(game.courier>=0||game.Transferred(1)))show=false;
+            if(i==7)show=!title&&(game.Perk(1)||game.Transferred(7));
             Active(projects[i],show);
         }
         if(!title)for(int j=5;j<=6;j++){
