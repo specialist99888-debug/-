@@ -10,6 +10,7 @@ public sealed partial class ResinField
     readonly Geo[,] sprays=new Geo[7,4];
     readonly Geo[] ferns=new Geo[7],snags=new Geo[3];
     readonly Geo reeds=new(),lilies=new(),caps=new();
+    readonly Geo[] brambles=new Geo[7];
     static readonly string[,] grasses={
         {"556436","86823f","4c6639","9f9e54"},
         {"8b6533","ac7830","84632e","c59951"},
@@ -54,6 +55,22 @@ public sealed partial class ResinField
                     V spread=side*(.21f-.038f*n);
                     bush.Tri(origin,outer-spread,outer,grasses[biome,n]);
                     bush.Tri(origin,outer+spread,outer,grasses[biome,n+1]);
+                }
+            }
+        }
+        // Sparse clusters of berry canes and nettles. Keep the track itself clear.
+        for(int biome=0;biome<7;biome++){
+            var thorn=brambles[biome]=new Geo();
+            for(int j=0;j<7;j++){
+                V dir=Dir(j*2.39f),side=Dir(j*2.39f+1.57f);
+                V foot=dir*.13f-up*.095f;
+                V tip=up*R(.31f,1.24f)+dir*R(.31f,.83f);
+                thorn.Tri(foot-side*.016f,tip,foot+side*.014f,"594431");
+                thorn.Frond(foot+up*.19f,tip+up*.129f,(side+up*(j%2==0?.58f:-.28f))*.416f,grasses[biome,j%4],true);
+                thorn.Frond(V.Lerp(foot,tip,.45f),tip+side*.321f,up*.215f,grasses[biome,(j+1)%4],true);
+                if(j%3==0){
+                    V o=V.Lerp(foot,tip,.81f);
+                    for(int i=0;i<3;i++)thorn.Ball(o+Dir(i*2.1f)*.032f-up*(.012f*i),V.one*.038f,i==0?"b62623":"822724",4,2);
                 }
             }
         }
@@ -126,11 +143,12 @@ public sealed partial class ResinField
             s*=Mathf.Clamp(.94f+patch*.65f,.44f,1.53f)*Mathf.Lerp(.48f,1,Mathf.Clamp01(road));
             Geo model;
             if(road>1.3f&&i%119==7){model=snags[i%3];s=Mathf.Min(1.13f,s);}
+            else if(i%14==4&&road>.43f&&patch>-.19f)model=brambles[biome];
             else if(i%71==9&&biome!=(int)Stand.Scorched)model=caps;
             else if(i%8==3&&patch>-.31f)model=ferns[biome];
             else model=sprays[biome,i%4];
             g.Stamp(model,p,s,turn);
-            if(i%4==0&&patch>.08f){
+            if(i%3==0&&patch>-.03f){
                 for(int m=0;m<3;m++){
                     V shoulder=Ground(p+Dir(2.4f*m+i)*.44f);
                     if(Road(shoulder)<0)continue;

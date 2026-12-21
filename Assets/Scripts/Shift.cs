@@ -358,14 +358,15 @@ public sealed partial class Shift : MonoBehaviour
         }
         float rain=title?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.81f,Mathf.Sin(game.time*.048f+game.day*3.1f)));
         float haze=title?0:Mathf.Max(rain*.65f,District.Pool(me.p,.24f)>=0?1:0);
+        float shelter=SetRoofs(eye.transform.position);
         Shader.SetGlobalFloat("_Rain",rain);
         Shader.SetGlobalFloat("_Haze",haze);
         Shader.SetGlobalFloat("_Optics",!title&&me.ThroughScope?1:0);
         Shader.SetGlobalFloat("_Powered",title||game.powered?1:0);
         Structures.UpdateEquipment(title?null:game);
         sun.transform.rotation=Quaternion.Euler(43-14*twilight,132+8*night,0);
-        V mist=V.Lerp(new V(.368f,.496f,.553f),new V(.042f,.093f,.165f),night);
-        mist=V.Lerp(mist,new V(.69f,.50f,.51f),twilight*.78f);
+        V mist=V.Lerp(new V(.353f,.47f,.547f),new V(.042f,.093f,.165f),night);
+        mist=V.Lerp(mist,new V(.797f,.501f,.579f),twilight*.92f);
         mist=V.Lerp(mist,new V(.275f,.398f,.455f)*(1-night*.72f),rain*.59f);
         Shader.SetGlobalVector("_Mist",mist);Shader.SetGlobalFloat("_Night",night);Shader.SetGlobalFloat("_Twilight",twilight);
         Shader.SetGlobalVector("_Aim",eye.transform.forward);Shader.SetGlobalVector("_Eye",eye.transform.position);
@@ -404,7 +405,7 @@ public sealed partial class Shift : MonoBehaviour
             foreach(var n in field.nodes)if(n.kind==1&&me.Near(n.p,12)&&n.art&&n.art.gameObject.activeSelf)Lamp(n.p.x,n.p.y+1.3f,n.p.z,-4.1f);
         }
         Shader.SetGlobalVectorArray("_Lamps",pools);Shader.SetGlobalInt("_Count",count);
-        sound.Weather(dt,rain,!title&&District.Depth(me.p)>.09f?me.speed:0);
+        sound.Weather(dt,rain*(1-.79f*shelter),!title&&District.Depth(me.p)>.09f?me.speed:0);
         sound.Tick(dt,night,title?0:me.speed,title||!game.hunting?100:Contract.Flat(me.p-game.bear),title?12:Contract.Flat(me.p-Contract.Engine),title||game.powered);
     }
 }

@@ -9,10 +9,10 @@ public sealed class Geo
     readonly List<Color32> col = new();
     readonly List<int> idx = new();
     readonly List<int> sprigs=new();
-    public void Frond(Vector3 foot,Vector3 tip,Vector3 halfWidth,string tint){
+    public void Frond(Vector3 foot,Vector3 tip,Vector3 halfWidth,string tint,bool broadleaf=false){
         // Keep the four corners together for the procedural needle mask (UV0).
         int i=pos.Count;
-        var k=C(tint);k.a=204;
+        var k=C(tint);k.a=(byte)(broadleaf?168:204);
         Vector3 n=Vector3.Cross(tip-foot,halfWidth).normalized;
         if(n==Vector3.zero)return;
         sprigs.Add(i);

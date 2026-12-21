@@ -11,9 +11,13 @@ Shader "Pine/Woodcut"
   float _Woodland, _Held;
   TEXTURE2D(_FirNeedles);
   SAMPLER(sampler_FirNeedles);
-  bool sprig(float tag){return tag>.74 && tag<.86;}
-  float2 Sprays(float2 uv) {
-    float4 pine=SAMPLE_TEXTURE2D(_FirNeedles,sampler_FirNeedles,uv);
+  TEXTURE2D(_Alder);
+  SAMPLER(sampler_Alder);
+  bool sprig(float tag){return tag>.6 && tag<.86;}
+  float2 Sprays(float2 uv,float tag) {
+    float4 pine;
+    [branch] if(tag<.74)pine=SAMPLE_TEXTURE2D(_Alder,sampler_Alder,uv);
+    else pine=SAMPLE_TEXTURE2D(_FirNeedles,sampler_FirNeedles,uv);
     clip(pine.a-.318);
     return pine.rg;
   }
@@ -53,6 +57,8 @@ Shader "Pine/Woodcut"
      o.obj=i.vertex.xyz;
      return o;
    }
+   #include "Shelter.hlsl"
+   TEXTURE2D(_Duff); SAMPLER(sampler_Duff);
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
    float4 grain(float2 uv){return SAMPLE_TEXTURE2D(_PineGrain,sampler_PineGrain,uv);}
@@ -72,7 +78,7 @@ Shader "Pine/Woodcut"
       float nd=dot(n,sun);
       bool fir=sprig(i.tint.a);
       if(fir){
-        float2 needles=Sprays(i.data.xy);
+        float2 needles=Sprays(i.data.xy,i.tint.a);
         raw*=.55+.47*needles.r+needles.g*.38;
         raw+=float3(.076,.097,.012)*needles.g;
       }
@@ -81,15 +87,17 @@ Shader "Pine/Woodcut"
         float2 plane=(abs(n.y)>.65?i.obj.xz:float2(i.obj.x+.6*i.obj.z,i.obj.y));
         float4 texel=grain(plane*4.85);
         float4 weave=grain(plane*15.);
-        float light=dot(n,normalize(float3(-.6,.81,-.49)));
+        float light=dot(n,normalize(float3(-.64,.87,-.37)));
         float rim=pow(saturate(1.-abs(dot(n,view))),4.);
-        float3 ambient=lerp(float3(.651,.645,.681),float3(.32,.33,.442),_Night);
-        float3 lamp=lerp(float3(.318,.29,.205),float3(.158,.191,.262),_Night);
+        float3 ambient=lerp(float3(.643,.652,.705),float3(.32,.33,.442),_Night);
+        float3 lamp=lerp(float3(.365,.315,.247),float3(.158,.191,.262),_Night);
         float3 hue=ambient+lamp*(.27+.38*light+.39*smoothstep(-.05,.08,light));
         float3 bounce=float3(.99,.53,.18)*(.158*_Torch+.164*_Burst);
         float wear=(texel.r-.5)*.51+(weave.b-.5)*.214-.13*step(texel.g,.243);
         float3 pigment=raw*(1.+wear);
-        float3 lit=pigment*(hue+bounce)+float3(.114,.1,.092)*rim;
+        float highlight=pow(saturate(dot(n,normalize(float3(-.62,.76,-.77)+view))),22.);
+        float3 lit=pigment*(hue+bounce)+float3(.14,.117,.088)*rim;
+        lit+=float3(.13,.105,.065)*highlight*(1.-.72*_Night);
         if(i.tint.a>.92)lit=raw*.91;
         lit=clamp(lit,0.,.935);
         return float4(lit*lit,1);
@@ -100,7 +108,10 @@ Shader "Pine/Woodcut"
       float4 fine=grain(uv*.38);
       float4 wash=grain(p.xz*.052);
       float blemish=smoothstep(.22,.37,fine.b)*smoothstep(.33,.51,wash.r);
+      float outside=(_RoofCount>0?exposed(p):1.);
       float film=0;
+      float puddles=0;
+      float gravel=0;
       float2 ripple=0;
       if(land){
          // The land carries metric signed distances, not an approximated road
@@ -114,20 +125,31 @@ Shader "Pine/Woodcut"
          float moss=smoothstep(.49,.59,wash.r*.54+fine.r*.33+fine.b*.13);
          float chips=smoothstep(.61,.74,fine.b*.75+grit.b*.25);
          float stains=smoothstep(.45,.59,grit.r*.41+fine.r*.42+wash.r*.17);
-         float3 duff=lerp(raw,raw*float3(.74,1.09,.88),moss);
+         float3 duff=lerp(raw*float3(.85,.76,.77),raw*float3(.88,.96,.71),moss);
          duff=lerp(duff,float3(.26,.26,.23),i.data.w*.61);
          duff+=float3(.286,.21,.115)*(grit.a-.50);
-         float3 clay=lerp(float3(.39,.284,.215),float3(.57,.438,.307),stains);
+         float3 clay=lerp(float3(.279,.206,.181),float3(.454,.359,.313),stains);
          clay*=1.-rut*.33;
          raw=lerp(duff,clay,path);
          raw=lerp(raw,float3(.46,.421,.37),chips*.61);
          raw*=.48+.38*wash.r+.41*fine.r+.35*grit.b+.15*grit.a;
          raw*=.94+.10*blemish;
-         float wet=i.data.w*.53+_Rain*.34+rut*.22;
+         float4 scatter=SAMPLE_TEXTURE2D(_Duff,sampler_Duff,p.xz*.202+wash.rr*.022);
+         float4 small=SAMPLE_TEXTURE2D(_Duff,sampler_Duff,float2(p.z,-p.x)*.413);
+         float trackLayer=saturate(.34+.68*path+.31*wash.r);
+         gravel=((scatter.r-.502)*.70+(small.r-.502)*.38)*trackLayer;
+         float scattering=lerp(.84,.19,path)*(.23+smoothstep(.438,.648,wash.r));
+         float leafMask=saturate(scatter.g*scattering+small.g*scattering*.62);
+         float vein=lerp(small.b,scatter.b,saturate(scatter.g*2.7));
+         float3 decay=lerp(float3(.154,.104,.073),float3(.519,.342,.124),vein);
+         raw=lerp(raw,decay,leafMask);
+         raw=max(.012,raw+gravel*float3(.62,.67,.69));
+         float wet=(i.data.w*.45+_Rain*.31+rut*.19+.038*path)*outside;
          float waterline=fine.r*.61+wash.r*.31+grit.b*.08;
-         float puddle=smoothstep(.635,.665,waterline+wet*.25);
+         float puddle=smoothstep(.66,.694,waterline+wet*.201)*outside;
+         puddles=puddle*max(path,i.data.w)*saturate(.23+wet)*smoothstep(.73,.97,n.y);
          film=saturate(wet*.56+puddle*max(path,i.data.w)*.87)*smoothstep(.68,.96,n.y);
-         raw*=1.-film*.23;
+         raw*=1.-film*.267;
       } else if(water){
          float t=_Time.y;
          float2 flow=p.xz*float2(1.37,3.8);
@@ -144,17 +166,27 @@ Shader "Pine/Woodcut"
          float stripe=step(.73,fine.g)*.125-grooves*.32;
          float scuff=(fine.b-.5)*.24+(fine.r-.5)*.31;
          raw*=1.+scuff+timber*(stripe+.53*(wash.r-.5))-.09*step(fine.b,.22);
-         film=_Rain*smoothstep(.52,.65,fine.r)*saturate(n.y)*.54;
+         if(_Woodland>.5&&!fir){
+             float bark=step(.024,raw.r-raw.g)*(1.-smoothstep(.44,.67,abs(n.y)));
+             float4 ridges=grain(uv*float2(.85,.44));
+             float split=smoothstep(.33,.51,ridges.g+.076*(fine.r-.5));
+             raw*=1.-bark*(.36*(1.-split)+.1*step(.608,ridges.b));
+             float lichens=smoothstep(.584,.677,ridges.r*.41+ridges.b*.27+wash.r*.32);
+             raw=lerp(raw,float3(.36,.396,.211)*(.78+fine.b*.53),lichens*bark*.74);
+         }
+         film=_Rain*outside*smoothstep(.52,.65,fine.r)*saturate(n.y)*.54;
       }
       float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(p+n*.013));
       shadow=lerp(shadow,1,smoothstep(35,50,dist));
       float key=(.15+.45*saturate(nd)+.40*smoothstep(.22,.285,nd))*shadow;
-      float3 ambient=lerp(float3(.373,.464,.543),float3(.126,.201,.329),_Night);
+      float3 ambient=lerp(float3(.34,.414,.49),float3(.126,.201,.329),_Night);
       ambient+=_Twilight*float3(.052,.006,.096);
-      float3 keyCol=lerp(float3(.846,.621,.361),float3(.125,.166,.277),_Night);
+      float3 keyCol=lerp(float3(.914,.669,.401),float3(.125,.166,.277),_Night);
       keyCol*=(1.-.52*_Rain)*lerp(float3(1.,1.,1.),float3(1.32,.81,.80),_Twilight);
       float3 lighting=ambient*(.92+.19*n.y)+keyCol*key;
       if(fir)lighting+=float3(.167,.188,.108)*saturate(.6+nd)*shadow*(1.-_Night);
+      // Keep covered rooms distinct from a clearing, even in diffuse daylight.
+      lighting*=lerp(float3(.65,.714,.805),float3(1.,1.,1.),outside);
       float3 extra=0;
       float3 glints=0;
       [loop] for(int j=0;j<_Count;j++){
@@ -190,13 +222,22 @@ Shader "Pine/Woodcut"
          if(max(abs(p.x),abs(p.z))<13.&&dist>1.3&&raw.r>raw.b*1.38&&p.y>1.2)
             col*=.22+.78*_Powered;
       }else if(film>.001){
-         float glaze=saturate(.104+.85*fres+.11*key);
+         float glaze=saturate(.062+.56*fres+.081*key);
          col=lerp(col,col*.76+glaze*(_Mist*.73+extra*.19)+glints*.83,film);
+         if(puddles>.01){
+            float3 bounce=reflect(-view,n);
+            float2 mirror=bounce.xz/max(.13,bounce.y+.09);
+            float2 wave=grain(p.xz*.88+float2(0,.035)*_Time.y).gb-.5;
+            float dapples=grain(mirror*.18+wave*.015).r;
+            float silhouette=smoothstep(.421,.612,dapples);
+            float3 reflection=_Mist*lerp(.19,1.06,silhouette)+glints*.91+extra*float3(.37,.26,.14);
+            col=lerp(col,reflection,puddles*.67);
+         }
       }
-      float density=lerp(.0168,.034,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
+      float density=lerp(.0192,.035,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
       float drift=grain((p.xz+_Eye.xz)*.009+float2(.004,.001)*_Time.y).r;
       float layer=saturate(1.-abs(p.y-_Eye.y+1.)*.135);
-      float falloff=.77+layer*(.18+drift*.87);
+      float falloff=.68+layer*(.21+drift*1.14);
       float veil=1.-exp2(-pow(abs(dist*density),1.56)*falloff);
       if(i.tint.a>.92)veil*=.72;
       float fog=max(veil,smoothstep(142,178,dist));
@@ -228,7 +269,7 @@ Shader "Pine/Woodcut"
      DepthV o; o.p=TransformWorldToHClip(ApplyShadowBias(p,normal,_LightDirection));
      o.uv=float3(uv,tint.a);return o;
    }
-   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy);return 0;}
+   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return 0;}
    ENDHLSL
   }
   Pass
@@ -244,7 +285,7 @@ Shader "Pine/Woodcut"
      DepthV o;o.p=TransformWorldToHClip(Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y));
      o.uv=float3(uv,tint.a);return o;
    }
-   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy);return i.p.z;}
+   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return i.p.z;}
    ENDHLSL
   }
  }

@@ -18,8 +18,9 @@ public sealed partial class ResinField
             var p=new V(R(-15,15),.012f,R(-12,16));
             if(i<440)p=new V(R(-13,13),0,R(-12,32));
             if(District.Road(p)<0||District.Clearing(p)){
+                p=District.Ground(p);
                 float s=R(.034f,.19f);
-                if(R()<.32f)g.Bar(p,p+Dir(R(0,6.28f))*s*4,.04f,.033f,Pick(bark));
+                if(R()<.32f)g.Bar(p+up*.012f,District.Ground(p+Dir(R(0,6.28f))*s*4)+up*.013f,.04f,.033f,Pick(bark));
                 else g.Ball(p,new V(s,s*.32f,s*.8f),Pick(rock),5,3);
             }
         }
@@ -58,7 +59,7 @@ public sealed partial class ResinField
             b.Ball(new V(.64f,.14f,-.41f),new V(.51f,.54f,.56f),rock[(i+2)%rock.Length],5,3);
         }
         SeedUnderstory();
-        PrepareCanopy();
+        PrepareCanopy();PrepareLeaves();PrepareLitter();
         rng=new System.Random(173);
     }
 
@@ -133,17 +134,19 @@ public sealed partial class ResinField
                 }
                 string shade=Pick(alder);
                 V span=new(R(1.38f,2),R(1.05f,2.1f),R(1.42f,2.02f));
-                if(close){
-                    g.Ball(c,span,shade,6,3,Quaternion.Euler(A(-21,21),angle*57,12));
-                    // Uneven hanging sprays break the crown's outline.
-                    for(int k=0;k<6;k++){
-                        V dir=Dir(k*1.047f),tangent=Dir(k*1.047f+1.57f);
-                        V root=c+V.Scale(dir,span)*.62f;
-                        V low=root+dir*A(.19f,.71f)-up*A(.75f,1.93f);
-                        g.Tri(root-tangent*.58f,low,root+tangent*.59f,shade);
-                        g.Tri(root+up*.27f,low+tangent*.26f,root+dir*.82f,alder[k]);
-                    }
-                } else g.Ball(c,span,shade,5,2);
+                // Crossed clusters use the same irregular leaf edge in colour,
+                // depth and shadow. Drooping branchlets expose gaps in the canopy.
+                int sprays=close?10:4;
+                for(int l=0;l<sprays;l++){
+                    V branch=Dir(l*2.39f+angle),tangent=Dir(l*2.39f+1.57f+angle);
+                    float drop=(l%3==0?.79f:l%3==1?-.82f:-.23f);
+                    V low=c+V.Scale(branch,span)*.08f-up*drop*.42f;
+                    V outer=c+V.Scale(branch,span)*A(.89f,1.43f)+up*span.y*(drop+A(-.33f,.28f));
+                    V reach=(tangent+up*A(-.53f,.53f)).normalized*span.x*(close?.67f:1.04f);
+                    if(close&&l%3==0)g.Tri(c,outer,c-up*.068f,coat);
+                    g.Frond(low,outer,reach,l%3==0?shade:alder[(l+j)%alder.Length],true);
+                    if(l<3)g.Frond(b,outer,up*span.y*.74f,shade,true);
+                }
             }
             return;
         }

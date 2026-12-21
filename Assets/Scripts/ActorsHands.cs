@@ -114,7 +114,7 @@ public sealed partial class HandArt
         if(carrying) offset.y-=.036f;
         float aspect=eye?eye.aspect:1.7778f;
         offset.x-=Mathf.Clamp((1.70f-aspect)*.21f,0,.134f);
-        offset+=tool==1?new V(.097f,-.086f,.073f):tool==0?new V(.075f,-.055f,.036f):new V(.025f,-.042f,.033f);
+        offset+=tool==1?new V(.097f,-.086f,.073f):tool==0?new V(.033f,-.038f,.032f):new V(.025f,-.042f,.033f);
         V pivot=new V(.264f,-.155f,.373f);
         Q q=Q.Euler(turn);
         wrists.localRotation=q;
