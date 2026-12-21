@@ -14,6 +14,8 @@ $frames=[int]$Matches[1];$bytes=[long]$Matches[2]
 if((Get-Item "$dir/frames.rgb").Length -ne $frames*3L*$w*$h -or (Get-Item "$dir/audio.f32").Length -ne $bytes){throw 'File sizes do not match'}
 $seconds=$frames/$fps
 if([Math]::Abs($bytes/(8*$rate)-$seconds) -gt .045){throw 'Audio drift'}
+if(@($report -match '^DOWN True').Count -ne @($report -match '^TAKE target[0-5] ').Count){throw 'Missing creature animation'}
+if(@($report -match '^END resource[0-4] cargo=1 task=-1 ').Count -ne @($report -match '^TAKE resource[0-4] ').Count){throw 'Unfinished resource job'}
 if($report -match '^DOWN False|^Exception|^Error|[a-z]Exception:'){throw 'Playback failure'}
 foreach($line in $report){
     if($line -match '^JOB (-?\d+) expected (-?\d+)' -and $Matches[1] -ne $Matches[2]){throw $line}
@@ -69,4 +71,3 @@ try {
     $file.streams|Select-Object codec_name,width,height,channels,sample_rate,nb_frames,duration|Format-Table
     "PASS $Output. $frames frames, $($takes.Count) takes, $($file.format.size) bytes"
 }finally{Pop-Location}
-

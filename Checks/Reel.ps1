@@ -17,7 +17,7 @@ try{
     $game.PriorityClass=[Diagnostics.ProcessPriorityClass]::BelowNormal
     if(!$game.WaitForExit($Timeout*1000)){throw "timeout $out"}
     $report=Get-Content "$out/player.log"
-    $report|Where-Object {$_ -match 'FILM|TAKE |DOWN |END |JOB |Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'}|Select-Object -First 70
+    $report|Where-Object {$_ -match 'FILM|TAKE |DOWN |END |JOB |PLATE |Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'}|Select-Object -First 70
     if($game.ExitCode -ne 0 -or !($report -match "FILM DONE $expected ") -or (Get-Item "$out/frames.rgb").Length -ne $expected*$Width*$height*3L){throw "Unexpected result $out"}
 }finally{
     if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}
