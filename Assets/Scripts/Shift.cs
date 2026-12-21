@@ -97,7 +97,7 @@ public sealed partial class Shift : MonoBehaviour
         field.Timber=at=>sound.At("fell",at,1.08f);
         Physics.SyncTransforms();Show(ScreenMode.Title);
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
-        if(ProbeInit())return;
+        if(ViewInit()||ProbeInit())return;
 #endif
         RenderWorld(0);
     }
@@ -259,6 +259,9 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Update()
     {
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        if(viewRows!=null){ViewTick();return;}
+#endif
         float dt=Mathf.Min(.08f,Time.unscaledDeltaTime);
         net?.Poll();
         if(net!=null&&(!string.IsNullOrEmpty(net.Error)||!string.IsNullOrEmpty(error)))Home(net.Error??error);
