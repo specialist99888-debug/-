@@ -23,6 +23,7 @@ public sealed partial class Shift
         alias="Пихта";publicEndpoint=relayHost=addr="";
         AudioListener.volume=0;
         Application.targetFrameRate=60;
+        if(Option("-reel")=="yes")ReelBegin();
         return true;
     }
     void ViewSetup(string line){
@@ -51,6 +52,7 @@ public sealed partial class Shift
     }
     void ViewTick(){
         try{
+            if(reel){ReelTick();return;}
             if(viewIndex>=viewRows.Length){
                 if(viewFrame++==0){Debug.Log("VIEW DONE "+viewIndex);Application.Quit(0);}
                 return;
@@ -62,7 +64,7 @@ public sealed partial class Shift
             Measure(filespec);
             viewIndex++;viewFrame=0;
         }catch(Exception e){
-            Debug.LogException(e);viewIndex=viewRows.Length;viewFrame=1;Application.Quit(2);
+            if(reel)ReelFinish();Debug.LogException(e);viewIndex=viewRows.Length;viewFrame=1;Application.Quit(2);
         }
     }
     void Measure(string path){

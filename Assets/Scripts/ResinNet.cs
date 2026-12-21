@@ -14,7 +14,7 @@ public sealed class ResinNet
 #endif
 {
     static double Now => (double)Stopwatch.GetTimestamp() / Stopwatch.Frequency;
-    static string localIP;
+    static string localIP,radminIP;
     static double nextScan;
 #if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
     public const int Port = 37117;
@@ -72,10 +72,13 @@ public sealed class ResinNet
         return value.Length > 0 ? value : "Лесоруб";
     }
 
+    public static string RadminIP(){ LocalIP();return radminIP; }
+    public static void RefreshAddresses(){nextScan=0;}
     public static string LocalIP()
     {
         if (localIP != null && Now < nextScan) return localIP;
-        nextScan = Now + 30;
+        radminIP = null;
+        nextScan = Now + 10;
         localIP = "127.0.0.1";
         int best = 0;
         try
@@ -84,6 +87,7 @@ public sealed class ResinNet
             {
                 if (adapter.OperationalStatus != OperationalStatus.Up ||
                     adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback) continue;
+                bool radmin=(adapter.Name+" "+adapter.Description).IndexOf("Radmin VPN",StringComparison.OrdinalIgnoreCase)>=0;
                 var props = adapter.GetIPProperties();
                 foreach (var unicast in props.UnicastAddresses)
                 {
@@ -91,6 +95,7 @@ public sealed class ResinNet
                     if (ip.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(ip)) continue;
                     var bytes = ip.GetAddressBytes();
                     if (bytes[0] == 169 && bytes[1] == 254) continue;
+                    if(radmin)radminIP=ip.ToString();
                     int score = 1;
                     if (bytes[0] == 10 || bytes[0] == 192 && bytes[1] == 168 ||
                         bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) score++;

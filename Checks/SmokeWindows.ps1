@@ -2,7 +2,7 @@
 param([string]$GamePath="",[switch]$Graphics)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.4/BlackResin.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.4.1/BlackResin.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
 $data=Join-Path (Split-Path -Parent $exe) 'BlackResin_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
@@ -21,7 +21,7 @@ try{
 foreach($lib in 'Opus','libsodium'){
     if(!(Test-Path -LiteralPath "$data/Plugins/x86_64/$lib.dll")){throw "Missing $lib"}
 }
-$log=Join-Path $root "Logs/Smoke04-$((Get-Date).ToString('HHmmssfff')).log"
+$log=Join-Path $root "Logs/Smoke041-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {
@@ -33,4 +33,3 @@ try {
     $report|Where-Object {$_ -match 'engine version|Direct3D|Renderer:|UnloadTime'}
     "PASS Release player loaded. FishNet + Opus, no test driver and no legacy TCP backend. $log"
 }finally{if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}}
-

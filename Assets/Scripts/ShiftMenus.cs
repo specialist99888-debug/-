@@ -111,12 +111,12 @@ public sealed partial class Shift
             Label(x,y-8,612,38,"Три смены. Запустите три объекта и погасите долг.",21,Snow);
             y+=61;
             if(Btn(x,y,412,62,"Начать смену",true,"СОЛО"))StartContract(0);
-            if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";Show(ScreenMode.Connect);}
+            if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";ResinNet.RefreshAddresses();Show(ScreenMode.Connect);}
             if(Btn(x,y+150,412,62,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
             if(Btn(x,y+225,412,55,"Выход"))ExitGame();
         }
         if(error!=""){RectFill(x-10,H-89,780,54,Ink,4);Label(x,H-89,780,54,error,20,Coral);}
-        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ГОЛОСА ЛЕСА     0.4",15,Dim);
+        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ГОЛОСА ЛЕСА     "+Application.version,15,Dim);
     }
     void ExitGame()
     {

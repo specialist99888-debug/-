@@ -4,6 +4,7 @@ public sealed partial class Shift
 {
     int connectionTab;
     float copiedUntil;
+    bool alternateCopied;
     void ConnectMenu(){
         float x=(W-820)/2,y=(H-724)/2;
         Shade(x,y,820,724);x+=45;
@@ -20,12 +21,21 @@ public sealed partial class Shift
         Tab(1,234,217,"Ретранслятор");
         Tab(2,463,267,"По приглашению");
         bool guest=connectionTab==2,proxy=connectionTab==1;
+        string vpn=guest||proxy?null:ResinNet.RadminIP();
         string first=guest?"Вставьте всю строку приглашения, которую прислал ведущий.":
-            proxy?"Если ведущий за NAT, всем достаточно одного сервера ResinRelay.":"В одной сети оставьте поле пустым. Игра подставит "+ResinNet.LocalIP()+".";
+            proxy?"Если ведущий за NAT, всем достаточно одного сервера ResinRelay.":vpn!=null?"Выберите сеть, в которой вы видите друг друга.":"В одной сети оставьте поле пустым. Игра подставит "+ResinNet.LocalIP()+".";
         string second=guest?"Она содержит адрес и секретный код вашей бригады.":
             proxy?"Укажите адрес запущенного сервера. Стандартный порт UDP 37118.":"Для интернета укажите доступный извне адрес и откройте UDP 37117.";
         Label(x,y+331,730,33,first,19,Snow);
-        Label(x,y+366,730,32,second,18,Dim);
+        if(vpn==null)Label(x,y+366,730,32,second,18,Dim);
+        else {
+            if(Btn(x,y+368,347,40,"Моя сеть",string.IsNullOrWhiteSpace(publicEndpoint),ResinNet.LocalIP())){
+                publicEndpoint="";GUI.FocusControl(null);error="";
+            }
+            if(Btn(x+359,y+368,371,40,"Radmin VPN",publicEndpoint.Trim()==vpn,vpn)){
+                publicEndpoint=vpn;GUI.FocusControl(null);error="";
+            }
+        }
         Label(x,y+418,725,29,guest?"ПРИГЛАШЕНИЕ":proxy?"АДРЕС РЕТРАНСЛЯТОРА":"АДРЕС ВЕДУЩЕГО  /  НЕОБЯЗАТЕЛЬНО",16,Gold);
         Rect input=new Rect(x,y+454,guest?577:730,51);
         if(guest){
@@ -47,14 +57,22 @@ public sealed partial class Shift
         Label(x,y+519,730,33,hint,17,valid?Teal:Dim);
         if(Btn(x,y+580,465,60,guest?"Подключиться":"Создать бригаду",valid,"",valid)){StartContract(guest?2:proxy?3:1);return;}
         if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
-        Label(x,y+660,730,29,"Доступ по приглашению    •    FishNet    /    0.4    •    Все участники на одной версии",16,Dim);
+        Label(x,y+660,730,29,"Доступ по приглашению    •    FishNet    /    "+Application.version+"    •    Все участники на одной версии",16,Dim);
     }
     void InviteButton(float x,float y,float width,float height){
         bool ready=net.Ready&&net.RelayReady;
         bool copied=Time.unscaledTime<copiedUntil;
-        if(Btn(x,y,width,height,ready?copied?"Приглашение скопировано":"Скопировать приглашение":
+        string alt=null;
+        bool two=ready&&!net.ThroughRelay&&CrewAddress.ForAdapter(net.Invitation,ResinNet.RadminIP(),out alt);
+        float other=two?(width>520?264:157):0;
+        string label=two&&width<=520?"Приглашение":"Скопировать приглашение";
+        if(Btn(x,y,width-(two?other+12:0),height,ready?copied&&!alternateCopied?"Скопировано":label:
             net.ThroughRelay?"Подключение к ретранслятору…":"Открываем порт…",false,"",ready)){
-            GUIUtility.systemCopyBuffer=net.Invitation;copiedUntil=Time.unscaledTime+2.8f;
+            GUIUtility.systemCopyBuffer=net.Invitation;alternateCopied=false;copiedUntil=Time.unscaledTime+2.8f;
+        }
+        if(two&&Btn(x+width-other,y,other,height,copied&&alternateCopied?"Скопировано":
+            width>520?"Скопировать для Radmin":"Radmin VPN")){
+            GUIUtility.systemCopyBuffer=alt;alternateCopied=true;copiedUntil=Time.unscaledTime+2.8f;
         }
     }
     void Lobby(){

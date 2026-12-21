@@ -30,7 +30,19 @@ public sealed partial class Shift
         alias="Проверка "+probeRole;
         publicEndpoint="127.0.0.1:"+Option("-qaPort");
         relayHost=publicEndpoint;
-        if(probeRole=="host")StartContract(probeRelay?3:1);
+        if(probeRole=="host"){
+            StartContract(probeRelay?3:1);
+            if(!probeRelay&&net!=null){
+                // Validate address selection without logging IPs or opening a second socket.
+                string ip=ResinNet.RadminIP();
+                if(ip!=null&&(!CrewAddress.ForAdapter(net.Invitation,ip,out var other)||
+                   !CrewAddress.Parse(other,true,out var entry)||entry.host!=ip||
+                   !other.EndsWith("#"+net.Invitation.Split('#')[1]))){
+                    ProbeEnd(false,"incorrect address selection");return true;
+                }
+                Debug.Log("Alternate VPN invitation: "+(ip!=null?"verified":"adapter absent"));
+            }
+        }
         else {
             addr=File.ReadAllText(ProbePath("invite"));
             if(!addr.StartsWith((probeRelay?"@":"")+"127.0.0.1:")){ProbeEnd(false,"local test only");return true;}

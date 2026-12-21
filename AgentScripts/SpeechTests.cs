@@ -19,6 +19,12 @@ public static class SpeechTests
         Check(CrewAddress.Parse("127.0.0.1",false,out var local)&&local.port==37117&&!local.viaRelay,"LAN");
         Check(CrewAddress.Parse("@test.example#abcdefghijklmnopqrstuv",true,out var proxy)&&proxy.port==37118&&proxy.viaRelay,"relay");
         Check(CrewAddress.Parse(proxy.ToString(),true,out var same)&&same.host==proxy.host&&same.code==proxy.code,"invite round trip");
+        const string example="192.168.10.8:45678#abcdefghijklmnopqrstuv";
+        Check(CrewAddress.ForAdapter(example,"192.0.2.10",out var vpn)&&vpn=="192.0.2.10:45678#abcdefghijklmnopqrstuv","adapter preserves room and port");
+        Check(!CrewAddress.ForAdapter(proxy.ToString(),"192.0.2.10",out _),"relay cannot switch interfaces");
+        Check(!CrewAddress.ForAdapter(example,"192.168.10.8",out _),"same interface");
+        Check(!CrewAddress.ForAdapter(example,null,out _),"missing adapter");
+        Check(!CrewAddress.ForAdapter(example,"bad#value",out _),"invalid IP");
         using var encoder=new SpeechCodec();
         using var decoder=new SpeechCodec();
         var source=new float[SpeechCodec.Samples];

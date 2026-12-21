@@ -1,9 +1,11 @@
 # Run from PowerShell 7 after a Windows build.
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$folder=Join-Path $root 'Builds/Windows-0.4'
+$folder=Join-Path $root 'Builds/Windows-0.4.1'
 $guide=([System.IO.File]::ReadAllText("$root/README.md") -split '## Для разработки')[0]
-$guide=$guide.Replace('Builds/Windows-0.4/BlackResin.exe','BlackResin.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
+$guide=$guide -replace '(?s)\*\*\[Скачать игру.*?(?=## Запуск)',''
+$guide=$guide -replace '\[([^\]]+)\]\(https[^)]+\)','$1'
+$guide=$guide.Replace('Builds/Windows-0.4.1/BlackResin.exe','BlackResin.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
 $guide | Set-Content -LiteralPath "$folder/Как играть.txt" -Encoding utf8BOM
 Copy-Item -LiteralPath "$root/Docs/AudioCredits.md" -Destination "$folder/AudioCredits.md"
 $licenseDir=Join-Path $folder 'Licenses'
@@ -16,7 +18,7 @@ foreach($file in 'opus.dll','libsodium.dll'){
     if((Get-FileHash -LiteralPath $binary).Hash -ne (Get-FileHash -LiteralPath "$root/Assets/Plugins/x86_64/$file").Hash){throw "Missing or changed $file"}
 }
 $items=@("AudioCredits.md","Licenses","FishNet.SDK.Id","BlackResin.exe","UnityPlayer.dll","UnityCrashHandler64.exe","BlackResin_Data","D3D12","MonoBleedingEdge","Как играть.txt")
-$archive=Join-Path $root 'Builds/BlackResin-Windows-0.4.zip'
+$archive=Join-Path $root 'Builds/BlackResin-Windows-0.4.1.zip'
 $files=@(foreach($name in $items){
     $path=Join-Path $folder $name
     if(!(Test-Path -LiteralPath $path)){throw "missing $name"}

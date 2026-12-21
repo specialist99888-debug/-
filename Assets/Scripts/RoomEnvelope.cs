@@ -109,5 +109,14 @@ public readonly struct CrewAddress
         if(kind!=UriHostNameType.Dns&&kind!=UriHostNameType.IPv4)return false;
         result=new CrewAddress(segments[0],port,code,relay);return true;
     }
+    // A direct server listens on all local interfaces. A second invitation
+    // can therefore use a different local IPv4, retaining its original port and key.
+    public static bool ForAdapter(string invitation,string ip,out string alternate){
+        alternate=null;
+        if(!Parse(invitation,true,out var entry)||entry.viaRelay)return false;
+        if(string.IsNullOrEmpty(ip)||Uri.CheckHostName(ip)!=UriHostNameType.IPv4||ip==entry.host)return false;
+        alternate=new CrewAddress(ip,entry.port,entry.code,false).ToString();
+        return true;
+    }
     public override string ToString()=>(viaRelay?"@":"")+host+":"+port+(code!=null?"#"+code:"");
 }
