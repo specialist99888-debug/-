@@ -89,6 +89,18 @@ public static class TabletTests {
         Require(PineAudio.Ground(p.p)=="metal","metal deck");
         Require(shift.transform.Find("Участок 17")!=null,"scene");
         Open(1,3);
+        var from=new V(0,4.872f,-24.76f);
+        for(int i=0;i<6;i++){
+            float x=(i<3?-1.799f:1.799f)+(i%3-1)*.52f;
+            foreach(var centre in new[]{new V(x,4.303f,-26.08f),new V(x,4.48f,-26.445f)}){
+                int pick=Structures.DisplayOffer(from,(centre-from).normalized);
+                Require(pick>=15&&Contract.Goods[pick].sku==Structures.DisplayItem(i),"showcase "+i+" "+pick);
+                Ask("Focus",pick);Frame(0);
+                Require((int)Ask("get_shelf")==pick/Contract.Rows&&c.cash==9330,"inspect before payment");
+            }
+        }
+        Require(Structures.DisplayOffer(from,V.back)<0&&Structures.DisplayOffer(from,V.forward)<0,"aisle and away");
+        Ask("Focus",18);Frame(0);
         Require(Click(278,470)==Op.Trapper&&p.frame&&p.Capacity==16,"buy pack at counter");
         Require(Click(278,470)==Op.None&&c.cash==9330-185,"already owned");
         int before=c.cash;

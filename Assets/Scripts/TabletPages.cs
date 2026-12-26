@@ -96,7 +96,9 @@ internal sealed partial class TabletScreen
             bool can=issue=="";
             float y=top+dy*i;
             bool hover=Touch(18,y,500,dy-3,Act(item.sku),can);
-            ink.Tile(18,y,500,dy-3,5,hover?Cream:i%2==1?Coal:Soot);
+            bool focus=focused==shelf*Contract.Rows+i;
+            if(focus)ink.Tile(16,y-1,504,dy,6,Hot);
+            ink.Tile(18,y,500,dy-3,5,hover?Cream:focus?C(0x51331f):i%2==1?Coal:Soot);
             ink.Stripe(22,y+6,3,dy-15,0,can?Fire:Line);
             Label(34,y,347,dy*.54f,item.name,20,hover?Coal:Cream);
             Label(34,y+dy*.46f,347,dy*.47f,item.use,15,hover?Coal:Muted);

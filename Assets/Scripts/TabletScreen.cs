@@ -49,13 +49,18 @@ internal sealed partial class TabletScreen
         ink=Layer(surface);
         photo=RectPart(surface,"Снимок").gameObject.AddComponent<RawImage>();photo.raycastTarget=false;
         mapInk=Layer(surface);
-        portrait=Resources.Load<Texture2D>("Flight17");
+        portrait=Resources.Load<Texture2D>("MiraFlight");
         impact=Font.CreateDynamicFontFromOSFont(new[]{"Impact","Arial Black","Arial"},55);
         body=Font.CreateDynamicFontFromOSFont(new[]{"Segoe UI","Arial"},32);
         cursor=P.one*(-1000);
     }
     public void Open(Page start,int aisle=0){
-        page=start;shelf=aisle;refreshAt=0;confirm=Op.None;areas.Clear();over=-1;
+        focused=-1;page=start;shelf=aisle;refreshAt=0;confirm=Op.None;areas.Clear();over=-1;
+    }
+    int focused=-1;
+    public void Focus(int index){
+        if(page!=Page.Shop||index<0||index>=Contract.Goods.Length)return;
+        focused=index;shelf=index/Contract.Rows;refreshAt=0;
     }
     void Label(float x,float y,float w,float h,string title,int size,Color32 col,int align=0,bool head=false){
         if(used==labels.Count){
@@ -77,6 +82,10 @@ internal sealed partial class TabletScreen
     }
     void Photo(Texture tex,float x,float y,float w,float h){
         photo.gameObject.SetActive(true);photo.texture=tex;
+        if(tex==portrait){
+            ink.Tile(x,y,w,h,7,Soot);
+            photo.uvRect=new Rect(.134f,.65f,.73f,.34f);
+        }else photo.uvRect=new Rect(0,0,1,1);
         photo.rectTransform.anchoredPosition=new P(x,-y);
         photo.rectTransform.sizeDelta=new P(w,h);
     }
@@ -101,7 +110,7 @@ internal sealed partial class TabletScreen
     public bool CanLeave(int code)=>code==Close;
     public void Scroll(int direction){
         if(page!=Page.Shop)return;
-        shelf=(shelf+direction+Contract.Aisles.Length)%Contract.Aisles.Length;refreshAt=0;
+        focused=-1;shelf=(shelf+direction+Contract.Aisles.Length)%Contract.Aisles.Length;refreshAt=0;
     }
     public Op Press(int code){
         if(code<0)return Op.None;
@@ -116,7 +125,7 @@ internal sealed partial class TabletScreen
         confirm=Op.None;
         if(code==Prev||code==Next)Scroll(code==Prev?-1:1);
         else if(code<= (int)Page.Instruments){
-            page=(Page)code;if(page==Page.Shop)shelf=c!=null&&c.AtCounter(p)?3:0;
+            focused=-1;page=(Page)code;if(page==Page.Shop)shelf=c!=null&&c.AtCounter(p)?3:0;
         }
         return Op.None;
     }

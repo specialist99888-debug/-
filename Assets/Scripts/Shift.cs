@@ -254,7 +254,12 @@ public sealed partial class Shift : MonoBehaviour
         Op op=Op.None;
         if(Input.GetKeyDown(KeyCode.E)){
             if(!me.Dead&&game.Rescue(me)<0&&!game.freight.Holds(local)&&game.courier!=local){
-                if(game.AtCounter(me)){OpenTablet(Page.Shop,3);return;}
+                if(game.AtCounter(me)){
+                    int row=Structures.DisplayOffer(eye.transform.position,eye.transform.forward);
+                    OpenTablet(Page.Shop,row<0?3:row/Contract.Rows);
+                    if(mode==ScreenMode.Tablet)tablet.Focus(row);
+                    return;
+                }
                 if(game.AtFlight(me)){OpenTablet(Page.Flight);return;}
                 if(Contract.AtDesk(me)){OpenTablet(Page.Goods);return;}
             }

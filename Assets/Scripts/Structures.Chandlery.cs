@@ -69,12 +69,13 @@ public static partial class Structures
             float x=j*1.799f;
             B(g,x,4.242f,-2.433f,1.591f,.059f,.653f,charcoal);
             for(int k=0;k<3;k++){
-                float a=x+.52f*(k-1);
+                float a=DisplayX(k+(j>0?3:0));
                 B(g,a,4.289f,-2.441f,.504f,.046f,.526f,green);
                 StockModel(g,V(a,4.312f,-2.445f),k+(j>0?3:0),1.136f);
-                B(g,a,4.29f,-2.092f,.309f,.123f,.019f,brass,Rx(-23));
-                B(g,a,4.296f,-2.078f,.255f,.076f,.013f,ivory,Rx(-23));
-                for(int line=-1;line<=1;line++)B(g,a+.012f*line,4.302f+line*.014f,-2.066f-line*.006f,.13f+.035f*line,.005f,.005f,Iron);
+                B(g,a,4.303f,-2.092f,.309f,.123f,.019f,brass);
+                B(g,a,4.303f,-2.078f,.277f,.094f,.013f,ivory);
+                int price=Contract.PriceOf(DisplayItem(k+(j>0?3:0)));
+                Label(g,V(a,4.303f,-2.068f),-X,price.ToString(),.069f,Ink);
             }
         }
         for(int i=0;i<4;i++)B(g,.795f,4.218f+.003f*i,-2.14f,.269f,.003f,.206f,i==3?"ecd0a4":"9b673c",Ry(-13+6*i));
@@ -89,19 +90,7 @@ public static partial class Structures
         for(int k=0;k<29;k++)B(g,0,3.253f,-1.737f+k*.108f,4.378f,.012f,.056f,k%4==0?Iron:charcoal);
         for(int i=-1;i<=1;i+=2){
             B(g,2.212f*i,3.26f,-.205f,.067f,.018f,3.127f,brass);
-            for(int k=0;k<4;k++){
-                float u=2.779f*i,a=-1.342f+k*1.384f;
-                B(g,u,3.382f,a,.695f,.348f,1.27f,Iron);
-                B(g,u,3.571f,a,.679f,.063f,1.204f,Cut);
-                Crate(g,V(u,3.603f,a-.205f),.599f,k%2==0?4:-6);
-                Crate(g,V(u,3.603f,a+.349f),.441f,-6);
-                if(k%2==0)Crate(g,V(u,4.201f,a-.189f),.446f,2);
-                for(int s=-1;s<=1;s+=2){
-                    g.Bar(V(2.423f*i,3.51f,a+s*.413f),V(2.413f*i,4.633f,a-s*.323f),.033f,.04f,brass);
-                    g.Bar(V(2.413f*i,4.633f,a-s*.323f),V(3.124f*i,4.686f,a-s*.323f),.033f,.04f,brass);
-                }
-                Window(g,V(3.097f*i,5.484f,a),-Z*i,.894f,.994f);
-            }
+            SideBays(g,i);
         }
         var front=Place(g,hold,"Лавка Миры",V3.zero);
         // The clerk's aisle is closed to passengers. A jump plus the
@@ -115,6 +104,30 @@ public static partial class Structures
         Solid(front,V(0,5.212f,-3.72f),V(6.238f,3.991f,1.264f));
         for(int j=-1;j<=1;j+=2)Solid(front,V(j*2.781f,4.002f,.65f),V(.769f,1.6f,5.329f));
     }
+    static float DisplayX(int type)=>(type<3?-1.799f:1.799f)+(type%3-1)*.52f;
+    // The prices and the goods are selectable. The player barrier is in
+    // front of both, so use display-local bounds rather than a physics ray.
+    public static int DisplayOffer(V3 eye,V3 forward){
+        if(forward.z>-.02f)return -1;
+        var ray=new Ray(eye,forward);
+        float best=4.18f;int found=-1;
+        for(int i=0;i<6;i++){
+            float x=DisplayX(i);
+            void Hit(V3 at,V3 size){
+                if(new Bounds(at,size).IntersectRay(ray,out float d)&&d>=0&&d<best){best=d;found=i;}
+            }
+            Hit(V(x,4.303f,-26.082f),V(.327f,.146f,.054f));
+            Hit(V(x,4.49f,-26.445f),V(.457f,i==0?.486f:.383f,.39f));
+        }
+        if(found<0)return -1;
+        var sku=DisplayItem(found);
+        for(int i=0;i<Contract.Goods.Length;i++)if(Contract.Goods[i].sku==sku)return i;
+        return -1;
+    }
+    public static Contract.ActionId DisplayItem(int type)=>type switch {
+        0=>Contract.ActionId.Trapper,1=>Contract.ActionId.Transponder,2=>Contract.ActionId.Sterile,
+        3=>Contract.ActionId.Converter,4=>Contract.ActionId.Receiver,_=>Contract.ActionId.MinerLight
+    };
     static void StockModel(Geo g,V3 p,int type,float s){
         V3 P(float x,float y,float z)=>p+V(x,y,z)*s;
         void Block(float x,float y,float z,float w,float h,float d,string tint)=>g.Box(P(x,y,z),V(w,h,d)*s,tint);

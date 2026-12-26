@@ -28,7 +28,7 @@ public static class PilotTests {
         foreach(var f in filters){
             if(!f.sharedMesh.isReadable)throw new Exception("Read access limited to batch mode");
             var pts=f.sharedMesh.vertices;
-            float min=10,max=0,deck=100,side=1000,board=100,far=100;
+            float elbow=10,min=10,max=0,deck=100,side=1000,board=100,far=100;
             V point=default;
             for(int j=0;j<20;j++){
                 var eye=new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f);
@@ -38,6 +38,7 @@ public static class PilotTests {
                 foreach(var v in pts){
                     V w=m.MultiplyPoint3x4(v);
                     deck=Mathf.Min(deck,w.y);
+                    if(w.z>=-26.44f&&w.z<=-26.326f&&Mathf.Abs(w.x)>.21f)elbow=Mathf.Min(elbow,w.y-4.215f);
                     far=Mathf.Min(far,w.z+27.73f);
                     if(w.y<4.215f)side=Mathf.Min(side,.5195f-Mathf.Abs(w.x));
                     if(w.z>=-26.514f||Mathf.Abs(w.x)>=.5195f){
@@ -48,9 +49,9 @@ public static class PilotTests {
                 min=Mathf.Min(min,low);max=Mathf.Max(max,low);n+=pts.Length;
             }
             bool palm=f.name=="Левая рука"||f.name=="Правая рука";
-            bool ok=deck>=3.203f&&side>0&&far>0&&board>=-.0005f&&(!palm||max<.003f);
+            bool ok=deck>=3.203f&&side>0&&far>0&&board>=-.0005f&&(!palm||(max<.003f&&elbow<.011f));
             if(f.name=="Брюки, ремень и лётные ботинки"&&deck>3.207f)ok=false;
-            if(!ok||deck<4.3f)audit.AppendLine($"{ok} {f.name} Y={deck:F4} table={min:F4}..{max:F4} point={point:F4} side={side:F4} rear={far:F4}");
+            if(!ok||deck<4.3f)audit.AppendLine($"{ok} {f.name} Y={deck:F4} table={min:F4}..{max:F4} cuff={elbow:F4} point={point:F4} side={side:F4} rear={far:F4}");
             good&=ok;
         }
         foreach(float x in new[]{-1.85f,-.79f,0f,.9f,1.85f}){

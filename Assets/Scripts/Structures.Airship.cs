@@ -100,7 +100,7 @@ public static partial class Structures
         Pine(g,V(0,5.438f,-4.915f),-X,2.856f,"c69e7b");
         for(int i=-1;i<=1;i+=2)
         {
-            B(g,i*3.78f,5.238f,-.55f,1.038f,4.56f,9.674f,Tin[3]);
+            HullWall(g,i);
             B(g,3.816f*i,5.26f,4.315f,1.171f,4.971f,.284f,Iron);
             B(g,3.821f*i,5.284f,4.501f,.755f,4.318f,.131f,"93817e");
             B(g,3.609f*i,5.224f,4.573f,.206f,4.313f,.086f,Gold);
@@ -110,15 +110,20 @@ public static partial class Structures
                 B(g,4.105f*i,3.72f+j*1.074f,4.583f,.364f,.253f,.182f,Tin[1]);
             for(int j=0;j<3;j++)
             {
-                B(g,i*4.368f,5.271f,2.739f-j*3.276f,.282f,4.239f,3.113f,Tin[j]);
-                B(g,i*4.538f,4.668f,2.739f-j*3.276f,.102f,.415f,3.127f,Red);
+                B(g,i*4.368f,3.871f,2.739f-j*3.276f,.282f,1.429f,3.113f,Tin[j]);
+                B(g,i*4.368f,6.628f,2.739f-j*3.276f,.282f,1.522f,3.113f,Tin[j]);
+                B(g,i*4.538f,4.368f,2.739f-j*3.276f,.102f,.374f,3.127f,Red);
             }
         }
         for(int j=0;j<6;j++)
         {
             float z=4.134f-1.715f*j;
             B(g,0,7.238f,z,6.957f,.323f,.335f,Iron);
-            B(g,0,7.051f,z,1.864f,.083f,.302f,Hot);
+            if(j%2==0){
+                B(g,0,7.029f,z,1.909f,.11f,.354f,Tire);
+                B(g,0,6.962f,z,1.728f,.049f,.274f,Hot);
+                for(int d=-3;d<=3;d++)B(g,.239f*d,6.917f,z,.015f,.041f,.351f,Iron);
+            }
             B(g,0,3.195f,z,6.632f,.064f,.122f,Edge);
             for(int i=-1;i<=1;i+=2)
             {

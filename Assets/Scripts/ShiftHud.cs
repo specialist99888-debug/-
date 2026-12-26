@@ -177,7 +177,11 @@ public sealed partial class Shift
             extra="G   Вернуть на место     "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м";
         }
         else if(who>=0)hint="E     Поднять  "+game.crew[who].name;
-        else if(game.AtCounter(me))hint="E     Мира    /    Открыть витрину";
+        else if(game.AtCounter(me)){
+            int offerIndex=Structures.DisplayOffer(eye.transform.position,eye.transform.forward);
+            hint=offerIndex<0?"E     Мира    /    Открыть витрину":
+                "E    Осмотреть    "+Contract.Goods[offerIndex].name+"    "+Contract.Goods[offerIndex].cost+" кр.";
+        }
         else if(game.OnDeck(me))hint="Мира    /    Подойдите к прилавку";
         else if(game.AtFlight(me)){hint="E     Голосование за рейс";extra="За снаряжением — вверх по трапу к Мире";}
         else if(inReach){
