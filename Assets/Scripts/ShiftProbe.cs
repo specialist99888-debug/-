@@ -11,7 +11,6 @@ public sealed partial class Shift
     int micPhase,blockedTicks;
     float micWait;
     bool micTest;
-    int renderedSamples, audible;
     string probeDir,probeRole;
     bool probing,probeDone,probeRelay,probeShot,probeReload;
     int probeCount;
@@ -29,13 +28,8 @@ public sealed partial class Shift
         if(!Application.isBatchMode||probeRole==""||!Directory.Exists(probeDir))return false;
         probing=true;probeStart=Time.realtimeSinceStartup;
         micTest=Option("-micProbe")=="synthetic";
-        if(micTest){
-            Time.captureFramerate=30;
-            AudioListener.volume=0;
-            VoiceOutput.renderTest=AudioSettings.speakerMode==AudioSpeakerMode.Stereo&&AudioRenderer.Start();
-            if(!VoiceOutput.renderTest){ProbeEnd(false,"offline DSP unavailable");return true;}
-            AudioListener.volume=.8f;
-        }
+        AudioListener.volume=0;
+        VoiceOutput.renderTest=micTest;
         probeRelay=Option("-via")=="relay";
         probeCount=int.Parse(Option("-players"));cycle=Option("-cycle")=="yes";
         alias="Проверка "+probeRole;
@@ -60,15 +54,15 @@ public sealed partial class Shift
             if(probeRole=="reject")addr=addr.Substring(0,addr.Length-1)+(addr.EndsWith("A")?"B":"A");
             StartContract(2);
         }
-        Application.targetFrameRate=micTest?30:40;
+        Application.targetFrameRate=40;
         return true;
     }
     void ProbeEnd(bool ok,string detail){
         if(probeDone)return;
         probeDone=true;
         if(VoiceOutput.renderTest){
-            AudioListener.volume=0;AudioRenderer.Stop();VoiceOutput.renderTest=false;
-            detail+=$" samples={renderedSamples} audible={audible} filters={VoiceOutput.calls} dsp={VoiceOutput.spatialBlocks}/{VoiceOutput.radioBlocks}/{VoiceOutput.mimicBlocks}";
+            VoiceOutput.renderTest=false;
+            detail+=$" muted={AudioListener.volume==0} filters={VoiceOutput.calls} dsp={VoiceOutput.spatialBlocks}/{VoiceOutput.radioBlocks}/{VoiceOutput.mimicBlocks}";
         }
         var result=(ok?"PASS ":"FAIL ")+probeRole+" "+detail;
         Debug.Log(result);
@@ -77,16 +71,8 @@ public sealed partial class Shift
     }
     void ProbeTick(){
         if(probeDone)return;
-        if(VoiceOutput.renderTest){
-            Application.targetFrameRate=30;
-            int count=AudioRenderer.GetSampleCountForCaptureFrame()*2;
-            if(Time.frameCount==9||Time.frameCount==59)Debug.Log($"AUDIO count={count} rate={AudioSettings.outputSampleRate} cap={Time.captureFramerate} dt={Time.deltaTime} volume={AudioListener.volume}");
-            if(count>0){
-                using var buffer=new Unity.Collections.NativeArray<float>(count,Unity.Collections.Allocator.Temp);
-                if(!AudioRenderer.Render(buffer)){ProbeEnd(false,"offline mix failed");return;}
-                renderedSamples+=count;
-                for(int s=0;s<count;s++)if(Mathf.Abs(buffer[s])>.003f){audible++;break;}
-            }
+        if(AudioListener.volume!=0||PineAudio.OfflineExport){
+            AudioListener.volume=0;ProbeEnd(false,"live sound not allowed in automation");return;
         }
         float now=Time.realtimeSinceStartup;
         if(net==null&&awayUntil>0){

@@ -44,6 +44,8 @@ public sealed partial class Shift
             }
             frame.Make(wall,"Каркас");
             Solid(wall,up*1.23f,new V(8,2.46f,.34f));
+            // No gate exists before the crew builds it, even before the first render.
+            wall.gameObject.SetActive(false);
             for(int n=0;n<3;n++){
                 var g=new Geo();
                 for(int j=-1;j<=1;j+=2){

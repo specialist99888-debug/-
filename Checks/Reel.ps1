@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$InputFile='Checks/Takes.txt',[ValidateRange(640,1920)][int]$Width=1280,[int]$Timeout=320)
+param([switch]$FileSound,[string]$InputFile='Checks/Takes.txt',[ValidateRange(640,1920)][int]$Width=1280,[int]$Timeout=320)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
@@ -10,7 +10,8 @@ $lines | Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
 $height=[int]($Width*9/16)
 $expected=0
 foreach($line in $lines){$expected+=[int]($line.Split(' ')[1])}
-$arguments="-batchmode -job-worker-count 2 -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $height -reel yes"
+$audio=if($FileSound){'-fileSound yes'}else{'-noaudio'}
+$arguments="-batchmode $audio -job-worker-count 2 -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $height -reel yes"
 Write-Output $out
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $arguments -PassThru
 try{

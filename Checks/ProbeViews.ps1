@@ -10,7 +10,7 @@ if(!$lines.Count){throw "No views configured"}
 $lines|Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
 if(!$Height){$Height=[int]($Width*9/16)}
 $api=if($DefaultAPI){""}else{"-force-d3d11"}
-$argsList="-batchmode $api -screen-width $Width -screen-height $height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height"
+$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height"
 Write-Output $out
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $argsList -PassThru
 try {

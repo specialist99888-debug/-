@@ -6,14 +6,15 @@ $dir=(Resolve-Path -LiteralPath $Directory).Path
 if((Split-Path -Parent $dir) -ne (Resolve-Path "$root/Logs").Path -or (Split-Path -Leaf $dir) -notmatch '^Reel-[0-9]+$'){throw 'Use the output directory from Checks/Reel.ps1'}
 $report=Get-Content -LiteralPath "$dir/player.log" -Encoding utf8
 $mode=$report|Where-Object {$_ -match '^FILM \d+ '}|Select-Object -First 1
-if($mode -notmatch '^FILM (\d+) (\d+) (\d+) audio=True rate=(\d+) mode=Stereo'){throw "No stereo sound. $mode"}
-$w=[int]$Matches[1];$h=[int]$Matches[2];$fps=[int]$Matches[3];$rate=[int]$Matches[4]
+if($mode -notmatch '^FILM (\d+) (\d+) (\d+) audio=(True|False) rate=(\d+) mode=(\w+)'){throw "Missing render details. $mode"}
+$w=[int]$Matches[1];$h=[int]$Matches[2];$fps=[int]$Matches[3];$hasSound=$Matches[4] -eq "True";$rate=[int]$Matches[5]
+if($hasSound -and $Matches[6] -ne "Stereo"){throw "Expected stereo audio"}
 $done=$report|Where-Object {$_ -match '^FILM DONE '}|Select-Object -First 1
 if($done -notmatch '^FILM DONE (\d+) frames, (\d+) audio bytes'){throw 'Incomplete reel'}
 $frames=[int]$Matches[1];$bytes=[long]$Matches[2]
 if((Get-Item "$dir/frames.rgb").Length -ne $frames*3L*$w*$h -or (Get-Item "$dir/audio.f32").Length -ne $bytes){throw 'File sizes do not match'}
 $seconds=$frames/$fps
-if([Math]::Abs($bytes/(8*$rate)-$seconds) -gt .045){throw 'Audio drift'}
+if($hasSound -and [Math]::Abs($bytes/(8*$rate)-$seconds) -gt .045){throw 'Audio drift'}
 if(@($report -match '^DOWN True').Count -ne @($report -match '^TAKE target[0-5] ').Count){throw 'Missing creature animation'}
 if(@($report -match '^END resource[0-4] cargo=1 task=-1 ').Count -ne @($report -match '^TAKE resource[0-4] ').Count){throw 'Unfinished resource job'}
 if($report -match '^DOWN False|^Exception|^Error|[a-z]Exception:'){throw 'Playback failure'}
@@ -64,10 +65,15 @@ $relative='Logs/'+(Split-Path -Leaf $dir)+'/Labels.ass'
 $end=($seconds-.38).ToString('0.000',[Globalization.CultureInfo]::InvariantCulture)
 Push-Location $root
 try {
-    ffmpeg -hide_banner -loglevel error -nostdin -y -f rawvideo -pixel_format rgb24 -video_size "$($w)x$h" -framerate $fps -i "$dir/frames.rgb" -f f32le -ar $rate -ac 2 -i "$dir/audio.f32" -vf "vflip,ass=$relative,fade=t=out:st=$($end):d=0.38,format=yuv420p" -af "afade=t=in:st=0:d=0.1,afade=t=out:st=$($end):d=0.38,alimiter=limit=0.96:level=false:latency=true" -c:v libx264 -threads 3 -crf 17 -preset fast -c:a aac -b:a 192k -movflags +faststart -shortest $Output
+    $audioInput=@();$audioOutput=@('-an')
+    if($hasSound){
+        $audioInput=@('-f','f32le','-ar',$rate,'-ac',2,'-i',"$dir/audio.f32")
+        $audioOutput=@('-af',"afade=t=in:st=0:d=0.1,afade=t=out:st=$($end):d=0.38,alimiter=limit=0.96:level=false:latency=true",'-c:a','aac','-b:a','192k')
+    }
+    ffmpeg -hide_banner -loglevel error -nostdin -y -f rawvideo -pixel_format rgb24 -video_size "$($w)x$h" -framerate $fps -i "$dir/frames.rgb" @audioInput -vf "vflip,ass=$relative,fade=t=out:st=$($end):d=0.38,format=yuv420p" -c:v libx264 -threads 3 -crf 17 -preset fast @audioOutput -movflags +faststart -shortest $Output
     if($LASTEXITCODE -ne 0){throw 'Encoding failed'}
     $file=ffprobe -v error -show_streams -show_format -of json -i $Output|ConvertFrom-Json
-    if($file.streams[0].nb_frames -ne $frames -or $file.streams[1].codec_name -ne 'aac' -or [math]::Abs([double]$file.format.duration-$seconds) -gt .06){throw 'Invalid output'}
+    if($file.streams[0].nb_frames -ne $frames -or ($hasSound -and $file.streams[1].codec_name -ne 'aac') -or (!$hasSound -and $file.streams.Count -ne 1) -or [math]::Abs([double]$file.format.duration-$seconds) -gt .06){throw 'Invalid output'}
     $file.streams|Select-Object codec_name,width,height,channels,sample_rate,nb_frames,duration|Format-Table
     "PASS $Output. $frames frames, $($takes.Count) takes, $($file.format.size) bytes"
 }finally{Pop-Location}

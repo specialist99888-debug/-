@@ -46,7 +46,7 @@ public sealed partial class Shift : MonoBehaviour
         QualitySettings.vSyncCount=0; Application.targetFrameRate=100; Application.runInBackground=true;
         alias=PlayerPrefs.GetString("Worker","Лесоруб");publicEndpoint=PlayerPrefs.GetString("DirectHost","");relayHost=PlayerPrefs.GetString("RelayHost","");
         sensitivity=PlayerPrefs.GetFloat("Mouse",2.3f);volume=PlayerPrefs.GetFloat("Mix",.72f);
-        AudioListener.volume=volume;
+        AudioListener.volume=Application.isBatchMode?0:volume;
         var scene=Piece("Участок 17");
         field=new ResinField(scene);
         Structures.Camp(scene);ship=Structures.Airship(scene);

@@ -38,12 +38,14 @@ public sealed partial class Shift
         rgb=new FileStream(Path.Combine(viewOutput,"frames.rgb"),FileMode.Create,FileAccess.Write,FileShare.Read,512*1024);
         stereo=new FileStream(Path.Combine(viewOutput,"audio.f32"),FileMode.Create,FileAccess.Write,FileShare.Read,65536);
         var config=AudioSettings.GetConfiguration();
-        soundOffline=config.speakerMode==AudioSpeakerMode.Stereo&&AudioRenderer.Start();
+        soundOffline=Option("-fileSound")=="yes"&&config.speakerMode==AudioSpeakerMode.Stereo&&AudioRenderer.Start();
+        PineAudio.OfflineExport=soundOffline;
         if(soundOffline)AudioListener.volume=.78f;
         Debug.Log($"FILM {width} {height} {fps} audio={soundOffline} rate={AudioSettings.outputSampleRate} mode={config.speakerMode}");
     }
     void ReelFinish(){
         AudioListener.volume=0;
+        PineAudio.OfflineExport=false;
         if(soundOffline)AudioRenderer.Stop();
         soundOffline=false;
         eye.targetTexture=null;rgb?.Dispose();stereo?.Dispose();

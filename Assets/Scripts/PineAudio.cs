@@ -82,9 +82,13 @@ public sealed class PineAudio : IDisposable
         return a;
     }
 
+    // Headless checks never start a live emitter. A deliberate file export
+    // can opt in only after Unity has switched to the offline renderer.
+    internal static bool OfflineExport;
+    static bool Silent=>Application.isBatchMode&&!OfflineExport;
     static void Fade(AudioSource a,float gain,float dt,float rate=2)
     {
-        if (!a.clip) return;
+        if (Silent||!a.clip) return;
         a.volume=Mathf.MoveTowards(a.volume,gain,dt*rate);
         if (a.volume<.0005f) { if (a.isPlaying) a.Pause(); }
         else if (!a.isPlaying) a.Play();
@@ -124,7 +128,7 @@ public sealed class PineAudio : IDisposable
     void Emit(string id, V? origin=null, float gain=1)
     {
         if (id=="knock") id="snap";
-        if (!group || string.IsNullOrEmpty(id) || gain<=0) return;
+        if (Silent || !group || string.IsNullOrEmpty(id) || gain<=0) return;
         float range=Radius(id);
         if (origin.HasValue && listener!=null && (listener.p-origin.Value).sqrMagnitude>range*range) return;
         var clip=Next(id);

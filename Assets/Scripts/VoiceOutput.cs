@@ -11,6 +11,17 @@ public sealed class VoiceOutput : MonoBehaviour
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
     internal static bool renderTest;
     internal static int calls,spatialBlocks,radioBlocks,mimicBlocks;
+    readonly float[] scratch=new float[1920];
+    internal void MixInMemory(){
+        audioQueue.Read(scratch,2,48000,radio,echo);
+        calls++;
+        foreach(float sample in scratch){
+            if(System.Math.Abs(sample)<.001f)continue;
+            if(echo)mimicBlocks++;else if(radio)radioBlocks++;else spatialBlocks++;
+            break;
+        }
+        System.Array.Clear(scratch,0,scratch.Length);
+    }
 #endif
     void OnEnable(){Refresh();AudioSettings.OnAudioConfigurationChanged+=Changed;}
     void Changed(bool devicesChanged){Refresh();}
@@ -18,15 +29,5 @@ public sealed class VoiceOutput : MonoBehaviour
     void OnDisable(){AudioSettings.OnAudioConfigurationChanged-=Changed;audioQueue.Clear();}
     void OnAudioFilterRead(float[] data,int channels){
         audioQueue.Read(data,channels,rate,radio,echo);
-#if RESIN_TEST_DRIVER && !UNITY_EDITOR
-        if(renderTest)System.Threading.Interlocked.Increment(ref calls);
-        if(renderTest)for(int j=0;j<data.Length;j++){
-            if(System.Math.Abs(data[j])<.001f)continue;
-            if(echo)System.Threading.Interlocked.Increment(ref mimicBlocks);
-            else if(radio)System.Threading.Interlocked.Increment(ref radioBlocks);
-            else System.Threading.Interlocked.Increment(ref spatialBlocks);
-            break;
-        }
-#endif
     }
 }

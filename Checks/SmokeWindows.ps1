@@ -26,7 +26,7 @@ $helper=Join-Path $data 'StreamingAssets/ResinMic.exe'
 if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/ResinMic.exe").Hash){throw 'Microphone helper mismatch'}
 $log=Join-Path $root "Logs/Smoke042-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
-$game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode $render -job-worker-count 2 -logFile `"$log`"" -PassThru
+$game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {
     if($game.WaitForExit(9700)){throw "Exited with code $($game.ExitCode). See $log"}
     $report=Get-Content $log

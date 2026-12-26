@@ -4,7 +4,7 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
 if($Cycle -and $Players -ne 6){throw 'Use -Players 6 to test a full room'}
-$render=if($MicStall){'-screen-width 480 -screen-height 270 -force-d3d11'}else{'-nographics'}
+$render='-nographics -noaudio'
 $testCycle=if($Cycle){'yes'}else{'no'}
 $via=if($Relay){'relay'}else{'direct'}
 $logDir=(New-Item -ItemType Directory -Path "$root/Logs/Probe-$via-$((Get-Date).ToString('HHmmssfff'))").FullName

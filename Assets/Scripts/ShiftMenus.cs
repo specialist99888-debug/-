@@ -144,7 +144,7 @@ public sealed partial class Shift
         Label(x,y+166,440,32,"Чувствительность мыши",20,Snow);
         sensitivity=GUI.HorizontalSlider(new Rect(x,y+216,440,22),sensitivity,.5f,5.1f);
         Label(x,y+251,440,32,"Громкость",20,Snow);
-        volume=GUI.HorizontalSlider(new Rect(x,y+298,440,22),volume,0,1);AudioListener.volume=volume;
+        volume=GUI.HorizontalSlider(new Rect(x,y+298,440,22),volume,0,1);AudioListener.volume=Application.isBatchMode?0:volume;
         if(net!=null){
             if(net.IsHost)InviteButton(x,y+345,440,48);
             else Label(x,y+345,440,48,net.ThroughRelay?"Подключены через ретранслятор":"Прямое соединение",19,Teal);
