@@ -77,10 +77,11 @@ public sealed partial class Contract
     }
     void ResetLoot(){for(int i=0;i<hits.Length;i++)hits[i]=(byte)map.nodes[i].Hits;map.SyncHarvest(hits);}
     public static float Flat(V d)=>Mathf.Sqrt(d.x*d.x+d.z*d.z);
+    public static V Spawn(int i)=>new V(i%3==0?0:i%3==1?-1.68f:1.68f,.18f,-8.71f-(i/3)*1.43f);
     public void Add(int i,string user)
     {
         if(crew[i]!=null)return;
-        crew[i]=new Crew{name=user,p=new V((i%3)*1.24f,.18f,-6-(i/3)*1.34f)};
+        crew[i]=new Crew{name=user,p=Spawn(i)};
         int count=0; foreach(var p in crew)if(p!=null)count++;
         if(state==Result.Live)peak=Mathf.Max(peak,count);
         target=1900+(peak-1)*650;
@@ -177,6 +178,7 @@ public sealed partial class Contract
                 if(p.cargo>0){PlayHands(p,Gesture.Give);cash+=p.haul;Tell(id,"Груз принят   +"+p.haul+" кр.","sale");p.cargo=p.haul=p.timber=p.tar=p.premiumWood=0;Array.Clear(p.load,0,p.load.Length);}
                 return;
             }
+            if(AtSwitch(p)){BeginWork(id,p,SurgeTask);return;}
             if(p.Near(Engine)){
                 if(broken){CampOrder(id,ActionId.Repair);return;}
                 if(fuel>=99){Tell(id,"Бак заполнен");return;}

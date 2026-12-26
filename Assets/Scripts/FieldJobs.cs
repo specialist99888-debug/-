@@ -5,7 +5,7 @@ public sealed partial class Contract
 {
     public int FirstTrail=>FirstLocker+District.Camps.Length;
     public int FirstMachine=>FirstTrail+Trails.Points.Length;
-    public int FieldEnd=>FreightTask+1;
+    public int FieldEnd=>SurgeTask+1;
     public ulong scavenged;
     public int courier=-1,meds,keyring,sawLoad=2;
     public float radioDelay,sawTime;
@@ -43,6 +43,7 @@ public sealed partial class Contract
     }
     public int FieldJob(Crew p){
         if(courier>=0&&crew[courier]==p)return (Machine(7)-p.p).sqrMagnitude<2.8f*2.8f?FirstMachine+7:-1;
+        if(AtSwitch(p))return SurgeTask;
         int i=Trails.Near(p.p,2.7f);
         if(i>=0&&!Searched(i)&&Mathf.Abs(p.p.y-Trails.At(i).y)<1.9f)return FirstTrail+i;
         int site=District.Site(p.p);
@@ -61,10 +62,11 @@ public sealed partial class Contract
         if(work<FirstMachine)return Trails.Tool[Trails.Type(work-FirstTrail)];
         return (work-FirstMachine) switch{2=>6,4=>7,_=>-1};
     }
-    public float FieldTime(int work)=>work==FreightTask?CaseLift:work<FirstMachine?1.9f:(work-FirstMachine) switch{
+    public float FieldTime(int work)=>work==SurgeTask?.74f:work==FreightTask?CaseLift:work<FirstMachine?1.9f:(work-FirstMachine) switch{
         0=>1.15f,1=>1,2=>4.35f,3=>2.8f,4=>3.7f,5 or 6=>2.4f, _=>.8f
     };
     public string FieldName(int work){
+        if(work==SurgeTask)return "Разряд периметра";
         if(work==FreightTask)return "Взяться за рукояти";
         if(work<FirstMachine)return Trails.Names[Trails.Type(work-FirstTrail)];
         int j=work-FirstMachine;
@@ -72,6 +74,7 @@ public sealed partial class Contract
     }
     public int Bearing=>day==1?313:day==2?81:184;
     public string Condition(Crew p,int job){
+        if(job==SurgeTask)return SurgeLock();
         if(job<FirstMachine)return "";
         int j=job-FirstMachine;
         if((j==1||j==8)&&p.task!=job){
@@ -91,6 +94,7 @@ public sealed partial class Contract
     }
     void FieldTick(float dt){
         if(courier>=0&&(crew[courier]==null||crew[courier].Dead||!crew[courier].Near(District.Sites[1],65)))courier=-1;
+        surge=Mathf.Max(0,surge-dt);
         radioDelay=Mathf.Max(0,radioDelay-dt);
         if(sawTime>0&&(sawTime=Mathf.Max(0,sawTime-dt))==0){
             sawReady=true;News("Лесопилка   /   Доски на выходе линии","bell");
@@ -98,6 +102,7 @@ public sealed partial class Contract
     }
     void FinishField(int id,Crew p,int work){
         if(Condition(p,work)!="")return;
+        if(work==SurgeTask){PulseFence();return;}
         if(work<FirstMachine){
             int spot=work-FirstTrail;
             if(Searched(spot))return;

@@ -404,9 +404,16 @@ public sealed partial class Shift : MonoBehaviour
                 Lamp(a.x,a.y,a.z,(howl?3.56f:2.87f)*gain);
             }
         }
+        if(!title&&game.SurgeLight>.01f&&me.Near(V.zero,42)){
+            for(int i=0;i<4;i++){
+                V a=Quaternion.Euler(0,90*i,0)*new V(-4.27f,3.115f,11.534f);
+                Lamp(a.x,a.y,a.z,-14.5f*game.SurgeLight);
+            }
+        }
         if(title||game.powered&&me.Near(Contract.Engine,35)){
             float f=.6f+night*.44f+.02f*Mathf.Sin(t*6);
-            Lamp(-3f,2.54f,-.95f,6*f);Lamp(-3f,2.54f,6.95f,5*f);Lamp(2.28f,1.32f,1.35f,6*f);
+            Lamp(-2.39f,2.54f,-1.7f,5.27f*f);Lamp(-4.1f,2.73f,1,4.62f*f);Lamp(2.28f,2.31f,-1.57f,5.22f*f);
+            Lamp(4.55f,2.56f,.92f,4.55f*f);Lamp(-8.57f,2.44f,3,4.49f*f);
             Lamp(5.2f,3.8f,6.93f,6.2f*f);Lamp(-5.2f,3.8f,6.93f,5*f);
             Lamp(9,7.6f,9,4*f);
         }

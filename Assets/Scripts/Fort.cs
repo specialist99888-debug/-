@@ -193,7 +193,7 @@ public sealed partial class Contract
         for(int i=0;i<4;i++){w.Write(open[i]);w.Write(traps[i]);w.Write(ruin[i]);}
         w.Write(broken);w.Write(cell);w.Write(rig);w.Write(backup);w.Write(assault);w.Write(breach);
         w.Write(scavenged);w.Write(perks);w.Write(sawTime);w.Write(sawLoad);w.Write(sawReady);
-        w.Write(courier);w.Write(meds);w.Write(keyring);w.Write(radioDelay);w.Write(wheels);
+        w.Write(courier);w.Write(meds);w.Write(keyring);w.Write(radioDelay);w.Write(wheels);w.Write(surge);
     }
     void ReadRun(BinaryReader r){
         boards=r.ReadInt32();steel=r.ReadInt32();
@@ -201,7 +201,8 @@ public sealed partial class Contract
         for(int i=0;i<4;i++){open[i]=r.ReadBoolean();traps[i]=r.ReadBoolean();ruin[i]=r.ReadBoolean();}
         broken=r.ReadBoolean();cell=r.ReadBoolean();rig=r.ReadBoolean();backup=r.ReadSingle();assault=r.ReadInt32();breach=r.ReadSingle();
         scavenged=r.ReadUInt64();perks=r.ReadByte();sawTime=r.ReadSingle();sawLoad=r.ReadInt32();sawReady=r.ReadBoolean();
-        courier=r.ReadInt32();meds=r.ReadInt32();keyring=r.ReadInt32();radioDelay=r.ReadSingle();wheels=r.ReadByte();
+        courier=r.ReadInt32();meds=r.ReadInt32();keyring=r.ReadInt32();radioDelay=r.ReadSingle();wheels=r.ReadByte();surge=r.ReadSingle();
+        if(!(surge>=0&&surge<=SurgeDelay))throw new InvalidDataException("Периметр");
         if(assault< -1||assault>4||courier< -1||courier>=Limit)throw new InvalidDataException();
     }
 }

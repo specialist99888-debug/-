@@ -76,7 +76,7 @@ public sealed partial class Shift
             for(int j=-10;j<=10;j++)trap.Rod(Pt(j*.31f,.063f,2),Pt(j*.31f-.19f,.338f,2.26f),.078f,0,"bc9967",5);
             snare[i]=trap.Make(gate,"Растяжка");
         }
-        var shop=Piece("Полевой верстак",scene);shop.position=new V(-3.65f,0,-3.45f);shop.rotation=Q.Euler(0,90,0);
+        var shop=Piece("Полевой верстак",scene);shop.position=new V(-4.74f,0,-3.51f);shop.rotation=Q.Euler(0,-62,0);
         var bench=new Geo();
         Box(bench,0,.93f,0,2.6f,.18f,1.04f,wood);Box(bench,0,1.56f,.44f,2.55f,1.12f,.09f,darkMetal);
         for(int j=-1;j<=1;j+=2)for(int k=-1;k<=1;k+=2)Box(bench,1.12f*j,.47f,k*.38f,.16f,.94f,.16f,tin);
@@ -86,6 +86,12 @@ public sealed partial class Shift
         }
         Box(bench,0,2.19f,.31f,2.66f,.15f,.31f,paint);Box(bench,0,2.12f,.22f,2.07f,.068f,.19f,bulb);
         Striped(bench,Pt(0,.92f,-.53f),2.5f);
+        Box(bench,0,2.47f,.395f,2.552f,.411f,.13f,darkMetal);
+        Structures.DepotLabel(bench,Pt(0,2.48f,.292f),"ВЕРСТАК",.272f,"!ffc656");
+        for(int i=-1;i<=1;i+=2){
+            Box(bench,i*1.065f,1.91f,.494f,.117f,1.38f,.152f,wood);
+            Box(bench,i*.817f,1.211f,.174f,.29f,.328f,.221f,i<0?tin:"ba412e");
+        }
         bench.Make(shop,"Слесарная");Solid(shop,Pt(0,.61f,0),Pt(2.6f,1.22f,1.04f));
         var sparks=new Geo();
         for(int n=0;n<8;n++){
@@ -99,10 +105,10 @@ public sealed partial class Shift
             Box(batteries,4.47f,.48f,1.49f+j*.52f,.71f,.108f,.514f,paint);
             Box(batteries,4.12f,.3f,1.49f+j*.52f,.046f,.075f,.26f,"!88ee54");
         }
-        bank=batteries.Make(scene,"Резерв");
+        bank=batteries.Make(scene,"Резерв");bank.position=up*.12f;
         var lamp=new Geo();
-        lamp.Rod(Pt(1.7f,0,6),Pt(1.7f,3.8f,6),.136f,.09f,tin);
-        for(int i=0;i<6;i++)lamp.Rod(Pt(1.7f,3.45f+i*.17f,6),Pt(1.7f,3.55f+i*.17f,6),.34f,.34f,(i&1)==0?darkMetal:"!5feeec");
+        lamp.Rod(Pt(2.62f,0,6),Pt(2.62f,3.8f,6),.136f,.09f,tin);
+        for(int i=0;i<6;i++)lamp.Rod(Pt(2.62f,3.45f+i*.17f,6),Pt(2.62f,3.55f+i*.17f,6),.34f,.34f,(i&1)==0?darkMetal:"!5feeec");
         arc=lamp.Make(scene,"Дуговая лампа");
         BuildWork(scene);
         for(int i=0;i<evidence.Length;i++)evidence[i]=TrailArt.Build(scene,i);

@@ -15,6 +15,7 @@ public static partial class Structures
     public static void UpdateEquipment(Contract contract)
     {
         if(!debtGauge||!fuelGauge||!yoke||!head||!liveLens)return;
+        StationStatus(contract);
         Gauge(debtGauge,contract==null ? .625f : (float)contract.paid/contract.target);
         Gauge(fuelGauge,contract==null ? 1 : contract.fuel*.01f);
         bool live=contract==null || (contract.lampOn && (contract.night||contract.TrailHunt));
@@ -95,7 +96,7 @@ public static partial class Structures
         g.Rod(V(0,2.181f,0),V(0,2.248f,0),.133f,.133f,Tire);
         g.Rod(V(0,2.248f,0),V(0,2.426f,0),.112f,.096f,Glass);
         g.Rod(V(0,2.426f,0),V(0,2.45f,0),.109f,.092f,Iron);
-        var t=Place(g,parent,"Терминал • Долг",V(-3,0,2));
+        var t=Place(g,parent,"Терминал • Долг",Contract.Dock+Y*.12f);
         Solid(t,V(0,1.04f,0),V(1.233f,2.127f,.871f));
         var lcd=new Geo();
         B(lcd,.419f,0,0,.838f,.106f,.006f,"!aaff5a");
@@ -164,10 +165,10 @@ public static partial class Structures
         Lantern(g,V(-.746f,1.128f,-.752f),.752f);
         // Armoured ground cable to the spotlight.
         Vector3[] cable={V(.76f,.675f,.486f),V(.768f,.099f,1.109f),V(.48f,.039f,1.413f),
-            V(.198f,.039f,1.909f),V(.244f,.037f,2.588f),V(.511f,.036f,3.126f),
-            V(1.037f,.04f,3.687f),V(1,.223f,4)};
+            V(.198f,.039f,1.909f),V(.244f,-.076f,2.588f),V(.511f,-.08f,3.126f),
+            V(1.037f,-.08f,3.687f),V(1,.114f,4)};
         for(int i=1;i<cable.Length;i++) g.Rod(cable[i-1],cable[i],.047f,.047f,Tire,6);
-        var t=Place(g,parent,"Дизель",V(3,0,2));
+        var t=Place(g,parent,"Дизель",Contract.Engine+Y*.12f);
         Solid(t,V(0,.801f,0),V(2.121f,1.592f,1.17f));
         var lcd=new Geo();
         B(lcd,.218f,0,0,.436f,.088f,.006f,"!baff32");

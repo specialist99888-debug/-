@@ -5,14 +5,23 @@ public static partial class Structures
     static void Cabin(Transform parent)
     {
         var g=new Geo();
-        B(g,0,1.56f,0,5.55f,3.35f,7.88f,Dark);
+        B(g,-2.729f,1.587f,0,.146f,3.347f,7.875f,Dark);
+        for(int i=-1;i<=1;i+=2){
+            B(g,0,1.587f,i*3.911f,5.55f,3.347f,.146f,Dark);
+            B(g,2.749f,1.587f,i*2.519f,.145f,3.347f,2.94f,Dark);
+        }
         for(int i=0;i<13;i++)
         {
-            B(g,0,.33f+i*.239f,0,5.65f,.222f,7.98f,Plank(i*31));
+            float y=.33f+i*.239f;
+            B(g,-2.731f,y,0,.192f,.222f,7.887f,Plank(i*7));
+            for(int j=-1;j<=1;j+=2){
+                B(g,0,y,3.93f*j,5.647f,.222f,.182f,Plank(i*31));
+                B(g,2.731f,y,2.526f*j,.196f,.222f,2.936f,Plank(i*31));
+            }
             if(i%3==0)
                 B(g,2.833f,.305f+i*.239f,-1.7f+(i%5),.016f,.022f,.55f,Dark);
         }
-        B(g,0,.12f,0,5.88f,.4f,8.06f,Iron);
+        B(g,0,.041f,0,5.88f,.2f,8.06f,Iron);
         for(int side=-1;side<=1;side+=2)
         {
             float z=side*4;
@@ -53,13 +62,6 @@ public static partial class Structures
         B(g,0,3.164f,-4.139f,4.018f,.816f,.192f,Dark);
         B(g,0,3.164f,-4.249f,3.914f,.657f,.077f,"e5ac70");
         Label(g,V(0,3.18f,-4.294f),X,"УЧАСТОК 17",.427f,Ink);
-        B(g,2.908f,1.39f,0,.15f,2.45f,1.36f,Dark);
-        for(int i=-2;i<=2;i++)
-            B(g,2.994f,1.41f,i*.234f,.054f,2.18f,.222f,Plank(i+11));
-        B(g,3.035f,1.04f,.403f,.099f,.24f,.095f,Ink);
-        B(g,3.1f,1.094f,.36f,.106f,.05f,.2f,Gold);
-        B(g,3.055f,1.94f,0,.116f,.748f,.68f,"663e36");
-        Pine(g,V(3.13f,1.94f,0),Z,.532f,White);
         // Slanted timber porch.
         for(int i=0;i<6;i++) B(g,3.02f+.344f*i,.158f,0,.324f,.18f,8.44f,Plank(i));
         B(g,4.86f,.112f,0,.146f,.302f,8.474f,Dark);
@@ -69,6 +71,7 @@ public static partial class Structures
         B(g,4.86f,3.066f,0,.251f,.244f,8.961f,Wood);
         for(int i=-1;i<=1;i+=2)
         {
+            if(i<0)continue; // The new canopy now supports this end.
             B(g,4.57f,1.55f,i*3.926f,.207f,3.14f,.225f,Dark);
             B(g,4.69f,1.596f,i*3.926f,.04f,3.032f,.181f,Wood);
             B(g,4.57f,.476f,i*3.926f,.276f,.405f,.285f,Iron);
@@ -87,11 +90,102 @@ public static partial class Structures
         Crate(g,V(3.543f,1.097f,3.086f),.718f,13);
         LogStack(g,V(-1.976f,.02f,-4.94f),4,.217f,1.65f);
         Transform cabin=Place(g,parent,"17  •  Смолопункт",V(-8.57f,0,3));
-        Solid(cabin,V(.095f,1.862f,0),V(5.913f,3.897f,8.08f));
+        Office(cabin);
         Solid(cabin,V(3.89f,.041f,0),V(2.071f,.39f,8.43f),"wood");
         Solid(cabin,V(3.48f,1.018f,3.061f),V(1.056f,1.56f,1.062f));
         Solid(cabin,V(-1.98f,.725f,-4.951f),V(1.732f,1.528f,1.707f));
-        for(int i=-1;i<=1;i+=2) Solid(cabin,V(4.57f,1.566f,i*3.926f),V(.245f,3.16f,.245f));
+        Solid(cabin,V(4.57f,1.566f,3.926f),V(.245f,3.16f,.245f));
+    }
+
+    // The solid logging office is now a room with a through doorway. The desk,
+    // insurance papers and wall map face the receiving lane to the east.
+    static void Office(Transform cabin){
+        var g=new Geo();
+        for(int i=0;i<15;i++)B(g,0,.202f,-3.74f+i*.535f,5.63f,.088f,.516f,Plank(i));
+        B(g,0,3.226f,0,5.567f,.158f,7.931f,Dark);
+        for(int j=-2;j<=2;j++)B(g,0,3.108f,j*1.632f,5.62f,.178f,.165f,Wood);
+        Solid(cabin,V(-.05f,.118f,0),V(5.825f,.254f,8.086f),"wood");
+        Solid(cabin,V(-2.732f,1.688f,0),V(.238f,3.476f,8.023f));
+        for(int side=-1;side<=1;side+=2){
+            Solid(cabin,V(0,1.686f,side*3.921f),V(5.724f,3.43f,.253f));
+            Solid(cabin,V(2.743f,1.611f,side*2.52f),V(.241f,3.36f,2.966f));
+            Window(g,V(2.651f,1.7f,side*2.38f),-Z,1.652f,1.145f);
+            B(g,2.767f,1.587f,side*1.147f,.358f,2.75f,.206f,Dark);
+            B(g,2.968f,1.599f,side*1.147f,.065f,2.764f,.146f,Wood);
+            B(g,2.991f,.493f,side*1.147f,.107f,.373f,.154f,Gold);
+        }
+        B(g,2.723f,2.963f,0,.294f,.332f,2.298f,Dark);
+        B(g,2.936f,2.921f,0,.121f,.449f,2.327f,Iron);
+        Label(g,V(3.017f,2.923f,0),Z,"КОНТОРА",.268f,Hot);
+        Window(g,V(-.446f,1.756f,-3.799f),-X,2.015f,1.245f,3);
+
+        // A stamped wall chart with lakes, surveyed roads, six outposts and red pins.
+        var office=new Geo();
+        B(office,0,1.85f,.55f,3.377f,2.14f,.104f,Dark);
+        B(office,0,1.85f,.473f,3.204f,1.966f,.082f,"bb8853");
+        B(office,0,1.903f,.415f,2.384f,1.678f,.048f,"e4cc94",Rz(-2));
+        for(int j=0;j<=7;j++){
+            B(office,0,1.213f+.18f*j,.385f,2.281f,.011f,.006f,"baae83");
+            B(office,-.96f+.271f*j,1.907f,.385f,.012f,1.54f,.006f,"baae83");
+        }
+        foreach(var pool in District.Lakes){
+            var v=pool.origin;
+            office.Ball(V(.00102f*v.x,1.85f+.00067f*v.z,.361f),V(.134f,.067f,.018f),"527780",8,4,Rz(v.x));
+        }
+        var link=V(0,1.85f,.328f);
+        for(int i=0;i<District.Sites.Length;i++){
+            var site=District.Sites[i];
+            var dest=V(.00137f*site.x,1.85f+.00098f*site.z,.325f);
+            office.Bar(link,dest,.018f,.018f,Dark);
+            office.Rod(dest,dest-Z*.056f,.032f,.037f,Red,6);
+        }
+        Pine(office,V(0,1.856f,.261f),X,.146f,Patina);
+        for(int i=-1;i<=1;i+=2){
+            for(int j=0;j<3;j++){
+                float sx=i*1.382f,y=1.359f+j*.421f;
+                B(office,sx,y,.391f,.344f,.417f,.021f,j==0?Cut:White,Rz(i*j*4));
+                B(office,sx,y+.131f,.373f,.044f,.054f,.034f,Red);
+                for(int line=0;line<4;line++)B(office,sx,y+.064f-line*.066f,.373f,.234f,.015f,.013f,Iron);
+            }
+        }
+        B(office,0,1.065f,-.306f,3.404f,.147f,1.118f,Wood);
+        B(office,0,.622f,-.294f,3.216f,.765f,.949f,Dark);
+        B(office,0,.812f,-.782f,2.887f,.214f,.061f,Iron);
+        DepotLabel(office,V(0,.808f,-.836f),"СТРАХОВКА",.175f,Hot);
+        for(int j=0;j<6;j++){
+            B(office,Mathf.Sin(3.2f*j)*.132f,1.157f+j*.014f,-.378f,.774f,.017f,.529f,j==3?Cut:White,Ry(13*j));
+        }
+        for(int j=0;j<5;j++)B(office,0,1.249f,-.193f-j*.067f,.323f,.01f,.018f,Iron);
+        B(office,.341f,1.251f,-.469f,.038f,.032f,.513f,Gold,Ry(-18));
+        B(office,-.992f,1.354f,-.233f,.644f,.406f,.393f,Patina);
+        for(int i=0;i<6;i++)B(office,-1.23f+i*.051f,1.358f,-.44f,.024f,.244f,.037f,Ink);
+        B(office,-.796f,1.421f,-.441f,.169f,.061f,.037f,"!7efef4");
+        office.Rod(V(-1.22f,1.526f,-.19f),V(-1.295f,2.38f,-.19f),.02f,.012f,Edge,5);
+        Lantern(office,V(1.165f,1.434f,-.368f));
+        var desk=Place(office,cabin,"Бюро",V(-1.997f,0,0),-90);
+        Solid(desk,V(0,.741f,-.296f),V(3.365f,1.011f,1.152f));
+        // Two bunks and a drying rack leave a clear route back to the lit door.
+        for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
+            B(g,i*1.389f,1.292f,2.984f+j*.634f,.106f,2.104f,.114f,Iron);
+        }
+        for(int i=0;i<2;i++){
+            float y=.637f+i*1.061f;
+            B(g,0,y,2.991f,2.704f,.134f,1.33f,Wood);
+            B(g,0,y+.146f,2.99f,2.734f,.182f,1.263f,"51504c");
+            B(g,.438f,y+.248f,2.984f,1.813f,.139f,1.285f,i==0?Patina:Red);
+            B(g,-.94f,y+.294f,3.026f,.611f,.209f,.904f,White,Ry(8));
+        }
+        Solid(cabin,V(0,1.198f,3.021f),V(2.952f,1.938f,1.494f));
+        for(int j=-2;j<=2;j++){
+            float x=j*.779f;
+            B(g,x,.45f,-3.421f,.728f,.397f,.626f,j==0?Patina:Iron);
+            B(g,x,.644f,-3.421f,.737f,.078f,.635f,Ochre);
+            B(g,x,.492f,-3.084f,.204f,.06f,.054f,Felt);
+        }
+        Solid(cabin,V(0,.534f,-3.386f),V(3.94f,.549f,.714f));
+        B(g,0,2.998f,0,.061f,.353f,.058f,Iron);
+        Lantern(g,V(0,2.535f,0),1.09f);
+        g.Make(cabin,"Дежурная комната");
     }
 
     static void Watchtower(Transform parent)

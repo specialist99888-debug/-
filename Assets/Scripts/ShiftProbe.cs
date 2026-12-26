@@ -178,7 +178,7 @@ public sealed partial class Shift
         for(int i=1;i<n;i++){
             var p=game.crew[i];
             if(!client&&net.GuestPing(i)==0||client&&!net.Measured)return;
-            if(p.ammo!=11||p.tube!=6||p.reload>0||p.p.z< -6-(i/3)*1.34f+.5f||Math.Abs(p.yaw-5*i)>.1f)return;
+            if(p.ammo!=11||p.tube!=6||p.reload>0||p.p.z<Contract.Spawn(i).z+.5f||Math.Abs(p.yaw-5*i)>.1f)return;
         }
         if(client){
             int matches=0;

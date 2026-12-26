@@ -35,9 +35,10 @@ public static class FieldSession
         }
         Tick(6);
         c.InputFor(0,0,1,0,0,false,0,Contract.ActionId.None);
-        Tick(86);
+        // The briefing line moved south so six workers can see both bays.
+        Tick(Mathf.CeilToInt((13-Contract.Spawn(0).z)/(5.25f*.04f)));
         c.InputFor(0,0,0,0,0,false,0,Contract.ActionId.None);
-        if(p.p.z<11)throw new Exception("Blocked by camp entrance "+p.p);
+        if(p.p.z<12.6f)throw new Exception("Blocked by camp entrance "+p.p);
         Place(c.map.nodes[0].p-V.forward*1.72f);
         c.InputFor(0,0,0,0,0,false,4,Contract.ActionId.Use,true);
         Tick(53);

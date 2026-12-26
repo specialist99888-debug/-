@@ -183,6 +183,11 @@ public sealed partial class Shift
             extra=parcel.lead<0?"Удерживайте E   •   Вдвоём быстрее":"Встаньте рядом и удерживайте E";
         }
         else if(me.Near(Contract.Dock))hint="E     Снабжение и долг";
+        else if(game.AtSwitch(me)){
+            hint="Периметр   /   Разряд по кругу";
+            extra=game.SurgeLock();
+            if(extra=="")extra="Зажмите E    •    "+game.SurgeCost+"    •    29 м";
+        }
         else if(me.Near(Contract.Engine)){
             hint=game.broken?"E    Ремонт   /   Деталь или 45 кр.":"E   Заправить дровами   /   R   Режим сети";
             extra=me.timber+" ед. дров   •   "+(game.charger?"Идёт зарядка фонаря":"Зарядка отключена");
