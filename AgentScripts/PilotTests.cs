@@ -21,6 +21,8 @@ public static class PilotTests {
         for(int i=0;i<140;i++)c.Step(.04f);
         render.Invoke(shift,new object[]{0f});Physics.SyncTransforms();
         if(!c.Landed||!root.gameObject.activeInHierarchy)throw new Exception("No arrival");
+        var head=(Transform)pilot.GetType().GetField("head",Hidden).GetValue(pilot);
+        var hand=(Transform)pilot.GetType().GetField("chinHand",Hidden).GetValue(pilot);
         int n=0;
         var audit=new StringBuilder();bool good=true;
         var filters=root.GetComponentsInChildren<MeshFilter>(true);
@@ -34,9 +36,12 @@ public static class PilotTests {
                 var eye=new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f);
                 pose.Invoke(pilot,new object[]{j*.27f,.09f,eye,j%7<4});
                 var m=f.transform.localToWorldMatrix;
+                var local=head.worldToLocalMatrix;
+                float upper=-1;
                 float low=100;
                 foreach(var v in pts){
                     V w=m.MultiplyPoint3x4(v);
+                    if(f.transform==hand)upper=Mathf.Max(upper,local.MultiplyPoint3x4(w).y);
                     deck=Mathf.Min(deck,w.y);
                     if(w.z>=-26.44f&&w.z<=-26.326f&&Mathf.Abs(w.x)>.21f)elbow=Mathf.Min(elbow,w.y-4.215f);
                     far=Mathf.Min(far,w.z+27.73f);
@@ -46,9 +51,15 @@ public static class PilotTests {
                         if(board>w.y-4.215f){board=w.y-4.215f;point=w;}
                     }
                 }
+                if(f.transform==hand){
+                    V cheek=local.MultiplyPoint3x4(hand.position);
+                    if(upper>-.017f||Mathf.Abs(cheek.x-.0605f)>.001f||Mathf.Abs(cheek.y+.0432f)>.001f||low<.225f){
+                        good=false;audit.AppendLine($"Cheek {cheek:F4} top {upper:F4} deck {low:F4}");
+                    }
+                }
                 min=Mathf.Min(min,low);max=Mathf.Max(max,low);n+=pts.Length;
             }
-            bool palm=f.name=="Левая рука"||f.name=="Правая рука";
+            bool palm=f.name=="Левая рука";
             bool cuff=f.name=="Правый рукав"||f.name=="Левый рукав";
             bool ok=deck>=3.203f&&side>0&&far>0&&board>=-.0005f&&(!palm||max<.003f)&&(!cuff||elbow<.011f);
             if(f.name.EndsWith("ботинок")&&deck>3.207f)ok=false;

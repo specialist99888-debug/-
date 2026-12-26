@@ -169,18 +169,18 @@ internal sealed partial class Mira
             new(.657f,-6.97f,.621f),new(2.07f,-6.64f,.39f),new(3.34f,-5.94f,.292f),new(3.67f,-5.56f,.013f)};
         V Mouth(float t,float h,float pad){
             V q=PilotForm.Curve(path,t);
-            return F(q.x*1.07f,q.y+.24f+h*q.z,.111f+pad);
+            return F(q.x*.987f,q.y+.24f+h*q.z,.111f+pad);
         }
         lips.Patch(9,33,(t,u)=>Mouth(t,-1.39f+u*2.03f,.16f*Mathf.Sin(u*Mathf.PI)),
             (t,u)=>Paint("d55335","ed7154",u),false);
-        lips.Patch(2,30,(t,u)=>Mouth(t,(u-.46f)*.48f,.256f),(t,u)=>Geo.C("601c21"),false);
+
         lips.Edge("fbab80",.067f,t=>Mouth(.247f+t*.25f,-.819f,.21f));
-        lips.Line("782427",.104f,F(3.46f,-5.09f,.23f),F(3.9f,-5.3f,.28f),F(4.09f,-5.61f,.19f));
+        lips.Line("782427",.104f,F(3.26f,-5.11f,.23f),F(3.61f,-5.29f,.28f),F(3.78f,-5.61f,.19f));
         lips.Make(head,"Контур улыбки",V.zero,default,false);
         var voice=new PilotForm();
         V pivot=Mouth(.477f,0,.32f);
-        voice.Patch(6,23,(t,u)=>Mouth(.085f+t*.814f,(u-.52f)*.278f,.325f),
-            (t,u)=>Geo.C(u>.831f?"da7e61":"641f25"),false);
+        voice.Patch(6,41,(t,u)=>Mouth(t,(u-.52f)*.593f,.283f),
+            (t,u)=>Geo.C(u>.96f?"91332e":"431321"),false);
         smile=voice.Make(head,"Ответ",pivot,default,false);
     }
 }

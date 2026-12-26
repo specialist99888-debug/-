@@ -74,12 +74,19 @@ internal sealed partial class Mira
         Lock(w,"722729",1.26f,
             new V[]{new(567,251,6.42f),new(577,308,6.61f),new(589,373,6.22f),new(583,441,6.36f),new(548,501,8.35f)},
             new V[]{new(586,251,5.34f),new(604,307,5.06f),new(623,375,5.72f),new(605,451,6.23f),new(548,501,8.35f)});
+        // Tuck the near lock behind her ear to leave the cheek and glove free.
+        if(!fitting){
+            Lock(w,"802623",1.18f,
+                new V[]{new(346,253,5.14f),new(343,307,2.52f),new(348,374,-1.62f),new(391,417,-2.14f),new(366,458,-.96f)},
+                new V[]{new(381,249,6.52f),new(376,312,3.54f),new(379,356,.91f),new(404,417,-1.42f),new(366,458,-.96f)});
+        }else{
         Lock(w,"752524",1.47f,
             new V[]{new(348,286,4.62f),new(361,351,4.36f),new(370,431,5.12f),new(403,487,7.89f),new(410,539,10.16f),new(384,558,11.42f)},
             new V[]{new(387,276,5.99f),new(388,354,5.14f),new(399,416,6.61f),new(428,492,9.06f),new(422,536,10.71f),new(384,558,11.42f)});
         Lock(w,"9a3024",.88f,
             new V[]{new(346,326,4),new(331,367,4.07f),new(329,439,4.8f),new(349,465,5.32f),new(385,475,7.16f)},
             new V[]{new(368,308,4.7f),new(362,385,5.08f),new(352,418,5.7f),new(364,459,5.93f),new(385,475,7.16f)});
+        }
         curl=w.Make(head,"Пряди",new(0,1,4));
         var pony=new PilotForm();
         pony.Ball(new(1.11f,8.17f,-10.67f),5.41f,4.59f,4.71f,Leather,-18);

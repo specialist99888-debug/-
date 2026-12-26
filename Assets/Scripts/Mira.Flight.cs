@@ -26,9 +26,11 @@ internal sealed partial class Mira
         float angle=u*2*Mathf.PI,x=Mathf.Sin(angle),n=Mathf.Cos(angle),w=Mathf.Abs(x);
         float z=a.z+n*(n>=0?a.y:b.x);
         if(n>0){
-            float centre=Bell(x,0,.072f);
+            float centre=Bell(x,0,.093f);
             float lobe=Bell(w,.436f,.416f);
-            z+=(b.y*lobe-b.z*centre)*Mathf.Sqrt(n);
+            // The jersey spans the centre. Allow a deeper fold only above the zip.
+            float tension=Bell(x,0,.257f)*(1-Ease(27,30.5f,y));
+            z+=(b.y*lobe-b.z*centre*(1-.81f*tension)+b.y*.394f*tension)*Mathf.Sqrt(n);
             // Bound underbust, collar bones, the neck hollow and a pair
             // of shallow diagonal folds above the belt.
             z+=(-.64f*Bell(y,Under(w),.84f)*Bell(w,.37f,.48f)

@@ -6,8 +6,9 @@ internal sealed partial class Mira
     void Sleeve(int side){
         float s=side;
         bool left=side==-1;
-        V shoulder=V.up*Waist+Quaternion.Euler(fitting?0:Lean,0,0)*new V(s*16.87f,40.58f,.58f);
-        V cuff=fitting?(left?new V(-28.36f,116.36f,-2.47f):new V(31.58f,119.28f,-1.13f)):new V(s*26.8f,109.04f,43.32f);
+        V shoulder=V.up*Waist+Quaternion.Euler(fitting?0:Lean,0,fitting?0:3.56f)*new V(s*16.87f,40.58f,.58f);
+        if(!fitting&&left){SupportArm(shoulder);return;}
+        V cuff=fitting?(left?new V(-28.36f,116.36f,-2.47f):new V(31.58f,119.28f,-1.13f)):new V(24.68f,109.04f,44.62f);
         V elbow=fitting?(left?new V(-29.31f,121.47f,-6.14f):new V(32.21f,124.59f,-4.41f)):new V(s*28.27f,109.71f,36.58f);
         V middle=V.Lerp(shoulder,elbow,.51f)+new V(s*(fitting?.86f:2.88f),0,fitting?-.42f:-1.7f);
         V[] path={shoulder,V.Lerp(shoulder,middle,.262f)+V.right*s*1.1f,middle,
@@ -71,9 +72,9 @@ internal sealed partial class Mira
         // Forearm, palm and sleeve meet on shared rings. The cuff does not
         // float when the standing model changes to its counter stance.
         V wrist=fitting?(left?new V(-22.46f,101.27f,11.67f):new V(20.31f,106.27f,11.12f)):
-            left?new V(-11.8f,104.51f,58.09f):new V(19.2f,104.71f,63.33f);
+            new V(6.7f,104.65f,57.4f);
         V along=fitting?(left?new V(.662f,-.661f,.312f):new V(-.887f,.149f,.444f)).normalized:
-            left?new V(.97f,0,.17f).normalized:new V(-.28f,0,.953f).normalized;
+            new V(-.951f,0,.31f).normalized;
         V top=fitting?V.ProjectOnPlane(V.forward,along).normalized:V.up;
         V across=V.Cross(top,along);
         V P(float x,float y,float z){
@@ -166,6 +167,6 @@ internal sealed partial class Mira
         }
         if(!fitting||left)arm.Line("b05913",.147f,P(-4.71f,3.61f,4.67f),P(-3.87f,4.89f,5.21f),P(-3.1f,5.43f,6.91f));
         var hand=arm.Make(root,left?"Правая рука":"Левая рука",wrist,rest:!fitting);
-        if(left&&!fitting)writingHand=hand;
+        if(!fitting)writingHand=hand;
     }
 }
