@@ -29,7 +29,7 @@ public sealed partial class HandArt
         tools[0]=Axe();
         tools[1]=Lamp();
         for(int i=2;i<tools.Length;i++)tools[i]=Tool(i);
-        MakeGloves();MakeWork();
+        Tailor();MakeGloves();MakeWork();
         var held=new MaterialPropertyBlock();
         held.SetFloat("_Held",1);
         foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true)){
@@ -94,8 +94,7 @@ public sealed partial class HandArt
                 break;
             case 2:
             case 3:
-                offset+=new V(.016f,.007f,tool==2?-.113f:-.063f)*strike;
-                turn+=new V(tool==2?-13:-7,2,tool==2?-6:4)*strike;
+                offset+=new V(0,.006f,tool==2?-.069f:-.052f)*strike;
                 break;
             case 4:
                 offset+=new V(-.101f,.031f,.113f)*strike;
@@ -114,41 +113,40 @@ public sealed partial class HandArt
 
         if(carrying) offset.y-=.036f;
         float aspect=eye?eye.aspect:1.7778f;
-        offset.x-=Mathf.Clamp((1.70f-aspect)*.21f,0,.134f);
-        offset+=tool==1?new V(.097f,-.086f,.073f):tool==0?new V(.033f,-.038f,.032f):new V(.025f,-.042f,.033f);
+        bool centreLine=tool>=1&&tool<=3;
+        if(!centreLine)offset.x-=Mathf.Clamp((1.70f-aspect)*.21f,0,.134f);
+        if(tool==0)offset+=new V(-.011f,-.029f,.034f);
+        else if(tool>=4)offset+=new V(-.008f,-.030f,.029f);
         V pivot=new V(.264f,-.155f,.373f);
         Q q=Q.Euler(turn);
         wrists.localRotation=q;
         wrists.localPosition=offset+pivot-q*pivot;
+        if(centreLine)LineUp(tool,drop,strike);
         FirearmPose(tool,actor);
         UseTool(tool,strike,motion);
-        if(tool==0||tool>=4){
-            V grip=tool==0?AxePalm:ToolPalm;
-            V at=InView(tools[tool].TransformPoint(grip));
-            // Follow the moving grasp, keeping the other end beyond the lower edge.
-            right.SleeveTo(at,new V(.45f,-.476f,.165f),1.085f);
-        }
+        SeatSleeve(tool);
     }
 
-    static readonly V AxePalm=new(.282f,-.167f,.374f),ToolPalm=new(.047f,-.008f,-.014f);
-    // Panels follow the leather around the heel of the hand. Broken contrasting
-    // stitches and split finger guards remain visible in oblique light.
-    static void HeelPad(Geo g,V origin,V radius,Q turn){
-        V P(float u,float v,float raised=0){
-            float z=-Mathf.Sqrt(Mathf.Max(.035f,1-u*u-v*v));
-            return origin+turn*V.Scale(new V(u,v,z),radius)*(1.015f+raised);
-        }
-        for(int i=0;i<5;i++){
-            float a=i*.221f-.38f,b=a+.221f;
-            float top=i==4?.225f:.343f,bottom=i==0?-.395f:-.487f;
-            V tl=P(a,top),tr=P(b,top),bl=P(a,bottom),br=P(b,bottom);
-            float mid=(a+b)*.5f;
-            V peak=P(mid,-.037f,.041f);
-            g.Tri(tl,tr,peak,"a23914");g.Tri(tr,br,peak,"923116");
-            g.Tri(peak,br,bl,"a53917");g.Tri(peak,bl,tl,"b24114");
-            if(i<4)g.Rod(P(a+.049f,top-.07f,.012f),P(b-.049f,top-.07f,.012f),.00104f,.00104f,"f2ac55",4);
-            if(i<4)g.Rod(P(a+.058f,-.27f,.034f),P(b-.061f,-.27f,.034f),.0025f,.0025f,"723121",4);
-        }
+    // The reticle is a ray from the eye. Keep the rear of the gun under it
+    // and aim the bore at that ray, correcting the small parallax of a near
+    // camera model. Arms, fore-end and ejection port follow the same frame.
+    void LineUp(int slot,float lowering,float kick){
+        var model=tools[slot];
+        var rear=tips[slot];rear.z=0;
+        V anchor=wrists.localPosition+wrists.localRotation*model.localPosition;
+        V target=Z*32f;
+        if(eye&&Physics.Raycast(eye.transform.position,eye.transform.forward,out RaycastHit hit,32,
+            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+            target=Z*Mathf.Max(.93f,hit.distance);
+        target/=root.localScale.z;
+        V boreBase=anchor+rear;
+        Q sight=Q.LookRotation(target-boreBase,Y);
+        // Heel remains level. Breathing and stepping move the cradle, never
+        // independently yaw the barrel across the player's line of sight.
+        float climb=kick*(slot==1?4:slot==2?9:5);
+        var aim=sight*Q.Euler(lowering*19-climb,0,0);
+        wrists.localRotation=aim*Q.Inverse(model.localRotation);
+        wrists.localPosition=boreBase-aim*rear-wrists.localRotation*model.localPosition;
     }
 
     // Work gloves have rolled dark seams, knuckle pads and a reflective cuff.
@@ -193,12 +191,11 @@ public sealed partial class HandArt
     Transform Axe()
     {
         var g=new Geo();
-        V heel=new V(.127f,-.269f,.344f), poll=new V(.565f,.112f,.583f);
+        V heel=axeHeel,poll=axeEye;
         V dir=(poll-heel).normalized;
         V side=V.Cross(dir,V.forward).normalized, face=V.Cross(dir,side);
         g.Rod(heel,poll,.024f,.03f,"ae7040",9);
         g.Rod(heel-dir*.006f,heel+dir*.033f,.027f,.025f,Leather,9);
-        g.Rod(poll-dir*.019f,poll+dir*.008f,.032f,.028f,"da9e5e",9);
         // Long, intermittent grain along the hickory haft.
         for(int i=0;i<7;i++)
         {
@@ -210,92 +207,74 @@ public sealed partial class HandArt
             g.Tri(start,V.Lerp(start,end,.68f)+side*.004f,end,i%3==0?"dda35e":"67402b");
             g.Tri(end,end+side*.004f+dir*.011f,end+dir*.045f,Leather);
         }
-        V palm=AxePalm;
-        V radius=new V(.08f,.072f,.062f);
-        Q turn=Q.Euler(0,0,-38);
-        g.Ball(palm,radius,Grip,10,7,turn);
-        HeelPad(g,palm,radius,turn);
-        for(int i=0;i<4;i++)
-        {
-            V p=V.Lerp(heel,poll,.228f+i*.052f);
-            V a=p+side*.012f+face*.039f;
-            V b=p-side*.047f+face*.018f;
-            Knuckle(g,a,b,.0185f);
-            Capsule(g,b,b-face*.033f+side*.003f,.017f,GloveShade,7);
-        }
-        V thumb=V.Lerp(heel,poll,.424f);
-        Knuckle(g,thumb+side*.049f+face*.046f,thumb-side*.022f+face*.049f,.024f);
-        g.Ball(thumb+side*.032f+face*.032f,new V(.038f,.032f,.037f),Grip);
-        AxeHead(g);
-        tips[0]=new V(.274f,.008f,.509f);
+        // A forged socket and leather collar sit just under the blade.
+        var collar=V.Lerp(heel,poll,.672f);
+        g.Rod(collar,collar+dir*.043f,.0308f,.032f,Leather,10);
+        g.Rod(collar+dir*.008f,collar+dir*.016f,.0314f,.0315f,"c08046",10);
+        g.Rod(collar+dir*.038f,collar+dir*.086f,.0325f,.035f,"3a3336",10);
+        g.Rod(collar+dir*.041f,collar+dir*.046f,.033f,.0335f,"766161",10);
+        tips[0]=AxeHead(g);
         return g.Make(wrists,"No. 9 • Hudson axe");
     }
 
-    static void AxeHead(Geo g)
+    // Head, neck, top wedge and strike point share the same local frame.
+    // The trajectory of the shaft passes through the *eye* in every pose.
+    static V AxeHead(Geo g)
     {
-        // Side silhouette varies in thickness from the polished edge to the hammer poll.
-        // The extra stations around the beard produce a concave lower edge.
-        V[] upper={
-            new V(.301f,.077f,.566f), new V(.319f,.092f,.546f),
-            new V(.377f,.137f,.514f), new V(.451f,.108f,.485f),
-            new V(.508f,.083f,.464f), new V(.534f,.067f,.461f)
-        };
-        V[] lower={
-            new V(.308f,-.059f,.565f),new V(.319f,-.048f,.545f),
-            new V(.374f,-.016f,.515f),new V(.414f,-.01f,.499f),
-            new V(.455f,-.021f,.484f),new V(.478f,-.033f,.483f)
-        };
-        float[] width={.0016f,.027f,.055f,.079f,.084f,.078f};
-        for(int i=0;i<upper.Length;i++)
-        {
-            upper[i]*=.9f;
-            lower[i]*=.9f;
-            if(i>=2) width[i]+=.043f;
+        V shaft=(axeEye-axeHeel).normalized;
+        V across=Q.AngleAxis(25,shaft)*V.Cross(shaft,Z).normalized;
+        V normal=V.Cross(across,shaft).normalized;
+        V hub=axeEye-shaft*.055f;
+        V P(float x,float y,float z)=>hub+across*x+shaft*y+normal*z;
+        // Ruled sections from the sharpened curved edge to the square poll.
+        // Centre sections clear the wood and leave a continuous forged socket.
+        float[] x={-.196f,-.19f,-.168f,-.127f,-.081f,-.048f,-.032f,.032f,.049f,.077f,.084f};
+        float[] top={.078f,.078f,.079f,.074f,.064f,.056f,.053f,.053f,.049f,.047f,.043f};
+        float[] low={-.118f,-.116f,-.097f,-.063f,-.044f,-.042f,-.054f,-.054f,-.044f,-.042f,-.038f};
+        float[] half={.0011f,.002f,.011f,.019f,.027f,.036f,.043f,.043f,.034f,.031f,.027f};
+        string[] pigment={"fff3cc","d6c6a9","635659","a44326","a03c20","783126","ad431f","713328","564b49","97867a"};
+        V Cheek(int section,float t,int side){
+            float bow=4*t*(1-t)*Mathf.Clamp01((-x[section]-.08f)/.1f);
+            return P(x[section]-.014f*bow,Mathf.Lerp(low[section],top[section],t),half[section]*side);
         }
-        string[] paint={"e5cea6","584950","a13d25","ab4223","513e3f"};
-        for(int i=0;i<5;i++)
-        {
-            V a=upper[i],b=upper[i+1],c=lower[i+1],d=lower[i];
-            V du=V.forward*width[i],dv=V.forward*width[i+1];
-            g.Quad(a,b,c,d,paint[i]);
-            g.Quad(a+du,d+du,c+dv,b+dv,"533f42");
-            g.Quad(a,a+du,b+dv,b,i<2?"d1ae8d":"705657");
-            g.Quad(d,c,c+dv,d+du,i==0?Bolt:Coal);
-            V Front(float u,float v)
-            {
-                V p=V.LerpUnclamped(a,b,u),q=V.LerpUnclamped(d,c,u);
-                return V.LerpUnclamped(p,q,v)-V.forward*.0016f;
+        var rng=new System.Random(140);
+        float R()=>(float)rng.NextDouble();
+        const int strips=10;
+        for(int i=0;i<x.Length-1;i++){
+            int next=i+1;
+            foreach(int s in new[]{-1,1}){
+                for(int j=0;j<strips;j++){
+                    float a=j/(float)strips,b=(j+1)/(float)strips;
+                    g.Quad(Cheek(i,a,s),Cheek(i,b,s),Cheek(next,b,s),Cheek(next,a,s),pigment[i]);
+                }
+                V Paint(float a,float b)=>V.Lerp(Cheek(i,b,s),Cheek(next,b,s),a)+normal*(s*.00085f);
+                g.Quad(Paint(0,0),Paint(0,.022f),Paint(1,.022f),Paint(1,0),"34282b");
+                g.Quad(Paint(0,1),Paint(0,.975f),Paint(1,.975f),Paint(1,1),i<3?"f2e2c6":"683b33");
+                int flecks=i==6?34:i==3||i==4?22:8;
+                for(int j=0;j<flecks;j++){
+                    float a=.12f+.72f*R(),b=.05f+.88f*R(),radius=.026f+.094f*R()*R();
+                    string wear=i<2?"958574":j%5==1?"ea9d53":j%4==0?"755958":"502f2b";
+                    g.Tri(Paint(a-radius,b),Paint(a+radius,b-.016f),Paint(a+radius*.52f,b+.043f*R()),wear);
+                }
             }
-            g.Quad(Front(0,0),Front(1,0),Front(1,.018f),Front(0,.018f),i==0?"fff2c7":Ink);
-            g.Quad(Front(0,.973f),Front(1,.973f),Front(1,1),Front(0,1),Ink);
-            // Chipped enamel over bare steel. The patterns live on the blade and
-            // stay attached to it during the full sweep.
-            var rng=new System.Random(i+47);
-            float Next() => (float)rng.NextDouble();
-            for(int j=0;j<24;j++)
-            {
-                float u=.1f+Next()*.78f,v=.1f+Next()*.79f;
-                float r=.023f+Next()*Next()*.138f;
-                string fleck=i==0?"85604a":(i==1?"bd532d":(j%3==0?"ce7250":"534044"));
-                g.Tri(Front(u-r,v+r*.35f),Front(u+r*.27f,v-r*.53f),
-                      Front(u+r,v),fleck);
-                if(j%4==0)
-                    g.Tri(Front(u,v),Front(u+r*.31f,v-.02f),
-                          Front(u+r*.17f,v+r*.75f),fleck);
-            }
-            if(i==2 || i==3)
-            {
-                g.Tri(Front(.08f,.75f),Front(.68f,.18f),Front(.35f,.52f),"eba16b");
-                g.Tri(Front(.14f,.78f),Front(.68f,.29f),Front(.30f,.70f),"623434");
-            }
+            g.Quad(Cheek(i,1,1),Cheek(next,1,1),Cheek(next,1,-1),Cheek(i,1,-1),i<2?"dbd1bc":"574947");
+            g.Quad(Cheek(i,0,-1),Cheek(next,0,-1),Cheek(next,0,1),Cheek(i,0,1),"34282b");
         }
-        g.Quad(upper[5],upper[5]+V.forward*width[5],lower[5]+V.forward*width[5],lower[5],Coal);
-        for(int i=0;i<2;i++)
-        {
-            V p=V.Lerp(upper[4],lower[4],i==0?.24f:.72f)-V.forward*.002f;
-            Screw(g,p,.0074f);
+        foreach(int i in new[]{0,x.Length-1})for(int j=0;j<strips;j++){
+            float a=j/(float)strips,b=(j+1)/(float)strips;
+            g.Quad(Cheek(i,a,1),Cheek(i,b,1),Cheek(i,b,-1),Cheek(i,a,-1),i==0?"fff3ca":"655251");
         }
-        g.Tri(new V(.271f,.039f,.507f),new V(.275f,.025f,.502f),new V(.279f,.059f,.498f),"fff1ce");
+        // Ferrule, pins and the wedge are all centred on the physical eye.
+        g.Rod(P(0,-.077f,0),P(0,-.053f,0),.035f,.039f,"403435",12);
+        g.Rod(P(0,-.074f,0),P(0,-.07f,0),.0365f,.037f,"d39856",12);
+        g.Rod(P(0,.052f,0),P(0,.058f,0),.032f,.031f,"2d2526",10);
+        g.Rod(P(0,.058f,0),P(0,.061f,0),.029f,.028f,"c69250",10);
+        g.Bar(P(0,.062f,-.02f),P(0,.062f,.02f),.005f,.005f,"433337");
+        foreach(int s in new[]{-1,1})foreach(float y in new[]{-.027f,.027f}){
+            g.Rod(P(.004f,y,s*.042f),P(.004f,y,s*.046f),.012f,.011f,"3a282a",10);
+            g.Rod(P(.004f,y,s*.0459f),P(.004f,y,s*.049f),.0085f,.0074f,"99857a",6);
+        }
+        return Cheek(0,.50f,0);
     }
 
     Transform Lamp()
@@ -336,30 +315,13 @@ public sealed partial class HandArt
             g.Rod(d*.14f+V.forward*.092f,d*.196f+V.forward*.205f,.009f,.009f,Leather,6);
         }
         // Raised D-grip and hand wrapped over the top.
-        Press(g,new V(0,.133f,-.071f),new V(.069f,.145f,.052f),.013f,Ink);
-        Press(g,new V(0,.151f,.097f),new V(.069f,.148f,.049f),.013f,Ink);
-        Press(g,new V(0,.213f,.009f),new V(.075f,.058f,.213f),.016f,Leather);
+        Press(g,new V(0,.133f,-.071f),new V(.061f,.17f,.042f),.013f,Ink);
+        Press(g,new V(0,.151f,.097f),new V(.061f,.17f,.042f),.013f,Ink);
+        Press(g,new V(0,.222f,.009f),new V(.075f,.058f,.213f),.016f,Leather);
         Press(g,new V(0,.209f,-.096f),new V(.056f,.036f,.009f),.007f,Safety);
-        V palm=new V(.072f,.208f,-.014f);
-        Sleeve(g,new V(.422f,-.185f,-.173f),palm,1.36f);
-        g.Ball(palm,new V(.085f,.068f,.079f),Grip);
-        for(int i=0;i<4;i++)
-        {
-            V top=new V(-.014f,.259f,.054f-i*.039f);
-            Knuckle(g,top+V.right*.067f,top,.023f);
-            Knuckle(g,top,top+new V(-.031f,-.048f,0),.021f);
-        }
-        Knuckle(g,new V(.059f,.216f,-.082f),new V(.018f,.183f,-.063f),.026f);
-        Sleeve(g,new V(-.222f,-.268f,-.209f),new V(-.061f,-.146f,.017f));
-        g.Ball(new V(-.052f,-.153f,.01f),new V(.105f,.041f,.079f),Grip);
-        for(int i=0;i<4;i++)
-        {
-            V a=new V(-.11f,-.128f,.067f-i*.034f);
-            Knuckle(g,a,a+new V(-.021f,.046f,.008f),.018f);
-        }
         Transform t=g.Make(wrists,"Arc lamp");
-        t.localPosition=new V(.358f,-.195f,.632f);
-        t.localRotation=Q.Euler(-1,-18,-4);
+        t.localPosition=new V(.234f,-.275f,.732f);
+        t.localRotation=Q.identity;
         for(int i=0;i<4;i++)
         {
             var cell=new Geo();
@@ -372,11 +334,8 @@ public sealed partial class HandArt
 
     Transform Tool(int slot)
     {
-        bool gun=slot==2||slot==3;
         var g=new Geo();
         EquipmentModels.Tool(g,slot,true);
-        if(gun)TriggerHand(g);
-        else Glove(g);
         Transform t=g.Make(wrists,EquipmentModels.Names[slot]);
         moving[slot]=EquipmentModels.ActionPart(t,slot);
         tips[slot]=EquipmentModels.Tips[slot];
@@ -384,62 +343,31 @@ public sealed partial class HandArt
         // Each grip has its own resting plane. The sight line clears the screen centre.
         switch(slot){
             case 2:
-                t.localPosition=new V(.263f,-.163f,.453f);
-                t.localRotation=Q.Euler(-5,-21,-9);
+                t.localPosition=new V(.064f,-.219f,.519f);
+                t.localRotation=Q.identity;
                 break;
             case 3:
-                t.localPosition=new V(.232f,-.188f,.491f);
-                t.localRotation=Q.Euler(-5.3f,-11.8f,2);
+                t.localPosition=new V(.072f,-.241f,.564f);
+                t.localRotation=Q.identity;
                 break;
             case 4:
-                t.localPosition=new V(.339f,-.202f,.47f);
-                t.localRotation=Q.Euler(14,25,-8);
+                t.localPosition=new V(.305f,-.205f,.506f);
+                t.localRotation=Q.Euler(14,6,-6);
                 break;
             case 5:
-                t.localPosition=new V(.278f,-.176f,.441f);
-                t.localRotation=Q.Euler(17,27,-18);
+                t.localPosition=new V(.254f,-.197f,.471f);
+                t.localRotation=Q.Euler(20,6,-9);
                 break;
             case 6:
-                t.localPosition=new V(.279f,-.181f,.489f);
-                t.localRotation=Q.Euler(24,1,-22);
+                t.localPosition=new V(.236f,-.18f,.54f);
+                t.localRotation=Q.Euler(24,0,-10);
                 break;
             default:
-                t.localPosition=new V(.283f,-.195f,.466f);
-                t.localRotation=Q.Euler(17,22,10);
+                t.localPosition=new V(.251f,-.194f,.486f);
+                t.localRotation=Q.Euler(19,5,0);
                 break;
         }
         return t;
-    }
-
-    static void Glove(Geo g)
-    {
-        V palm=ToolPalm;
-        V radius=new V(.064f,.084f,.064f);
-        g.Ball(palm,radius,Grip,9,6);
-        HeelPad(g,palm,radius,Q.identity);
-        for(int i=0;i<4;i++)
-        {
-            V a=new V(.012f,.042f-i*.035f,-.048f);
-            V b=a+new V(-.052f,.009f,.018f);
-            Knuckle(g,a,b,.018f);
-            Capsule(g,b,b+Z*.048f,.017f,GloveShade,7);
-        }
-        Knuckle(g,palm+new V(.011f,.027f,-.033f),new V(.009f,.067f,-.049f),.024f);
-        Knuckle(g,new V(.009f,.067f,-.049f),new V(-.036f,.065f,-.019f),.021f);
-    }
-
-    static void TriggerHand(Geo g)
-    {
-        V right=new V(.038f,-.101f,-.049f);
-        g.Ball(right,new V(.072f,.074f,.069f),Grip);
-        HeelPad(g,right,new V(.072f,.074f,.069f),Q.identity);
-        for(int j=0;j<3;j++)
-        {
-            V a=new V(.037f,-.097f-.025f*j,.013f-j*.012f);
-            Knuckle(g,a,a+new V(-.076f,.003f,.006f),.016f);
-        }
-        Knuckle(g,right+new V(.027f,.03f,.036f),new V(.017f,-.071f,.054f),.018f);
-        Knuckle(g,right+new V(-.018f,.033f,-.038f),new V(-.048f,-.027f,-.071f),.023f);
     }
 
     static V SupportPalm(int slot)=>slot==2?new V(-.049f,-.096f,.308f):new V(-.044f,-.073f,.265f);

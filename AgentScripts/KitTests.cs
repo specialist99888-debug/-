@@ -14,6 +14,11 @@ public static class KitTests
         var art=(HandArt)typeof(Shift).GetField("hands",Hidden).GetValue(shift);
         var lens=shift.eye.transform;
         var tools=(Transform[])typeof(HandArt).GetField("tools",Hidden).GetValue(art);
+        var hands=(Transform[])typeof(HandArt).GetField("grasp",Hidden).GetValue(art);
+        var sockets=(V[])typeof(HandArt).GetField("sleeveSocket",Hidden).GetValue(art);
+        var right=typeof(HandArt).GetField("right",Hidden).GetValue(art);
+        var arm=(Transform)right.GetType().GetField("sleeve").GetValue(right);
+        var palm=(Transform)right.GetType().GetField("palm").GetValue(right);
         int checks=0;
         void Require(bool good,string message){
             if(!good)throw new Exception(message);
@@ -35,6 +40,21 @@ public static class KitTests
         for(int slot=0;slot<8;slot++){
             art.Pose(.3f,0,slot,0,false,p);
             for(int i=0;i<8;i++)Require(art.Showing(i)==(i==slot)&&tools[i].gameObject.activeSelf==(i==slot),"Change slot "+slot);
+            for(int j=0;j<9;j++){
+                art.Pose(.3f+j*.14f,.8f,slot,j/8f,false,p);
+                Require(hands[slot].parent==tools[slot]&&hands[slot].gameObject.activeInHierarchy&&!palm.gameObject.activeSelf,"Duplicate holding hand");
+                Require(arm.gameObject.activeSelf&&V.Distance(arm.TransformPoint(V.forward),tools[slot].TransformPoint(sockets[slot]))<.00015f,"Separated sleeve socket");
+            }
+            if(slot>=1&&slot<=3){
+                for(int k=0;k<8;k++){
+                    typeof(HandArt).GetField("swap",Hidden).SetValue(art,0f);
+                    art.Pose(.3f+k,.8f,slot,0,false,p);
+                    float reach=Physics.Raycast(lens.position,lens.forward,out RaycastHit hit,32,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)?Mathf.Max(.93f,hit.distance):32;
+                    var aim=lens.position+lens.forward*reach;
+                    Require(V.Angle(aim-art.Muzzle,tools[slot].forward)<.045f,"Bore missed reticle "+slot);
+                    Require(Mathf.Abs(V.Dot(lens.up,tools[slot].right))<.001f,"Unwanted cant "+slot);
+                }
+            }
             foreach(Contract.Gesture gesture in Enum.GetValues(typeof(Contract.Gesture))){
                 if(gesture==Contract.Gesture.Idle)continue;
                 art.Pose(1,0,slot,0,false,p,new Contract.HandPose(gesture,.53f));

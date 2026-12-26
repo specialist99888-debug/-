@@ -88,7 +88,7 @@ public sealed partial class HandArt
 
     void FirearmPose(int slot,Contract.Crew actor){
         if(slot!=2&&slot!=3){
-            right.Show(false,slot!=1);left.Show(false,false);return;
+            right.Show(false,true);left.Show(false,false);return;
         }
         var tool=tools[slot];
         var part=moving[slot];
@@ -123,8 +123,6 @@ public sealed partial class HandArt
         }
         wrists.localRotation=rotation*Q.Inverse(tool.localRotation);
         wrists.localPosition=anchor-wrists.localRotation*tool.localPosition;
-        right.Show(false,true);
-        right.SleeveTo(InView(tool.TransformPoint(new V(.054f,-.121f,-.086f))),new V(.51f,-.43f,.208f));
         V hand=SupportPalm(slot);
         Q fingers=Q.Euler(0,83,159);
         float grip=.72f,pinch=.48f;
