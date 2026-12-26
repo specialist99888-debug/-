@@ -105,7 +105,7 @@ public sealed partial class Shift
         GUI.matrix=mat;
         y+=362;
         if(mode==ScreenMode.Waiting){
-            Label(x,y,550,60,"Поиск бригады…",27,Snow);if(Btn(x,y+92,360,57,"Отменить"))Home();return;
+            Label(x,y,590,60,net?.Opening==true?"Устанавливаем прямую связь…":"Поиск бригады…",27,Snow);if(Btn(x,y+92,360,57,"Отменить"))Home();return;
         }
         {
             Label(x,y-8,612,38,"Три смены. Запустите три объекта и погасите долг.",21,Snow);

@@ -37,7 +37,11 @@ public sealed partial class FishSession : IDisposable
     RoomEnvelope room;
     float deadline,lastFrame;
     uint frame;
-    bool closed;
+    InternetRoom internet;
+    bool closed,joinedLocalBridge,roomOpened;
+    public bool Online=>internet!=null;
+    public bool Opening=>Online&&internet.Port==0;
+    public bool Reconnecting=>Opening&&roomOpened;
     string alias;
     static float Now=>Time.realtimeSinceStartup;
     void Fail(string reason){if(!closed&&string.IsNullOrEmpty(Error))Error=reason;}
@@ -73,13 +77,24 @@ public sealed partial class FishSession : IDisposable
             ushort port=address.port;
             Endpoint=(address.viaRelay?"@":"")+dest+":"+port;
             Invitation=Endpoint+"#"+room.Name;
+            if(address.online){
+                Endpoint="Интернет";
+                Invitation=CrewAddress.OnlinePrefix+room.Name;
+                if(host){
+                    using var socket=Pipe();
+                    port=(ushort)((System.Net.IPEndPoint)socket.LocalEndPoint).Port;
+                }
+                else port=0;
+                deadline=Now+33;
+                internet=new InternetRoom(Application.streamingAssetsPath,port,room.Name);
+            }
             if(address.viaRelay){
                 if(!Bridge(host,address,room.Route,ref dest,ref port))return false;
             }
             if(host){
-                tug.SetServerBindAddress(Application.isBatchMode||address.viaRelay?"127.0.0.1":"0.0.0.0",IPAddressType.IPv4);
+                tug.SetServerBindAddress(Application.isBatchMode||address.online||address.viaRelay?"127.0.0.1":"0.0.0.0",IPAddressType.IPv4);
                 if(!server.StartConnection(port)){Fail("Не удалось открыть UDP-порт "+port);return false;}
-            }else if(!client.StartConnection(dest,port)){Fail("Не удалось открыть подключение.");return false;}
+            }else if(!address.online&&!client.StartConnection(dest,port)){Fail("Не удалось открыть подключение.");return false;}
             return true;
         }catch(Exception e){
             Debug.LogError("FishNet • "+e.GetType().Name+" "+e.Message);
@@ -87,6 +102,7 @@ public sealed partial class FishSession : IDisposable
         }
     }
 
+    public bool HostInternet(string name)=>Open(CrewAddress.Internet(),name,true);
     public bool Host(string name,string address=null){
         if(string.IsNullOrWhiteSpace(address))address=Application.isBatchMode?"127.0.0.1":ResinNet.LocalIP();
         if(!CrewAddress.Parse(address,false,out var entry)){Fail("Укажите адрес и UDP-порт ведущего.");return false;}
@@ -212,6 +228,17 @@ public sealed partial class FishSession : IDisposable
     }
     public void Poll(){
         if(closed)return;
+        if(internet!=null){
+            if(internet.Failed){Fail(internet.Failure);return;}
+            ushort port=internet.Port;
+            if(port!=0){
+                roomOpened=true;
+                if(!IsHost&&!joinedLocalBridge){
+                    joinedLocalBridge=true;deadline=Now+12;
+                    if(!manager.ClientManager.StartConnection("127.0.0.1",port)){Fail("Ошибка сетевого подключения к комнате.");return;}
+                }
+            }else if(!roomOpened&&Now>deadline){Fail("Нет ответа от комнаты. Проверьте интернет или выберите LAN.");return;}
+        }
         if(!Ready&&Now>deadline)Fail("Время ожидания истекло. Проверьте приглашение.");
         if(!IsHost&&Ready&&Now-lastFrame>13)Fail("Слишком долго нет данных от ведущего.");
         if(IsHost&&Ready){
@@ -242,7 +269,7 @@ public sealed partial class FishSession : IDisposable
         }
         if(owner)UnityEngine.Object.Destroy(owner);
         if(gate){gate.room=null;gate.Reserve=null;gate.Reject=null;}
-        room?.Dispose();CloseBridge();
+        internet?.Dispose();internet=null;room?.Dispose();CloseBridge();
         Received=null;Heard=null;Disconnected=null;Connected=null;Stalled=null;
     }
 }

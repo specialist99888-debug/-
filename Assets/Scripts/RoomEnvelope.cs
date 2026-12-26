@@ -85,23 +85,33 @@ public readonly struct CrewAddress
     public const ushort Direct=37117, Relay=37118;
     public readonly string host,code;
     public readonly ushort port;
-    public readonly bool viaRelay;
-    CrewAddress(string hostname,ushort number,string token,bool relay){
-        host=hostname;port=number;code=token;viaRelay=relay;
+    public const string OnlinePrefix="BR17-";
+    public readonly bool viaRelay,online;
+    CrewAddress(string hostname,ushort number,string token,bool relay,bool internet=false){
+        host=hostname;port=number;code=token;viaRelay=relay;online=internet;
+    }
+    internal static CrewAddress Internet(string token=null)=>new("",0,token,false,true);
+    static bool Token(string code){
+        if(code.Length!=22)return false;
+        foreach(char c in code)if(c!='_'&&c!='-'&&(c>127||!char.IsLetterOrDigit(c)))return false;
+        return true;
     }
     public static bool Parse(string address,bool join,out CrewAddress result){
         result=default;
         if(string.IsNullOrWhiteSpace(address)||address.Length>210)return false;
-        var pieces=address.Trim().Split('#');
+        address=address.Trim();
+        if(address.StartsWith(OnlinePrefix,StringComparison.OrdinalIgnoreCase)){
+            var id=address.Substring(OnlinePrefix.Length);
+            if(!join||!Token(id))return false;
+            result=Internet(id);return true;
+        }
+        var pieces=address.Split('#');
         if(pieces.Length!=(join?2:1))return false;
         var who=pieces[0].Trim();
         bool relay=who.StartsWith("@",StringComparison.Ordinal);
         if(relay)who=who.Substring(1);
         string code=join?pieces[1].Trim():null;
-        if(join){
-            if(code.Length!=22)return false;
-            foreach(char c in code)if(c!='_'&&c!='-'&&(c>127||!char.IsLetterOrDigit(c)))return false;
-        }
+        if(join&&!Token(code))return false;
         var segments=who.Split(':');
         ushort port=relay?Relay:Direct;
         if(segments.Length>2||segments.Length==2&&(!ushort.TryParse(segments[1],out port)||port==0))return false;
@@ -113,10 +123,10 @@ public readonly struct CrewAddress
     // can therefore use a different local IPv4, retaining its original port and key.
     public static bool ForAdapter(string invitation,string ip,out string alternate){
         alternate=null;
-        if(!Parse(invitation,true,out var entry)||entry.viaRelay)return false;
+        if(!Parse(invitation,true,out var entry)||entry.online||entry.viaRelay)return false;
         if(string.IsNullOrEmpty(ip)||Uri.CheckHostName(ip)!=UriHostNameType.IPv4||ip==entry.host)return false;
         alternate=new CrewAddress(ip,entry.port,entry.code,false).ToString();
         return true;
     }
-    public override string ToString()=>(viaRelay?"@":"")+host+":"+port+(code!=null?"#"+code:"");
+    public override string ToString()=>online?OnlinePrefix+code:(viaRelay?"@":"")+host+":"+port+(code!=null?"#"+code:"");
 }

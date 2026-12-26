@@ -104,8 +104,9 @@ public sealed partial class Shift : MonoBehaviour
     void Save()
     {
         if(Application.isBatchMode)return;
-        PlayerPrefs.SetString("Worker",alias);PlayerPrefs.SetString("DirectHost",publicEndpoint.Split('#')[0]);
-        PlayerPrefs.SetString("RelayHost",relayHost.Split('#')[0]);
+        PlayerPrefs.SetString("Worker",alias);
+        PlayerPrefs.SetString("DirectHost",publicEndpoint.Trim().StartsWith(CrewAddress.OnlinePrefix,StringComparison.OrdinalIgnoreCase)?"":publicEndpoint.Split('#')[0]);
+        PlayerPrefs.SetString("RelayHost",relayHost.Trim().StartsWith(CrewAddress.OnlinePrefix,StringComparison.OrdinalIgnoreCase)?"":relayHost.Split('#')[0]);
         PlayerPrefs.SetFloat("Mouse",sensitivity);PlayerPrefs.SetFloat("Mix",volume);
         PlayerPrefs.Save();
     }
@@ -146,10 +147,10 @@ public sealed partial class Shift : MonoBehaviour
             net.Disconnected=id=>{if(net.IsHost){voice?.Left(id);game.Remove(id);}};
             net.Received=Receive;
             if(kind==2){if(!net.Join(addr,alias)){Home(net.Error);return;}Show(ScreenMode.Waiting);return;}
-            if(!net.Host(alias,kind==3?"@"+relayHost.Trim().TrimStart('@'):publicEndpoint.Trim().TrimStart('@'))){Home(net.Error);return;}
+            if(!(kind==4?net.HostInternet(alias):net.Host(alias,kind==3?"@"+relayHost.Trim().TrimStart('@'):publicEndpoint.Trim().TrimStart('@')))){Home(net.Error);return;}
         }
         game.Add(0,ResinNet.CleanName(alias));
-        game.gathering=kind==1||kind==3;
+        game.gathering=kind==1||kind==3||kind==4;
         Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
         sound.Play("dawn");
     }

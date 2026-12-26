@@ -25,6 +25,11 @@ public static class SpeechTests
         Check(!CrewAddress.ForAdapter(example,"192.168.10.8",out _),"same interface");
         Check(!CrewAddress.ForAdapter(example,null,out _),"missing adapter");
         Check(!CrewAddress.ForAdapter(example,"bad#value",out _),"invalid IP");
+        const string internet="BR17-abcdefghijklmnopqrstuv";
+        Check(CrewAddress.Parse(internet,true,out var room)&&room.online&&!room.viaRelay&&room.ToString()==internet,"internet invitation");
+        Check(!CrewAddress.Parse(internet,false,out _)&&!CrewAddress.Parse("BR17-short",true,out _),"reject broken cloud codes");
+        Check(!CrewAddress.ForAdapter(internet,"192.0.2.10",out _),"online invite never discloses a private endpoint");
+        Check(!CrewAddress.Parse(internet+"#abcdefghijklmnopqrstuv",true,out _),"no nested address in a code");
         using var encoder=new SpeechCodec();
         using var decoder=new SpeechCodec();
         var source=new float[SpeechCodec.Samples];

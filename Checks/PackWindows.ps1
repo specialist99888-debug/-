@@ -10,14 +10,17 @@ $guide | Set-Content -LiteralPath "$folder/Как играть.txt" -Encoding ut
 Copy-Item -LiteralPath "$root/Docs/AudioCredits.md" -Destination "$folder/AudioCredits.md"
 $licenseDir=Join-Path $folder 'Licenses'
 [IO.Directory]::CreateDirectory($licenseDir)|Out-Null
-foreach($file in 'Opus.txt','Libsodium.txt','FishNet.md','FishNet-Third-Party.md'){
+foreach($file in 'Opus.txt','ResinOnline.txt','Libsodium.txt','FishNet.md','FishNet-Third-Party.md'){
     Copy-Item -LiteralPath "$root/Docs/Licenses/$file" -Destination $licenseDir
 }
 foreach($file in 'opus.dll','libsodium.dll'){
     $binary=Join-Path $folder "BlackResin_Data/Plugins/x86_64/$file"
     if((Get-FileHash -LiteralPath $binary).Hash -ne (Get-FileHash -LiteralPath "$root/Assets/Plugins/x86_64/$file").Hash){throw "Missing or changed $file"}
 }
-if((Get-FileHash "$folder/BlackResin_Data/StreamingAssets/ResinMic.exe").Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/ResinMic.exe").Hash){throw 'Missing or changed microphone helper'}
+foreach($helper in 'ResinMic.exe','ResinOnline.exe'){
+    $binary=Join-Path $folder "BlackResin_Data/StreamingAssets/$helper"
+    if((Get-FileHash $binary).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$helper").Hash){throw "Missing or changed $helper"}
+}
 $items=@("AudioCredits.md","Licenses","FishNet.SDK.Id","BlackResin.exe","UnityPlayer.dll","UnityCrashHandler64.exe","BlackResin_Data","D3D12","MonoBleedingEdge","Как играть.txt")
 $archive=Join-Path $root 'Builds/BlackResin-Windows-0.4.2.zip'
 $files=@(foreach($name in $items){

@@ -1,12 +1,13 @@
 [CmdletBinding()]
-param([ValidateRange(2,6)][int]$Players=2,[switch]$MicStall,[switch]$Relay,[switch]$Reject,[switch]$Cycle,[string]$GatewayPath="")
+param([ValidateRange(2,6)][int]$Players=2,[switch]$Online,[switch]$MicStall,[switch]$Relay,[switch]$Reject,[switch]$Cycle,[string]$GatewayPath="")
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
 if($Cycle -and $Players -ne 6){throw 'Use -Players 6 to test a full room'}
 $render='-nographics -noaudio'
 $testCycle=if($Cycle){'yes'}else{'no'}
-$via=if($Relay){'relay'}else{'direct'}
+if($Online -and $Relay){throw 'Use one transport per test'}
+$via=if($Online){'online'}elseif($Relay){'relay'}else{'direct'}
 $logDir=(New-Item -ItemType Directory -Path "$root/Logs/Probe-$via-$((Get-Date).ToString('HHmmssfff'))").FullName
 $port=Get-Random -Minimum 38120 -Maximum 48100
 $micMode=if($MicStall){'synthetic'}else{'normal'}
@@ -36,10 +37,10 @@ try {
         $jobs.Add($proxy)
     }
     $server=Start-ResinProbe 'host'
-    Wait-ProbeFlag 'invite' $server 25
+    Wait-ProbeFlag 'invite' $server 35
     if($Reject){
         $invalid=Start-ResinProbe 'reject'
-        Wait-ProbeFlag 'reject.result' $invalid 17
+        Wait-ProbeFlag 'reject.result' $invalid 38
         $invalid.WaitForExit(3000)|Out-Null
         $msg=Get-Content -LiteralPath "$logDir/reject.result"
         Write-Output $msg
@@ -51,9 +52,9 @@ try {
         Start-Sleep -Milliseconds 290
     }
     if($Cycle){
-        Wait-ProbeFlag 'full' $server 18
+        Wait-ProbeFlag 'full' $server 38
         $extra=Start-ResinProbe 'extra'
-        Wait-ProbeFlag 'extra.result' $extra 14
+        Wait-ProbeFlag 'extra.result' $extra 33
         $extra.WaitForExit(3000)|Out-Null
         $msg=Get-Content -LiteralPath "$logDir/extra.result"
         Write-Output $msg
@@ -64,7 +65,7 @@ try {
         Start-Sleep -Milliseconds 300
         $results=@(Get-ChildItem "$logDir/*.result" | Where-Object {$_.BaseName -notin 'reject','extra'} | Get-Content)
         if($results -match '^FAIL'){break}
-    }while(($results.Count -lt $Players) -and $watch.Elapsed.TotalSeconds -lt 51)
+    }while(($results.Count -lt $Players) -and $watch.Elapsed.TotalSeconds -lt 92)
     if($Cycle){(Select-String -Path "$logDir/host.log" -Pattern "REJOINED").Line}
     $results
     if($results.Count -ne $Players -or $results -match '^FAIL'){throw "FishNet test failed in $logDir"}

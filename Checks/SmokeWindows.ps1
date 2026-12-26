@@ -10,7 +10,7 @@ Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
 try{
     $types=@($asm.MainModule.Types)
-    foreach($type in 'FishSession','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
+    foreach($type in 'FishSession','InternetRoom','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview|Reel|FilmTick)')
@@ -22,8 +22,10 @@ try{
 foreach($lib in 'Opus','libsodium'){
     if(!(Test-Path -LiteralPath "$data/Plugins/x86_64/$lib.dll")){throw "Missing $lib"}
 }
-$helper=Join-Path $data 'StreamingAssets/ResinMic.exe'
-if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/ResinMic.exe").Hash){throw 'Microphone helper mismatch'}
+foreach($name in 'ResinMic.exe','ResinOnline.exe'){
+    $helper=Join-Path $data "StreamingAssets/$name"
+    if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$name").Hash){throw "Missing or changed $name"}
+}
 $log=Join-Path $root "Logs/Smoke042-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru

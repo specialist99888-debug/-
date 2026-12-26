@@ -32,7 +32,7 @@ public sealed partial class FishSession
     int relayPort;
     bool accepted;
     public bool ThroughRelay=>relay!=null;
-    public bool RelayReady=>relay==null||accepted;
+    public bool RelayReady=>!Opening&&(relay==null||accepted);
     static Socket Pipe(){
         var s=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp);
         s.Bind(new IPEndPoint(IPAddress.Loopback,0));s.Blocking=false;return s;

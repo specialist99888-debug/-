@@ -2,7 +2,7 @@ using UnityEngine;
 
 public sealed partial class Shift
 {
-    int connectionTab;
+    int connectionTab=3;
     float copiedUntil;
     bool alternateCopied;
     void ConnectMenu(){
@@ -17,14 +17,26 @@ public sealed partial class Shift
                 connectionTab=id;GUI.FocusControl(null);error="";
             }
         }
-        Tab(0,0,222,"Создать бригаду");
-        Tab(1,234,217,"Ретранслятор");
-        Tab(2,463,267,"По приглашению");
+        Tab(3,0,167,"Интернет");
+        Tab(0,176,174,"LAN / Radmin");
+        Tab(1,359,162,"Сервер");
+        Tab(2,530,200,"По приглашению");
+        if(connectionTab==3){
+            Label(x,y+326,730,40,"ЗАКРЫТАЯ КОМНАТА    /    ДО 6 ИГРОКОВ",18,Gold);
+            Label(x,y+372,730,38,"1    Создайте комнату и скопируйте код в лобби.",21,Snow);
+            Label(x,y+414,730,38,"2    Друзья выберут «По приглашению» и вставят код.",21,Snow);
+            Label(x,y+465,730,32,"PeerServer Cloud связывает игроков. Компьютер ведущего ведёт смену.",17,Dim);
+            Label(x,y+498,730,32,"Прямой UDP    •    Участники видят сетевые адреса друг друга.",17,Dim);
+            if(Btn(x,y+580,465,60,"Создать комнату",true,"ПО КОДУ")){StartContract(4);return;}
+            if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
+            Label(x,y+660,730,29,"Если не получается войти, выберите LAN / Radmin или свой сервер.",16,Dim);
+            return;
+        }
         bool guest=connectionTab==2,proxy=connectionTab==1;
         string vpn=guest||proxy?null:ResinNet.RadminIP();
-        string first=guest?"Вставьте всю строку приглашения, которую прислал ведущий.":
+        string first=guest?"Вставьте код комнаты или полное приглашение ведущего.":
             proxy?"Если ведущий за NAT, всем достаточно одного сервера ResinRelay.":vpn!=null?"Выберите сеть, в которой вы видите друг друга.":"В одной сети оставьте поле пустым. Игра подставит "+ResinNet.LocalIP()+".";
-        string second=guest?"Она содержит адрес и секретный код вашей бригады.":
+        string second=guest?"Код BR17 открывает интернет-комнату. Для LAN нужен адрес с кодом.":
             proxy?"Укажите адрес запущенного сервера. Стандартный порт UDP 37118.":"Для интернета укажите доступный извне адрес и откройте UDP 37117.";
         Label(x,y+331,730,33,first,19,Snow);
         if(vpn==null)Label(x,y+366,730,32,second,18,Dim);
@@ -52,7 +64,7 @@ public sealed partial class Shift
         bool valid=!proxy&&!guest&&string.IsNullOrWhiteSpace(dest)||
             CrewAddress.Parse(dest,guest,out var entry)&&(guest||entry.viaRelay==proxy);
         string hint=valid?guest?"Приглашение распознано":"В лобби вы сможете скопировать приглашение.":
-            guest?"Формат   адрес:порт#код":proxy?"Например   relay.example.org:37118":"Укажите IPv4 или имя узла и порт.";
+            guest?"Ожидается код BR17 или адрес с кодом бригады":proxy?"Например   relay.example.org:37118":"Укажите IPv4 или имя узла и порт.";
         if(error!=""&&!valid)hint=error;
         Label(x,y+519,730,33,hint,17,valid?Teal:Dim);
         if(Btn(x,y+580,465,60,guest?"Подключиться":"Создать бригаду",valid,"",valid)){StartContract(guest?2:proxy?3:1);return;}
@@ -63,11 +75,11 @@ public sealed partial class Shift
         bool ready=net.Ready&&net.RelayReady;
         bool copied=Time.unscaledTime<copiedUntil;
         string alt=null;
-        bool two=ready&&!net.ThroughRelay&&CrewAddress.ForAdapter(net.Invitation,ResinNet.RadminIP(),out alt);
+        bool two=ready&&!net.Online&&!net.ThroughRelay&&CrewAddress.ForAdapter(net.Invitation,ResinNet.RadminIP(),out alt);
         float other=two?(width>520?264:157):0;
-        string label=two&&width<=520?"Приглашение":"Скопировать приглашение";
+        string label=net.Online?"Скопировать код комнаты":two&&width<=520?"Приглашение":"Скопировать приглашение";
         if(Btn(x,y,width-(two?other+12:0),height,ready?copied&&!alternateCopied?"Скопировано":label:
-            net.ThroughRelay?"Подключение к ретранслятору…":"Открываем порт…",false,"",ready)){
+            net.Online?net.Reconnecting?"Возвращаем связь с сервисом…":"Создаём комнату…":net.ThroughRelay?"Подключение к ретранслятору…":"Открываем порт…",false,"",ready)){
             GUIUtility.systemCopyBuffer=net.Invitation;alternateCopied=false;copiedUntil=Time.unscaledTime+2.8f;
         }
         if(two&&Btn(x+width-other,y,other,height,copied&&alternateCopied?"Скопировано":
@@ -80,7 +92,7 @@ public sealed partial class Shift
         Shade(x,y,752,822);x+=45;
         Brand(x,y+31);
         Label(x,y+70,660,69,"СБОР БРИГАДЫ",52,Snow,0,true);
-        Label(x,y+141,662,36,(net.ThroughRelay?"Ретранслятор   ":"Прямое соединение   ")+net.Endpoint.TrimStart('@')+
+        Label(x,y+141,662,36,(net.Online?"Интернет    /    По коду":(net.ThroughRelay?"Ретранслятор   ":"Прямое соединение   ")+net.Endpoint.TrimStart('@'))+
             (client?"   /   "+net.Ping+" мс":""),19,Teal);
         if(net.IsHost)InviteButton(x,y+196,662,50);
         else Label(x,y+196,662,50,"Смена начнётся по команде ведущего",20,Snow);
@@ -98,7 +110,7 @@ public sealed partial class Shift
         else Label(x,y+567,662,43,"Общий долг   "+game.target+" кр.     /     3 смены",21,Snow);
         VoiceButton(x,y+627,662,47);
         if(net.IsHost){
-            bool ready=net.Ready&&net.RelayReady;
+            bool ready=net.Ready&&(net.RelayReady||net.Reconnecting&&net.HasGuests);
             if(Btn(x,y+711,406,60,"Начать смену",ready,"",ready)){
                 game.gathering=false;sendAt=0;Show(ScreenMode.Play);sound.Play("dawn");
             }

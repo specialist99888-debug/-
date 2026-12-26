@@ -10,7 +10,7 @@ public sealed partial class Shift
     bool haulStage,hostLift,leadLift,leadSignal,sawPair,sawCall,handedOff,leadSettled;
     int micPhase,blockedTicks;
     float micWait;
-    bool micTest;
+    bool micTest,probeOnline;
     string probeDir,probeRole;
     bool probing,probeDone,probeRelay,probeShot,probeReload;
     int probeCount;
@@ -31,13 +31,14 @@ public sealed partial class Shift
         AudioListener.volume=0;
         VoiceOutput.renderTest=micTest;
         probeRelay=Option("-via")=="relay";
+        probeOnline=Option("-via")=="online";
         probeCount=int.Parse(Option("-players"));cycle=Option("-cycle")=="yes";
         alias="Проверка "+probeRole;
         publicEndpoint="127.0.0.1:"+Option("-qaPort");
         relayHost=publicEndpoint;
         if(probeRole=="host"){
-            StartContract(probeRelay?3:1);
-            if(!probeRelay&&net!=null){
+            StartContract(probeOnline?4:probeRelay?3:1);
+            if(!probeOnline&&!probeRelay&&net!=null){
                 // Validate address selection without logging IPs or opening a second socket.
                 string ip=ResinNet.RadminIP();
                 if(ip!=null&&(!CrewAddress.ForAdapter(net.Invitation,ip,out var other)||
@@ -50,7 +51,9 @@ public sealed partial class Shift
         }
         else {
             addr=File.ReadAllText(ProbePath("invite"));
-            if(!addr.StartsWith((probeRelay?"@":"")+"127.0.0.1:")){ProbeEnd(false,"local test only");return true;}
+            if(!(probeOnline?CrewAddress.Parse(addr,true,out var entry)&&entry.online:addr.StartsWith((probeRelay?"@":"")+"127.0.0.1:"))){
+                ProbeEnd(false,"unexpected probe route");return true;
+            }
             if(probeRole=="reject")addr=addr.Substring(0,addr.Length-1)+(addr.EndsWith("A")?"B":"A");
             StartContract(2);
         }
@@ -84,7 +87,7 @@ public sealed partial class Shift
                 probeRole=="extra"&&error.Contains("уже заполнена");
             ProbeEnd(rejected,error);return;
         }
-        if(now-probeStart>45){
+        if(now-probeStart>(probeOnline?90:45)){
             ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails} haul={haulStage} lead={game?.freight.lead} pair={sawPair} point={game?.freight.centre}");return;
         }
         if(!net.Ready||!net.RelayReady)return;
