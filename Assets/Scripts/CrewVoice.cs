@@ -93,9 +93,15 @@ public sealed partial class CrewVoice : IDisposable
         Erase(slot);lines[slot].Clear();muted[slot]=false;roster[slot]=null;
     }
     public void Tick(bool controls){
-        if(!net.Ready||local<0||world.crew[local]==null)return;
+        if(!net.Ready||local<0||world.crew[local]==null){
+            if(mic!=null||Selecting)StopCapture();
+            return;
+        }
         float now=Time.realtimeSinceStartup;
         try{
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+            if(probeMic==null)
+#endif
             Capture(controls&&world.live&&Application.isFocused&&!Application.isBatchMode,now);
             for(int i=0;i<N;i++){
                 var p=world.crew[i];

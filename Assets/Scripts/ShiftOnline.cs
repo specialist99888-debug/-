@@ -89,9 +89,13 @@ public sealed partial class Shift
             RectFill(x,v,662,41,Panel,5);
             var member=game.crew[i];
             Label(x+16,v,451,41,"0"+(i+1)+"     "+(member?.name??"Свободно"),19,member==null?Dim:Snow);
-            Label(x+470,v,172,41,i==0?"ВЕДУЩИЙ":i==local?"ВЫ":"",16,Gold,2);
+            if(member!=null&&voice?.Speaking(i)==true)VoiceMeter(x+458,v+11,i);
+            Label(x+503,v,139,41,i==0?"ВЕДУЩИЙ":i==local?"ВЫ":"",16,Gold,2);
         }
-        Label(x,y+567,662,43,"Общий долг   "+game.target+" кр.     /     3 смены",21,Snow);
+        if(voice!=null&&voice.Problem!="")Label(x,y+567,662,43,voice.Problem,18,Coral);
+        else if(voice?.Starting==true)Label(x,y+567,662,43,"Подключаю микрофон…",20,Gold);
+        else if(voice?.Capturing==true)Label(x,y+567,662,43,"Говорю   /   слышит вся бригада",20,Teal);
+        else Label(x,y+567,662,43,"Общий долг   "+game.target+" кр.     /     3 смены",21,Snow);
         VoiceButton(x,y+627,662,47);
         if(net.IsHost){
             bool ready=net.Ready&&net.RelayReady;

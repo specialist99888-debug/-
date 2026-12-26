@@ -7,9 +7,11 @@ using Op=Contract.ActionId;
 public sealed partial class Shift
 {
     bool probeRevoke,heardVoice,heardEcho;
-    int frameOut;
     bool haulStage,hostLift,leadLift,leadSignal,sawPair,sawCall,handedOff,leadSettled;
-    readonly float[] tone=new float[SpeechCodec.Samples];
+    int micPhase,blockedTicks;
+    float micWait;
+    bool micTest;
+    int renderedSamples, audible;
     string probeDir,probeRole;
     bool probing,probeDone,probeRelay,probeShot,probeReload;
     int probeCount;
@@ -26,6 +28,14 @@ public sealed partial class Shift
         probeRole=Option("-resinProbe");probeDir=Option("-qaDir");
         if(!Application.isBatchMode||probeRole==""||!Directory.Exists(probeDir))return false;
         probing=true;probeStart=Time.realtimeSinceStartup;
+        micTest=Option("-micProbe")=="synthetic";
+        if(micTest){
+            Time.captureFramerate=30;
+            AudioListener.volume=0;
+            VoiceOutput.renderTest=AudioSettings.speakerMode==AudioSpeakerMode.Stereo&&AudioRenderer.Start();
+            if(!VoiceOutput.renderTest){ProbeEnd(false,"offline DSP unavailable");return true;}
+            AudioListener.volume=.8f;
+        }
         probeRelay=Option("-via")=="relay";
         probeCount=int.Parse(Option("-players"));cycle=Option("-cycle")=="yes";
         alias="Проверка "+probeRole;
@@ -50,12 +60,16 @@ public sealed partial class Shift
             if(probeRole=="reject")addr=addr.Substring(0,addr.Length-1)+(addr.EndsWith("A")?"B":"A");
             StartContract(2);
         }
-        Application.targetFrameRate=40;
+        Application.targetFrameRate=micTest?30:40;
         return true;
     }
     void ProbeEnd(bool ok,string detail){
         if(probeDone)return;
         probeDone=true;
+        if(VoiceOutput.renderTest){
+            AudioListener.volume=0;AudioRenderer.Stop();VoiceOutput.renderTest=false;
+            detail+=$" samples={renderedSamples} audible={audible} filters={VoiceOutput.calls} dsp={VoiceOutput.spatialBlocks}/{VoiceOutput.radioBlocks}/{VoiceOutput.mimicBlocks}";
+        }
         var result=(ok?"PASS ":"FAIL ")+probeRole+" "+detail;
         Debug.Log(result);
         File.WriteAllText(ProbePath(probeRole+".result"),result);
@@ -63,6 +77,17 @@ public sealed partial class Shift
     }
     void ProbeTick(){
         if(probeDone)return;
+        if(VoiceOutput.renderTest){
+            Application.targetFrameRate=30;
+            int count=AudioRenderer.GetSampleCountForCaptureFrame()*2;
+            if(Time.frameCount==9||Time.frameCount==59)Debug.Log($"AUDIO count={count} rate={AudioSettings.outputSampleRate} cap={Time.captureFramerate} dt={Time.deltaTime} volume={AudioListener.volume}");
+            if(count>0){
+                using var buffer=new Unity.Collections.NativeArray<float>(count,Unity.Collections.Allocator.Temp);
+                if(!AudioRenderer.Render(buffer)){ProbeEnd(false,"offline mix failed");return;}
+                renderedSamples+=count;
+                for(int s=0;s<count;s++)if(Mathf.Abs(buffer[s])>.003f){audible++;break;}
+            }
+        }
         float now=Time.realtimeSinceStartup;
         if(net==null&&awayUntil>0){
             if(now<awayUntil)return;
@@ -128,26 +153,41 @@ public sealed partial class Shift
             net.Send(0,Contract.Command(0,elapsed<.5f?1:0,local*5,56,false,-1,action));
         }
         if(voice==null)return;
-        if(voice.Capturing||voice.Enabled){ProbeEnd(false,"unexpected input device");return;}
+        if(voice.Enabled){ProbeEnd(false,"unexpected input device");return;}
         if(local==1&&!voice.CanRepeat&&!probeRevoke)voice.PermitEcho(true);
-        while(frameOut<40&&elapsed>.22f+.02f*frameOut){
-            for(int j=0;j<tone.Length;j++){
-                float t=frameOut*.02f+(float)j/SpeechCodec.Rate;
-                tone[j]=.22f*Mathf.Sin((156+local*33)*t*2*Mathf.PI)*(.6f+.4f*Mathf.Sin(t*39));
-            }
-            voice.ProbeFrame(tone,frameOut>=20);
-            frameOut++;
+        if(micTest&&micPhase==0){
+            blockedTicks++;
+            if(!voice.ProbeInput(true,false,"--stall",now)){
+                if(voice.Problem=="")return;
+                if(!voice.Problem.Contains("не ответил")||blockedTicks<10||net.Frame<12){
+                    ProbeEnd(false,"mic timeout gameplay "+blockedTicks+" "+voice.Problem);return;
+                }
+                voice.ProbeInput(false,false,"",now);
+                micWait=elapsed;micPhase=1;
+            }else {ProbeEnd(false,"unexpected data from stalled input");return;}
+        }
+        elapsed-=micWait;
+        if(micPhase<3&&elapsed>.22f){
+            bool wide=micPhase==2;
+            if(voice.ProbeInput(true,wide,"--tone",now)){
+                if(voice.ProbeSent>=40&&!wide)micPhase=2;
+                if(voice.ProbeSent>=80&&wide){
+                    voice.ProbeInput(false,false,"",now);micPhase=3;
+                    if(voice.Capturing||voice.Starting){ProbeEnd(false,"speech continued after release");return;}
+                }
+            }else if(voice.Problem!=""){ProbeEnd(false,"mic "+voice.Problem);return;}
         }
         heardVoice|=voice.ProbeLoud;
         heardEcho|=voice.Echoing;
-        if(elapsed>=3.35f&&local==1&&!probeRevoke){
+        if(elapsed>=5f&&local==1&&!probeRevoke){
             voice.PermitEcho(false);probeRevoke=true;
         }
-        if(elapsed<4.2f||!heardVoice||!heardEcho||!voice.ProbeOK(n)||reports.Count<probeCount-1||net.Frame<30)return;
+        if(elapsed<5.7f||micPhase!=3||!heardVoice||!heardEcho||!voice.ProbeOK(n)||reports.Count<probeCount-1||net.Frame<30)return;
         for(int i=1;i<n;i++){
             var p=game.crew[i];
             if(p.ammo!=11||p.tube!=6||p.reload>0||p.p.z< -6-(i/3)*1.34f+.5f||Math.Abs(p.yaw-5*i)>.1f)return;
         }
+        if(micTest&&Math.Min(VoiceOutput.spatialBlocks,Math.Min(VoiceOutput.radioBlocks,VoiceOutput.mimicBlocks))<2){ProbeEnd(false,"missing DSP path");return;}
         if(!File.Exists(ProbePath(probeRole+".ready")))File.WriteAllText(ProbePath(probeRole+".ready"),"ready");
         if(Directory.GetFiles(probeDir,"*.ready").Length!=n)return;
         haulStage=true;
@@ -191,7 +231,7 @@ public sealed partial class Shift
         if(!File.Exists(flag))File.WriteAllText(flag,"ok");
         if(Directory.GetFiles(probeDir,"*.delivered").Length!=probeCount)return;
         if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<probeCount-1)return;
-        ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} {voice.ProbeDetails} ping={net.Ping}ms tandem={sawPair} beacon={sawCall} paid={game.paid}");
+        ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} blockedUpdates={blockedTicks} {voice.ProbeDetails} ping={net.Ping}ms tandem={sawPair} beacon={sawCall} paid={game.paid}");
     }
 }
 public sealed partial class Contract
@@ -203,19 +243,26 @@ public sealed partial class Contract
 }
 public sealed partial class CrewVoice
 {
-    internal void ProbeFrame(float[] values,bool wide)=>SendFrame(values,wide,true);
+    string probeMic,probeMode;
+    internal int ProbeSent=>sequence;
+    internal bool ProbeInput(bool down,bool wide,string mode,float now){
+        probeMic=Path.Combine(Path.GetDirectoryName(Application.dataPath),"ResinMicSynthetic.exe");
+        probeMode=mode;
+        Held(down,wide,now);
+        return Capturing;
+    }
     internal string ProbeDetails{
         get{
             int count=0;
             foreach(var l in lines)count+=l.Decoded;
-            return $"opus={count} mimic={echo.Decoded} echoOwner={stolen} consent={permit[1]}";
+            return $"sent={ProbeSent} opus={count} mimic={echo.Decoded} echoOwner={stolen} consent={permit[1]}";
         }
     }
     internal bool ProbePermit(int slot)=>permit[slot];
     internal bool ProbeLoud=>Array.Exists(lines,l=>l.Level>.035f);
     internal bool ProbeOK(int count){
         for(int i=0;i<count;i++){
-            if(history[i].Count>0||permit[i]||i!=local&&lines[i].Decoded<25)return false;
+            if(history[i].Count>0||permit[i]||i!=local&&lines[i].Decoded<50)return false;
         }
         return lines[local].Decoded==0&&echo.Decoded>=19;
     }
