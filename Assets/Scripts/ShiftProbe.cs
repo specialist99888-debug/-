@@ -140,6 +140,9 @@ public sealed partial class Shift
             if(!probeShot&&elapsed>.52f){action=Op.Attack;probeShot=true;}
             if(!probeReload&&me.tube==5&&me.cool<=0){action=Op.Reload;probeReload=true;}
             net.Send(0,Contract.Command(0,elapsed<.5f?1:0,local*5,56,false,-1,action));
+            if(action==Op.Attack&&!trigger.Pull(game,local,net.InputSequence,Time.unscaledTime)){
+                ProbeEnd(false,"local trigger");return;
+            }
         }
         if(voice==null)return;
         if(voice.Enabled){ProbeEnd(false,"unexpected input device");return;}
@@ -174,7 +177,13 @@ public sealed partial class Shift
         if(elapsed<5.7f||micPhase!=3||!heardVoice||!heardEcho||!voice.ProbeOK(n)||reports.Count<probeCount-1||net.Frame<30)return;
         for(int i=1;i<n;i++){
             var p=game.crew[i];
+            if(!client&&net.GuestPing(i)==0||client&&!net.Measured)return;
             if(p.ammo!=11||p.tube!=6||p.reload>0||p.p.z< -6-(i/3)*1.34f+.5f||Math.Abs(p.yaw-5*i)>.1f)return;
+        }
+        if(client){
+            int matches=0;
+            foreach(var report in reports)if(report.shooter==local&&trigger.Predicted(report))matches++;
+            if(matches!=1){ProbeEnd(false,"host volley did not match trigger");return;}
         }
         if(micTest&&Math.Min(VoiceOutput.spatialBlocks,Math.Min(VoiceOutput.radioBlocks,VoiceOutput.mimicBlocks))<2){ProbeEnd(false,"missing DSP path");return;}
         if(!File.Exists(ProbePath(probeRole+".ready")))File.WriteAllText(ProbePath(probeRole+".ready"),"ready");
@@ -220,7 +229,7 @@ public sealed partial class Shift
         if(!File.Exists(flag))File.WriteAllText(flag,"ok");
         if(Directory.GetFiles(probeDir,"*.delivered").Length!=probeCount)return;
         if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<probeCount-1)return;
-        ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} blockedUpdates={blockedTicks} {voice.ProbeDetails} ping={net.Ping}ms tandem={sawPair} beacon={sawCall} paid={game.paid}");
+        ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} blockedUpdates={blockedTicks} {voice.ProbeDetails} ping={net.Ping}ms guest1={net.GuestPing(1)}ms tandem={sawPair} beacon={sawCall} paid={game.paid}");
     }
 }
 public sealed partial class Contract

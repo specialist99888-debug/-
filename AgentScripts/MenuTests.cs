@@ -1,0 +1,59 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using UnityEngine;
+
+// Batch mode has no visible IMGUI surface. Measure the actual player fonts,
+// tab coordinates and the production fit function without creating any window.
+public static class MenuTests
+{
+    public static string Run()
+    {
+        if(!Application.isBatchMode)throw new Exception("Use hidden editor");
+        var font=Font.CreateDynamicFontFromOSFont(new[]{"Segoe UI","Arial"},26);
+        var impact=Font.CreateDynamicFontFromOSFont(new[]{"Impact","Arial Black","Arial"},52);
+        int n=0,min=99;
+        var style=new GUIStyle(){font=font,fontStyle=FontStyle.Bold,richText=false,wordWrap=false};
+        var fit=typeof(Shift).GetMethod("FitLabel",BindingFlags.NonPublic|BindingFlags.Static);
+        void Check(string title,float width,int size,float height,bool banner=false,int lowerBound=14){
+            style.font=banner?impact:font;
+            style.fontSize=size;
+            style.fontStyle=banner?FontStyle.Normal:FontStyle.Bold;
+            fit.Invoke(null,new object[]{style,title,width});
+            Vector2 dim=style.CalcSize(new GUIContent(title));
+            if(dim.x>width+1||dim.y>height+5||style.fontSize<lowerBound)
+                throw new Exception($"Label {n} '{title}' {dim.x:F1}x{dim.y:F1} at {style.fontSize}px, available {width}x{height}");
+            n++;min=Math.Min(min,style.fontSize);
+        }
+        try{
+            string online=File.ReadAllText("Assets/Scripts/ShiftOnline.cs");
+            int count=0,end=-9;
+            foreach(Match m in Regex.Matches(online,"Tab\\(\\d,(\\d+),(\\d+),\"([^\"]+)\"")){
+                int start=int.Parse(m.Groups[1].Value),width=int.Parse(m.Groups[2].Value);
+                if(start-end<8||start+width>730)throw new Exception("Connection tabs overlap");
+                Check(m.Groups[3].Value,width-34,20,50,false,18);
+                end=start+width;count++;
+            }
+            if(count!=4||end!=730)throw new Exception("Expected four connection tabs");
+            foreach(Match m in Regex.Matches(online,"Label\\(x,y\\+\\d+,(\\d+),(\\d+),\"([^\"]+)\",(\\d+),([^;]+)\\);"))
+                Check(m.Groups[3].Value,int.Parse(m.Groups[1].Value),int.Parse(m.Groups[4].Value),int.Parse(m.Groups[2].Value),m.Groups[5].Value.Contains("true"));
+            foreach(string s in new[]{"Создать комнату","Подключиться","Создать бригаду"})Check(s,301,25,60);
+            foreach(string s in new[]{"Скопировать код комнаты","Возвращаем связь с сервисом…","Скопировать приглашение","Подключение к ретранслятору…"})Check(s,406,20,48);
+            Check("Вставить",108,20,50);
+            Check("5000 мс",95,17,39);
+            Check("ВЕДУЩИЙ",139,16,41);
+            Check("Скопировать для Radmin",230,20,50);
+            Check("Подключены через ретранслятор",440,19,48);
+            Check("В лагере    /    E  В счёт долга    R  Вскрыть",355,16,31);
+            Check("Прямой UDP недоступен. Попробуйте Radmin или ретранслятор.",780,20,54);
+            Check("Код BR17 открывает интернет-комнату. Для LAN нужен адрес с кодом.",730,18,32);
+            Check("Доступ по приглашению    •    FishNet    /    "+Application.version+"    •    Все участники на одной версии",730,16,29);
+            if(n<26)throw new Exception("Menu schema changed");
+            return $"PASS {n} text boxes, {count} tabs, smallest tested font {min}px, player {Application.version}";
+        }finally{
+            UnityEngine.Object.DestroyImmediate(font);
+            if(impact)UnityEngine.Object.DestroyImmediate(impact);
+        }
+    }
+}

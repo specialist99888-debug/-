@@ -26,7 +26,7 @@ public sealed partial class FishSession : IDisposable
     public string Error {get;private set;}
     public string Invitation {get;private set;}="";
     public string Endpoint {get;private set;}="";
-    public long Ping=>manager?manager.TimeManager.RoundTripTime:0;
+    public uint InputSequence{get;private set;}
     public int LastFrameBytes {get;private set;}
     public uint Frame=>frame;
     public bool HasGuests {get{for(int i=1;i<Seats;i++)if(peers[i]?.IsAuthenticated==true)return true;return false;}}
@@ -60,13 +60,15 @@ public sealed partial class FishSession : IDisposable
             var server=manager.ServerManager;var client=manager.ClientManager;
             server.SetStartOnHeadless(false);
             server.SetFrameRate(100);client.SetFrameRate(100);
-            manager.TimeManager.SetTickRate(40);
+            manager.TimeManager.SetTickRate(60);
             tug.SetMaximumClients(8);
             server.OnServerConnectionState+=ServerState;
             server.OnRemoteConnectionState+=RemoteState;
             server.OnAuthenticationResult+=Authenticated;
             client.OnClientConnectionState+=ClientState;
             server.RegisterBroadcast<ResinInput>(Input);
+            server.RegisterBroadcast<ResinBeat>(Answer);
+            client.RegisterBroadcast<ResinBeat>(EchoTime);
             server.RegisterBroadcast<ResinSpeech>(MicrophoneInput);
             client.RegisterBroadcast<ResinSpeech>(Hear);
             client.RegisterBroadcast<ResinSeat>(SeatAssigned);
@@ -110,7 +112,7 @@ public sealed partial class FishSession : IDisposable
     }
     public bool Join(string invitation,string name){
         if(!CrewAddress.Parse(invitation,true,out var entry)){
-            Fail("Вставьте приглашение целиком, вместе с кодом после #.");return false;
+            Fail("Вставьте код BR17 или полное приглашение ведущего.");return false;
         }
         return Open(entry,name,false);
     }
@@ -120,7 +122,7 @@ public sealed partial class FishSession : IDisposable
         for(int i=1;i<Seats;i++)if(peers[i]==null){
             admissions[i]=ticket;
             peers[i]=conn;names[i]=name;activeAt[i]=window[i]=Now;
-            moves[i]=talk[i]=0;return i;
+            moves[i]=talk[i]=rosterPing[i]=0;rosterSequence[i]=0;lastBeat[i]=0;return i;
         }
         return -1;
     }
@@ -171,7 +173,8 @@ public sealed partial class FishSession : IDisposable
     }
     void Input(NetworkConnection conn,ResinInput input,Channel channel){
         int i=Slot(conn);if(!Permit(i,false))return;
-        var data=room.Open(input.message,11);if(data?.Length!=11)return;
+        var data=room.Open(input.message,MovementWire.Bytes);
+        if(data?.Length!=MovementWire.Bytes||MovementWire.Event(data)!=(channel==Channel.Reliable))return;
         activeAt[i]=Now;Received?.Invoke(i,data);
     }
     void MicrophoneInput(NetworkConnection conn,ResinSpeech voice,Channel channel){
@@ -198,7 +201,11 @@ public sealed partial class FishSession : IDisposable
     public void Send(int id,byte[] payload){
         if(!Ready||closed||payload==null||payload.Length==0)return;
         if(!IsHost){
-            if(payload.Length==11)manager.ClientManager.Broadcast(new ResinInput{message=room.Seal(payload)});
+            if(payload.Length==11){
+                var frame=MovementWire.Wrap(payload,++InputSequence);
+                var channel=MovementWire.Event(payload)?Channel.Reliable:Channel.Unreliable;
+                manager.ClientManager.Broadcast(new ResinInput{message=room.Seal(frame)},channel);
+            }
             return;
         }
         if(id<=0||id>=Seats||peers[id]?.IsAuthenticated!=true)return;
@@ -254,7 +261,7 @@ public sealed partial class FishSession : IDisposable
                 Stalled?.Invoke(i);
             }
         }
-        PollBridge();
+        PollBridge();Beat();
     }
     public Action<int> Stalled;
     public void Dispose(){

@@ -15,11 +15,12 @@ public sealed partial class Contract
     }
     public sealed class Volley {
         public int shooter,weapon;
+        public uint trigger;
         public V eye;
         public Hit[] impacts;
         public byte[] Pack(){
             using var b=new MemoryStream(194);using var w=new BinaryWriter(b);
-            w.Write((byte)3);w.Write((byte)shooter);w.Write((byte)weapon);Write(w,eye);
+            w.Write((byte)3);w.Write((byte)shooter);w.Write((byte)weapon);w.Write(trigger);Write(w,eye);
             foreach(Hit h in impacts){
                 w.Write((byte)h.surface);Write(w,h.point);
                 w.Write((sbyte)(h.normal.x*127));w.Write((sbyte)(h.normal.y*127));w.Write((sbyte)(h.normal.z*127));
@@ -27,7 +28,7 @@ public sealed partial class Contract
             return b.ToArray();
         }
         public static Volley Decode(BinaryReader r){
-            var v=new Volley{shooter=r.ReadByte(),weapon=r.ReadByte(),eye=Read(r)};
+            var v=new Volley{shooter=r.ReadByte(),weapon=r.ReadByte(),trigger=r.ReadUInt32(),eye=Read(r)};
             if(v.shooter>=Limit||v.weapon!=0&&v.weapon!=2&&v.weapon!=3||!(v.eye.sqrMagnitude<3800000))throw new InvalidDataException();
             v.impacts=new Hit[v.weapon==2?9:1];
             for(int i=0;i<v.impacts.Length;i++){
@@ -98,7 +99,7 @@ public sealed partial class Contract
         if(!shell)map.CoverShot(eye,aim);
         V side=V.Cross(V.up,aim).normalized,high=V.Cross(aim,side);
         float phase=(pattern++%127)*2.399963f;
-        var volley=new Volley{shooter=id,weapon=p.tool,eye=eye,impacts=new Hit[shell?9:1]};
+        var volley=new Volley{shooter=id,weapon=p.tool,trigger=p.acceptedEvent,eye=eye,impacts=new Hit[shell?9:1]};
         float bossLoss=0;
         bool plate=false,hitAny=false;
         Array.Clear(trauma,0,trauma.Length);

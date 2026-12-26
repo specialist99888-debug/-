@@ -15,7 +15,7 @@ public static class Prepare
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(path,true)};
         PlayerSettings.productName="Black Resin";
         PlayerSettings.companyName="Pine District";
-        PlayerSettings.bundleVersion="0.4.2";
+        PlayerSettings.bundleVersion="0.5.0";
         PlayerSettings.defaultScreenWidth=1600;
         PlayerSettings.defaultScreenHeight=900;
         PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.Standalone,"com.pinedistrict.blackresin");

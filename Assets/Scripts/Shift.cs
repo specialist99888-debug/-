@@ -21,6 +21,7 @@ public sealed partial class Shift : MonoBehaviour
     Light sun;
     PineAudio sound;
     FishSession net;
+    readonly GuestTravel travel=new();
     CrewVoice voice;
     bool voiceMenu;
     ResinField field;
@@ -126,7 +127,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Home(string reason="")
     {
-        voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
+        travel.Clear();trigger.Clear();voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
         net?.Dispose();net=null;game=null;error=reason??"";
         foreach(var b in bodies)b.enabled=false;
         Show(ScreenMode.Title);
@@ -139,7 +140,7 @@ public sealed partial class Shift : MonoBehaviour
         game.Signal=Dispatch;game.Shot=Fired;
         if(kind>0){
             net=new FishSession();
-            net.Stalled=id=>{var p=game.crew[id];if(p!=null){p.strafe=p.move=0;p.holding=p.scoped=p.sprint=false;}};
+            net.Stalled=id=>{var p=game.crew[id];if(p!=null){p.strafe=p.move=0;p.holding=p.aimHeld=p.scoped=p.sprint=false;}};
             net.Connected=(id,user)=>{
                 if(net.IsHost){game.Add(id,user);sendAt=0;Dispatch(-1,user+" в бригаде","click");}
                 else local=id;
@@ -195,9 +196,12 @@ public sealed partial class Shift : MonoBehaviour
         bool held=active&&(Input.GetKey(KeyCode.E)||Input.GetMouseButton(0));
         bool aim=active&&Input.GetMouseButton(1);
         if(client){
-            if(op!=Op.None||select!=-1||Time.unscaledTime>=sendAt){
-                sendAt=Time.unscaledTime+.031f;
+            if(op!=Op.None||select!=-1||Time.unscaledTime>=sendAt||travel.Changed(x,z,run,aim,held)){
+                sendAt=Time.unscaledTime+.0195f;
                 net.Send(0,Contract.Command(x,z,yaw,pitch,run,select,op,held,aim));
+                if(op==Op.Attack&&(select<0||select==me.tool)&&trigger.Pull(game,local,net.InputSequence,Time.unscaledTime))
+                    FlashBarrel(local,me.tool,eye.transform.position,Quaternion.Euler(pitch,yaw,0)*V.forward);
+                travel.Record(net.InputSequence,Time.unscaledTime,x,z,yaw,run,aim,held,op==Op.Jump);
             }
         } else game.InputFor(local,x,z,yaw,pitch,run,select,op,held,aim);
     }
@@ -284,7 +288,7 @@ public sealed partial class Shift : MonoBehaviour
             if(probing&&!client&&!game.gathering)game.ProbeMimic();
 #endif
             if(net!=null&&net.IsHost&&net.HasGuests&&Time.unscaledTime>=sendAt){
-                net.Broadcast(game.Snapshot());sendAt=Time.unscaledTime+.05f;
+                net.Broadcast(game.Snapshot());sendAt=Mathf.Max(sendAt+.04f,Time.unscaledTime+.008f);
             }
             if(!game.live&&(ended||Cursor.lockState!=CursorLockMode.None||mode!=ScreenMode.Play))Show(ScreenMode.Play);
         }
@@ -308,6 +312,7 @@ public sealed partial class Shift : MonoBehaviour
             beast.root.SetPositionAndRotation(new V(4.5f,0,11.8f),Quaternion.Euler(0,196,0));
             beast.Pose(t,0,false,false);
         } else {
+            if(client)trigger.Animate(me,Time.unscaledTime);
             eye.fieldOfView=Mathf.MoveTowards(eye.fieldOfView,me.ThroughScope?23:68,dt*320);
             night=game.state==End.Evacuation?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(Contract.Dusk-40,Contract.Dusk+2,game.time));
             twilight=game.state==End.Evacuation?.95f:Mathf.Max(Mathf.Clamp01(1-game.time/18)*.57f,Mathf.Clamp01(1-Mathf.Abs(game.time-(Contract.Dusk-33))/30));
@@ -317,8 +322,9 @@ public sealed partial class Shift : MonoBehaviour
                 if(game.time<17)twilight*=dawn;
             }
             lowered=Mathf.MoveTowards(lowered,game.Knocked(local)?.65f:0,dt*1.95f);
-            V pos=me.p+up*(me.Dead?.57f:1.62f-lowered);
-            if(client&&(eye.transform.position-pos).sqrMagnitude<2.2f)pos=V.Lerp(eye.transform.position,pos,1-Mathf.Exp(-dt*26));
+            V feet=client?travel.Position(game,local,bodies[local],net.Frame,Time.unscaledTime):me.p;
+            V pos=feet+up*(me.Dead?.57f:1.62f-lowered);
+            if(client&&(eye.transform.position-pos).sqrMagnitude<2.2f)pos=V.Lerp(eye.transform.position,pos,1-Mathf.Exp(-dt*39));
             eye.transform.SetPositionAndRotation(pos,Quaternion.Euler(pitch,yaw,0));
             beast.root.position=client&&beast.root.gameObject.activeSelf?V.Lerp(beast.root.position,game.bear,1-Mathf.Exp(-dt*22)):game.bear;
             if(game.face.sqrMagnitude>.02f)beast.root.rotation=Quaternion.LookRotation(game.face);

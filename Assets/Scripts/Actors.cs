@@ -431,7 +431,7 @@ public sealed class WorkerArt
                         (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.23f,2.48f,t)));
                     leftGrip=V.Lerp(leftGrip,new V(-.117f,.018f,-.078f-.116f*pull),handle);
                 }
-            }else if(actor!=null&&actor.cycling){
+            }else if(actor!=null&&actor.ShotAge>=0){
                 float cycle=actor.ShotAge;
                 float action=Mathf.Clamp01(1-Mathf.Abs(cycle-GunTiming.SlideAge(tool))*(tool==2?5:3.06f));
                 EquipmentModels.Articulate(moving[tool],tool,action,Mathf.Sqrt(action));

@@ -7,7 +7,8 @@ using Contact=Contract.Contact;
 
 public sealed partial class Shift
 {
-    // One muzzle per crew member. Only reports from the host create gun effects.
+    readonly TriggerFeedback trigger=new();
+    // Only the host report can create contacts, tracers or hit markers.
     struct ShotLight {
         internal Transform flame;
         internal V eye,dir;
@@ -116,6 +117,22 @@ public sealed partial class Shift
         }
         return workers[id].Showing(shot.gun)?workers[id].Bore(shot.gun):shot.eye+shot.dir*.78f-up*.17f;
     }
+    V FlashBarrel(int id,int weapon,V origin,V direction){
+        bool mine=id==local,shell=weapon==2;
+        if(mine){sound.Play(shell?"shotgun":"rifle");flare=.265f;}
+        else sound.At(shell?"shotgun":"rifle",origin,.98f);
+        ref ShotLight light=ref flashes[id];
+        light.eye=origin;light.dir=direction;light.gun=weapon;
+        light.live=true;light.age=0;light.ejected=light.rack=false;
+        V barrel=MuzzlePoint(id,light);
+        var cloud=new Color(.37f,.326f,.294f,.43f);
+        for(int k=0;k<4;k++){
+            V wind=new V(Range(-.18f,.18f),Range(.099f,.49f),Range(-.1f,.1f));
+            SmokeAt(barrel+direction*(.047f+.054f*k),wind+direction*Range(.18f,.73f),
+                    cloud,(mine?.126f:.245f)*(shell?1.27f:1),Range(.4f,.86f));
+        }
+        return barrel;
+    }
     void BeginFire(Contract.Volley shot){
         int id=shot.shooter;
         V direction=(shot.impacts[0].point-shot.eye).normalized;
@@ -123,26 +140,21 @@ public sealed partial class Shift
             ContactEffect(shot.impacts[0],direction,true);return;
         }
         bool mine=id==local,shell=shot.weapon==2;
-        if(mine){sound.Play(shell?"shotgun":"rifle");flare=.265f;}
-        else sound.At(shell?"shotgun":"rifle",shot.eye,.98f);
         if(!mine&&!me.Near(shot.eye,161))return;
-        ref ShotLight light=ref flashes[id];
-        light.eye=shot.eye;light.dir=direction;light.gun=shot.weapon;
-        light.live=true;light.age=0;light.ejected=light.rack=false;
-        V barrel=MuzzlePoint(id,light);
+        bool predicted=mine&&client&&trigger.Predicted(shot);
+        V barrel=predicted?MuzzlePoint(id,flashes[id]):FlashBarrel(id,shot.weapon,shot.eye,direction);
         bool hasBlood=false,armour=false;
-        var cloud=new Color(.37f,.326f,.294f,.43f);
-        for(int k=0;k<4;k++){
-            V wind=new V(Range(-.18f,.18f),Range(.099f,.49f),Range(-.1f,.1f));
-            SmokeAt(barrel+direction*(.047f+.054f*k),wind+direction*Range(.18f,.73f),
-                    cloud,(mine?.126f:.245f)*(shell?1.27f:1),Range(.4f,.86f));
-        }
         int audible=0;
         for(int k=0;k<shot.impacts.Length;k++)
             if(shot.impacts[k].surface is Contact.Blood or Contact.Armour){audible=k;break;}
         for(int k=0;k<shot.impacts.Length;k++){
             Hit h=shot.impacts[k];
             hasBlood|=h.surface==Contact.Blood;armour|=h.surface==Contact.Armour;
+            // The local view has already moved since this trigger. A late
+            // tracer from the new muzzle would cross the centre of the view.
+            if(predicted&&flashes[id].age>.10f){
+                ContactEffect(h,direction,k==audible);continue;
+            }
             ref var trace=ref rays[rayIndex++%rays.Length];
             trace.live=true;trace.age=0;trace.from=barrel;trace.impact=h;trace.sound=k==audible;
             trace.travel=Mathf.Clamp(V.Distance(barrel,h.point)/(shell?371:783),.022f,.21f);

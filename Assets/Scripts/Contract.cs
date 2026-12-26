@@ -16,6 +16,9 @@ public sealed partial class Contract
     public class Crew
     {
         public string name;
+        public uint acceptedInput;
+        internal uint acceptedEvent;
+        internal bool aimHeld;
         public V p;
         public float yaw,pitch,speed,stamina=100,hp=100,charge=100,cool,blind,cold,fall,panic;
         public int tool,weapon,ammo,flashes=3,cargo,haul,timber,tar;
@@ -29,8 +32,11 @@ public sealed partial class Contract
         public int reloadCount,reloadStart;
         public float ReloadDuration=>GunTiming.Duration(tool,reloadCount,reloadStart);
         public float ReloadAge=>ReloadDuration-reload;
-        public float ShotAge=>cycling?(tool==2?GunTiming.Pump:GunTiming.Bolt)-cool:-1;
-        public bool ThroughScope=>scoped&&(!cycling||ShotAge<.12f||cool<.24f);
+        // Guest-only presentation clock. It never advances the host's reload,
+        // consumes a round or changes the origin of a resolved hit.
+        internal float viewShotAge=-1;
+        public float ShotAge=>viewShotAge>=0?viewShotAge:cycling?(tool==2?GunTiming.Pump:GunTiming.Bolt)-cool:-1;
+        public bool ThroughScope=>scoped&&(ShotAge<.12f||ShotAge>GunTiming.Bolt-.24f);
         public int task=-1,tube,mag,rounds,premiumWood;
         public byte[] load=new byte[5];
         public int Loaded=>tool==3?mag:tube;
@@ -240,16 +246,15 @@ public sealed partial class Contract
             var body=bodies[i];
             float water=District.Depth(p.p);
             bool hauling=freight.Holds(i);
-            bool running=!hauling&&p.sprint&&p.stamina>1&&p.cold<=0&&!p.scoped&&water<.28f;
+            bool running=!hauling&&CanSprint(p.sprint,p,p.scoped,water);
             Vector3 axis=V.ClampMagnitude(new V(p.strafe,0,p.move),1);
             V loadDrive=hauling?PorterMotion(i):V.zero;
             p.speed=hauling?loadDrive.magnitude*.121f:axis.magnitude*(running?1:.66f);
             p.stamina=Mathf.Clamp(p.stamina+dt*(running&&p.speed>0?-8:11),0,100);
             if(p.stamina<2)p.cold=1.6f;else p.cold-=dt;
             if(body.isGrounded&&p.fall<0)p.fall=-2;else p.fall-=19*dt;
-            var vel=hauling?loadDrive:Quaternion.Euler(0,p.yaw,0)*axis*(running?8.7f:5.25f)*(1-.019f*p.cargo);
-            if(p.scoped)vel*=.46f;
-            if(water>.08f)vel*=District.Marsh(p.p)?.53f:Mathf.Lerp(.91f,.49f,water);
+            var vel=hauling?loadDrive:OnFoot(p,axis,p.yaw,running,p.scoped);
+            vel=ThroughWater(p.p,vel,water);
             vel=Struggle(i,vel);
             if(courier==i)vel*=.67f;
             var dst=p.p+vel*dt;

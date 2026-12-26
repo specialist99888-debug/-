@@ -6,6 +6,7 @@ import (
 	"context"
 	"github.com/pion/webrtc/v4"
 	"net"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -24,10 +25,18 @@ type link struct {
 	ready  chan struct{}
 }
 
+// Rooms by code must not silently use the same Radmin subnet that
+// people switched away from. No interface or operating system route is
+// changed. Explicit LAN invitations still use the chosen adapter.
+func roomInterface(name string) bool {
+	return !strings.Contains(strings.ToLower(name), "radmin vpn")
+}
+
 func (r *room) newLink(parent context.Context, serverPort int) (*link, error) {
 	engine := webrtc.SettingEngine{}
 	engine.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4, webrtc.NetworkTypeUDP6})
 	engine.SetIncludeLoopbackCandidate(r.local)
+	engine.SetInterfaceFilter(roomInterface)
 	// Local QA never does DNS, STUN or network discovery outside localhost.
 	if r.local {
 		engine.SetIPFilter(func(address net.IP) bool { return address.IsLoopback() })

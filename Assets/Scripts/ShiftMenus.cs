@@ -40,11 +40,18 @@ public sealed partial class Shift
         // Fit translated labels, including long resource names and crew callsigns.
         textStyle.fontSize=size;textStyle.fontStyle=display?FontStyle.Normal:FontStyle.Bold;
         textStyle.normal.textColor=color;textStyle.alignment=align==1?TextAnchor.MiddleCenter:align==2?TextAnchor.MiddleRight:TextAnchor.MiddleLeft;
-        if(s.Length*size*.75f>w){
-            float requested=textStyle.CalcSize(new GUIContent(s)).x;
-            if(requested>w-3)textStyle.fontSize=Mathf.Max(11,Mathf.FloorToInt(size*(w-3)/requested));
-        }
+        FitLabel(textStyle,s,w);
         GUI.Label(new Rect(x,y,w,h),s,textStyle);
+    }
+    static void FitLabel(GUIStyle style,string label,float width)
+    {
+        int initial=style.fontSize;
+        if(label.Length*initial<=width-3)return;
+        var content=new GUIContent(label);
+        float measured=style.CalcSize(content).x;
+        if(measured<=width-3)return;
+        style.fontSize=Mathf.Max(11,Mathf.FloorToInt(initial*(width-3)/measured));
+        while(style.fontSize>11&&style.CalcSize(content).x>width)style.fontSize--;
     }
     bool Btn(float x,float y,float w,float h,string s,bool active=false,string side="",bool enabled=true)
     {
@@ -116,7 +123,7 @@ public sealed partial class Shift
             if(Btn(x,y+225,412,55,"Выход"))ExitGame();
         }
         if(error!=""){RectFill(x-10,H-89,780,54,Ink,4);Label(x,H-89,780,54,error,20,Coral);}
-        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     ГОЛОСА ЛЕСА     "+Application.version,15,Dim);
+        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     КРАСНЫЙ ЯЩИК     "+Application.version,15,Dim);
     }
     void ExitGame()
     {
@@ -133,6 +140,22 @@ public sealed partial class Shift
         RectFill(x,y,width,height,Ink,12);
         RectFill(x+22,y,width-44,5,Gold);
     }
+    void ConnectionList(float x,float y)
+    {
+        if(!net.HasGuests)return;
+        float px=x+500,py=y+7;
+        int n=0;
+        for(int i=1;i<N;i++)if(game.crew[i]!=null)n++;
+        RectFill(px,py,337,80+n*44,Ink,10);
+        Label(px+18,py+10,296,40,"ПИНГ БРИГАДЫ",19,Gold);
+        for(int i=1;i<N;i++)if(game.crew[i]!=null){
+            int ms=net.GuestPing(i);
+            RectFill(px+12,py+57,313,39,Panel,4);
+            Label(px+19,py+57,201,39,game.crew[i].name,17,Snow);
+            Label(px+221,py+57,95,39,ms>0?ms+" мс":"Замер…",17,LatencyColor(ms),2);
+            py+=44;
+        }
+    }
     void PauseMenu()
     {
         float size=net==null?634:805;
@@ -140,14 +163,15 @@ public sealed partial class Shift
         Shade(x,y,520,size);
         x+=40;
         Label(x,y+26,440,78,net==null?"ПАУЗА":"БРИГАДА",52,Snow,0,true);
-        Label(x,y+105,445,38,net==null?"Смена приостановлена":net.IsHost?"Смена идёт   /   "+net.Endpoint:"Смена идёт   /   "+net.Ping+" мс",21,Gold);
+        if(net!=null&&net.IsHost)ConnectionList(x,y);
+        Label(x,y+105,445,38,net==null?"Смена приостановлена":net.IsHost?"Смена идёт   /   "+net.Endpoint:"Смена идёт   /   "+net.PingText,21,Gold);
         Label(x,y+166,440,32,"Чувствительность мыши",20,Snow);
         sensitivity=GUI.HorizontalSlider(new Rect(x,y+216,440,22),sensitivity,.5f,5.1f);
         Label(x,y+251,440,32,"Громкость",20,Snow);
         volume=GUI.HorizontalSlider(new Rect(x,y+298,440,22),volume,0,1);AudioListener.volume=Application.isBatchMode?0:volume;
         if(net!=null){
             if(net.IsHost)InviteButton(x,y+345,440,48);
-            else Label(x,y+345,440,48,net.ThroughRelay?"Подключены через ретранслятор":"Прямое соединение",19,Teal);
+            else Label(x,y+345,440,48,net.ThroughRelay?"Сервер   /   Ретранслятор":net.Online?"Интернет   /   Прямое соединение":"LAN   /   Прямое соединение",19,LatencyColor(net.Measured?(int)net.Ping:0));
             VoiceButton(x,y+410,440,48);y+=147;
         }
         if(Btn(x,y+356,440,58,"Продолжить",true,"ESC")){Save();Show(ScreenMode.Play);}
@@ -181,7 +205,8 @@ public sealed partial class Shift
         }
         Label(x+312,y+612,313,31,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
         Label(x+312,y+645,313,31,"V  Голос   C  Рация   Z  Сбор",16,Teal);
-        Label(x+630,y+625,355,36,"Ящик 17    /    E  Нести    G  Поставить",16,Gold);
+        Label(x+630,y+612,355,31,"Ящик 17    /    E  Нести    G  Поставить",16,Gold);
+        Label(x+630,y+645,355,31,"В лагере    /    E  В счёт долга    R  Вскрыть",16,Teal);
         if(Btn(x,y+621,285,53,"Назад",true,"ESC"))Show(beforeHelp);
     }
     void Outcome()

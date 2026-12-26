@@ -17,15 +17,15 @@ public sealed partial class Shift
                 connectionTab=id;GUI.FocusControl(null);error="";
             }
         }
-        Tab(3,0,167,"Интернет");
-        Tab(0,176,174,"LAN / Radmin");
-        Tab(1,359,162,"Сервер");
-        Tab(2,530,200,"По приглашению");
+        Tab(3,0,153,"Интернет");
+        Tab(0,162,180,"LAN / Radmin");
+        Tab(1,351,144,"Сервер");
+        Tab(2,504,226,"По приглашению");
         if(connectionTab==3){
             Label(x,y+326,730,40,"ЗАКРЫТАЯ КОМНАТА    /    ДО 6 ИГРОКОВ",18,Gold);
             Label(x,y+372,730,38,"1    Создайте комнату и скопируйте код в лобби.",21,Snow);
             Label(x,y+414,730,38,"2    Друзья выберут «По приглашению» и вставят код.",21,Snow);
-            Label(x,y+465,730,32,"PeerServer Cloud связывает игроков. Компьютер ведущего ведёт смену.",17,Dim);
+            Label(x,y+465,730,32,"PeerServer Cloud связывает игроков. Мир работает на ПК ведущего.",17,Dim);
             Label(x,y+498,730,32,"Прямой UDP    •    Участники видят сетевые адреса друг друга.",17,Dim);
             if(Btn(x,y+580,465,60,"Создать комнату",true,"ПО КОДУ")){StartContract(4);return;}
             if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
@@ -35,7 +35,7 @@ public sealed partial class Shift
         bool guest=connectionTab==2,proxy=connectionTab==1;
         string vpn=guest||proxy?null:ResinNet.RadminIP();
         string first=guest?"Вставьте код комнаты или полное приглашение ведущего.":
-            proxy?"Если ведущий за NAT, всем достаточно одного сервера ResinRelay.":vpn!=null?"Выберите сеть, в которой вы видите друг друга.":"В одной сети оставьте поле пустым. Игра подставит "+ResinNet.LocalIP()+".";
+            proxy?"Используйте адрес запущенного ретранслятора ResinRelay.":vpn!=null?"Выберите сеть, в которой вы видите друг друга.":"В одной сети оставьте поле пустым. Игра подставит "+ResinNet.LocalIP()+".";
         string second=guest?"Код BR17 открывает интернет-комнату. Для LAN нужен адрес с кодом.":
             proxy?"Укажите адрес запущенного сервера. Стандартный порт UDP 37118.":"Для интернета укажите доступный извне адрес и откройте UDP 37117.";
         Label(x,y+331,730,33,first,19,Snow);
@@ -54,8 +54,8 @@ public sealed partial class Shift
             addr=GUI.TextField(input,addr,210,inputStyle);
             if(Btn(x+588,y+454,142,50,"Вставить")){
                 string code=GUIUtility.systemCopyBuffer?.Trim()??"";
-                if(CrewAddress.Parse(code,true,out _))addr=code;
-                else error="В буфере обмена нет приглашения этой версии игры.";
+                if(CrewAddress.Parse(code,true,out _)){addr=code;error="";}
+                else {addr="";error="В буфере обмена нет приглашения этой версии игры.";}
                 GUI.FocusControl(null);
             }
         }else if(proxy)relayHost=GUI.TextField(input,relayHost,176,inputStyle);
@@ -87,13 +87,14 @@ public sealed partial class Shift
             GUIUtility.systemCopyBuffer=alt;alternateCopied=true;copiedUntil=Time.unscaledTime+2.8f;
         }
     }
+    static Color LatencyColor(int ms)=>ms==0?Dim:ms<110?Teal:ms<200?Gold:Coral;
     void Lobby(){
         float x=(W-752)/2,y=(H-822)/2;
         Shade(x,y,752,822);x+=45;
         Brand(x,y+31);
         Label(x,y+70,660,69,"СБОР БРИГАДЫ",52,Snow,0,true);
         Label(x,y+141,662,36,(net.Online?"Интернет    /    По коду":(net.ThroughRelay?"Ретранслятор   ":"Прямое соединение   ")+net.Endpoint.TrimStart('@'))+
-            (client?"   /   "+net.Ping+" мс":""),19,Teal);
+            (client?"   /   "+net.PingText:""),19,Teal);
         if(net.IsHost)InviteButton(x,y+196,662,50);
         else Label(x,y+196,662,50,"Смена начнётся по команде ведущего",20,Snow);
         for(int i=0;i<N;i++){
@@ -102,7 +103,10 @@ public sealed partial class Shift
             var member=game.crew[i];
             Label(x+16,v,451,41,"0"+(i+1)+"     "+(member?.name??"Свободно"),19,member==null?Dim:Snow);
             if(member!=null&&voice?.Speaking(i)==true)VoiceMeter(x+458,v+11,i);
-            Label(x+503,v,139,41,i==0?"ВЕДУЩИЙ":i==local?"ВЫ":"",16,Gold,2);
+            if(net.IsHost&&member!=null&&i!=0){
+                int ms=net.GuestPing(i);
+                Label(x+503,v,139,41,ms>0?ms+" мс":"Замер…",17,LatencyColor(ms),2);
+            }else Label(x+503,v,139,41,i==0?"ВЕДУЩИЙ":i==local?"ВЫ":"",16,Gold,2);
         }
         if(voice!=null&&voice.Problem!="")Label(x,y+567,662,43,voice.Problem,18,Coral);
         else if(voice?.Starting==true)Label(x,y+567,662,43,"Подключаю микрофон…",20,Gold);

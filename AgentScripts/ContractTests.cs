@@ -346,7 +346,7 @@ public static class ContractTests
             Check(report!=null&&report.impacts.Length==9&&player.ammo==9&&player.tube==2&&player.reload==0,"cancel to fire");
             var bytes=report.Pack();
             using var reader=new System.IO.BinaryReader(new System.IO.MemoryStream(bytes));
-            Check(reader.ReadByte()==3&&bytes.Length==159,"bounded shot event");
+            Check(reader.ReadByte()==3&&bytes.Length==163,"bounded shot event");
             var copy=Contract.Volley.Decode(reader);
             for(int i=0;i<9;i++){
                 var hit=copy.impacts[i];

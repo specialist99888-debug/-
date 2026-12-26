@@ -149,3 +149,16 @@ func exercise(t *testing.T, r *room, clients int) {
 		}
 	}
 }
+
+func TestRoomInterface(t *testing.T) {
+	for _, name := range []string{"Radmin VPN", "Famatech RADMIN VPN Ethernet Adapter", "Radmin VPN #2"} {
+		if roomInterface(name) {
+			t.Fatal("internet room used the alternate LAN")
+		}
+	}
+	for _, name := range []string{"Ethernet", "Wi-Fi", "tun0", "lo", "Подключение по локальной сети"} {
+		if !roomInterface(name) {
+			t.Fatal("unrelated adapter blocked")
+		}
+	}
+}

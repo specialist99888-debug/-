@@ -13,8 +13,12 @@ public sealed partial class Contract
         p.strafe=x;p.move=z;p.yaw=yaw;p.pitch=pitch;p.sprint=run;
         if(!freight.Holds(id)&&courier!=id&&CanUse(p,select)&&select!=p.tool){p.actionTime=0;p.tool=select;p.reload=0;p.cycling=false;p.task=-1;p.progress=0;}
         p.holding=held;
-        p.scoped=aim&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&courier!=id&&!freight.Holds(id);
+        AimFor(id,p,aim);
         if(op!=ActionId.None)Do(id,op);
+    }
+    void AimFor(int id,Crew p,bool aim){
+        p.aimHeld=aim;
+        p.scoped=aim&&!p.Dead&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&courier!=id&&!freight.Holds(id);
     }
     public static byte[] Command(float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
@@ -26,12 +30,32 @@ public sealed partial class Contract
     }
     public void ReadInput(int id,byte[] data)
     {
-        if(id<=0||id>=Limit||data.Length!=11)return;
+        if(id<=0||id>=Limit||crew[id]==null||data==null||data.Length!=11&&data.Length!=MovementWire.Bytes)return;
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||op>ActionId.CallCrew)return;
-        InputFor(id,x,z,yaw,pitch,run,select,op,r.ReadBoolean(),r.ReadBoolean());
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>7||op>ActionId.CallCrew)return;
+        bool held=r.ReadBoolean(),aim=r.ReadBoolean();
+        var p=crew[id];
+        if(data.Length==MovementWire.Bytes){
+            uint seq=MovementWire.Sequence(data);
+            bool fresh=MovementWire.Later(seq,p.acceptedInput),action=MovementWire.Event(data);
+            if(action){
+                if(!MovementWire.Later(seq,p.acceptedEvent))return;
+                p.acceptedEvent=seq;
+            }
+            if(!fresh){
+                if(!action)return;
+                // The reliable click can arrive after a later movement packet.
+                // Aim the action at the original target without rewinding the walker.
+                float oldYaw=p.yaw,oldPitch=p.pitch;bool oldAim=p.aimHeld;
+                InputFor(id,p.strafe,p.move,yaw,pitch,p.sprint,select,op,p.holding,aim);
+                p.yaw=oldYaw;p.pitch=oldPitch;AimFor(id,p,oldAim);
+                return;
+            }
+            p.acceptedInput=seq;
+        }
+        InputFor(id,x,z,yaw,pitch,run,select,op,held,aim);
     }
     static void Write(BinaryWriter w,V p){w.Write(p.x);w.Write(p.y);w.Write(p.z);}
     static V Read(BinaryReader r)=>new(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
@@ -57,6 +81,7 @@ public sealed partial class Contract
             w.Write(p.shellGun);w.Write(p.longGun);w.Write(p.scoped);w.Write(p.tube);w.Write(p.rounds);w.Write(p.mag);
             w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.cycling);w.Write((byte)p.reloadCount);w.Write((byte)p.reloadStart);w.Write((byte)p.action);w.Write(p.actionTime);w.Write(p.signal);w.Write(p.receiver);w.Write(p.premiumWood);w.Write(p.load);
             w.Write(p.callDelay);if(p.Calling)Write(w,p.callPoint);
+            w.Write(p.acceptedInput);w.Write(p.fall);w.Write(p.cold);
         }
         return buffer.ToArray();
     }
@@ -91,6 +116,8 @@ public sealed partial class Contract
             if(r.Read(p.load,0,5)!=5||p.tool<0||p.tool>7||p.weapon<0||p.weapon>3||p.task< -1||
                 p.task>=FieldEnd||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();
             p.callDelay=r.ReadSingle();p.callPoint=p.Calling?Read(r):V.zero;
+            p.acceptedInput=r.ReadUInt32();p.fall=r.ReadSingle();p.cold=r.ReadSingle();
+            if(!float.IsFinite(p.fall)||!float.IsFinite(p.cold))throw new InvalidDataException("Movement");
             if(!(p.callDelay>=0&&p.callDelay<=24&&p.callPoint.sqrMagnitude<3500000))throw new InvalidDataException();
         }
         if(freight.lead>=0&&crew[freight.lead]==null||freight.mate>=0&&crew[freight.mate]==null)

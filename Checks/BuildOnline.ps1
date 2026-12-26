@@ -32,8 +32,7 @@ try{
         $null=$credits.AppendLine().AppendLine("$name $version")
         foreach($license in $licenses){$null=$credits.AppendLine([IO.File]::ReadAllText($license.FullName).TrimEnd())}
     }
-    [IO.File]::WriteAllText("$root/Docs/Licenses/ResinOnline.txt",([regex]::Replace($credits.ToString().Replace([string][char]13,[string]::Empty),'(?m)[ \t]++[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
-    Get-Item -LiteralPath $exe | Select-Object Name,Length
-} finally {Pop-Location},'')).TrimEnd()+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+    $notices=[regex]::Replace($credits.ToString().Replace([string][char]13,''),'(?m)[ \t]+$','').TrimEnd()
+    [IO.File]::WriteAllText("$root/Docs/Licenses/ResinOnline.txt",$notices+[char]10,[Text.UTF8Encoding]::new($false))
     Get-Item -LiteralPath $exe | Select-Object Name,Length
 } finally {Pop-Location}

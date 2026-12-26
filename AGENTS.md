@@ -7,6 +7,8 @@
 - Unity 6000.3.24f1, URP 17.3.0, Mono, Windows x64, встроенный Input Manager. Главная сцена Assets/Scenes/District17.unity. Точка входа Shift.Awake. Сцена собирается при запуске.
 - В Assets/Scripts лежат Shift.cs (ввод, сессия и представление), ShiftMenus.cs, ShiftHud.cs, ShiftFieldUI.cs и Journal.cs (меню, индикация и схема), Contract.cs, Expedition.cs, FieldJobs.cs, Fort.cs, PredatorControl.cs, BearHunt.cs и Horrors.cs (правила хоста), ContractWire.cs (обмен командами и состоянием), FishSession.cs, FishGate.cs и RoomEnvelope.cs (FishNet, прямой UDP 37117), RelayBridge.cs и BuildTools/Gateway (необязательная пересылка UDP 37118), ShiftOnline.cs и ResinNet.cs (приглашения и выбор адаптера), CrewVoice.cs, PushToTalk.cs, MicPipe.cs, BuildTools/Voice/ResinMic.cpp, VoiceLine.cs, ForestEcho.cs и SpeechCodec.cs (голос, Opus, Подражатель), PineAudio.cs и Assets/Resources/FieldAudio (звуки и пространственное микширование, источники в Docs/AudioCredits.md), District.cs (рельеф и дороги), ResinField.cs и ForestArt.cs (потоковая загрузка), Outposts*.cs, ShiftDetail.cs, Trails.cs, TrailArt.cs и LostArt.cs (объекты и стоянки), Geo.cs, Actors*.cs, EquipmentModels.cs, Impacts.cs, HorrorsArt.cs, HorrorsBestiary.cs и Structures*.cs (геометрия и анимация).
 - В Assets/Scripts также есть HandActions.cs, HandsWork.cs и HandProps.cs (захват, передача вещей и положения кистей), GunTiming.cs, AmmoArt.cs, Ballistics.cs и FireFX.cs (оружие), LastBreath.cs и Spatters.cs (гибель), Footing.cs (поверхность шага) и Felling.cs (валка).
+- Интернет по коду реализован в InternetRoom.cs и BuildTools/Online с Pion WebRTC. В сборку входит Assets/StreamingAssets/ResinOnline.exe. После правок Go собери через PowerShell 7 и `./Checks/BuildOnline.ps1` с Go для Windows x64, затем обнови импорт Unity. Лицензии собирает тот же скрипт. Передача голосовых данных и правила игры остаются в FishNet.
+- Протокол 6 использует MovementWire.cs, GuestTravel.cs, CrewLatency.cs и TriggerFeedback в GunTiming.cs. Груз и сигналы находятся в Freight.cs, FreightArt.cs и FreightView.cs.
 - В Assets/Resources находятся Woodcut.shader, Ink.shader и сетевая заготовка Brigade.prefab. В Assets/Settings лежит конфигурация URP.
 - Проверки вне Assets находятся в AgentScripts и Checks. Выходные файлы в Builds, логи в Logs. В Git хранить исходники с .meta и документацию.
 
@@ -18,7 +20,7 @@
 
 ~~~powershell
 $editor = 'C:/Program Files/Unity/Hub/Editor/6000.3.24f1/Editor/Unity.exe'
-Start-Process -FilePath $editor -WindowStyle Hidden -ArgumentList "-batchmode -nographics -projectPath `"$PWD`" -logFile `"$PWD/Logs/Build.log`""
+Start-Process -FilePath $editor -WindowStyle Hidden -ArgumentList "-batchmode -noaudio -nographics -projectPath `"$PWD`" -logFile `"$PWD/Logs/Build.log`""
 unity status --until-ready
 unity command editor status
 unity command script recompile
@@ -29,6 +31,7 @@ unity command script recompile_status
 
 ~~~powershell
 unity command script run --file AgentScripts/Prepare.cs --entry Prepare.Run
+unity command script run --file AgentScripts/MenuTests.cs --entry MenuTests.Run
 unity command script run --file AgentScripts/ContractTests.cs --entry ContractTests.Run
 unity command script run --file AgentScripts/SiteTests.cs --entry SiteTests.Run
 unity command script run --file AgentScripts/MonsterTests.cs --entry MonsterTests.Run
@@ -39,14 +42,14 @@ unity command script run --file AgentScripts/WorldTests.cs --entry WorldTests.Ru
 unity command script run --file AgentScripts/CrewLoopback.cs --entry CrewLoopback.Run
 ./Checks/TestNetwork.ps1
 unity command console status
-unity command build run --target StandaloneWindows64 --confirm true --output-path Builds/Windows-0.4.2/BlackResin.exe
+unity command build run --target StandaloneWindows64 --confirm true --output-path Builds/Windows-0.5.0/BlackResin.exe
 ~~~
 
-Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.4.2 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
+Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.5.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
 
 После изменения BuildTools/Voice/ResinMic.cpp запусти `./Checks/BuildMic.ps1` с установленными MSVC x64 и Windows SDK. Обнови импорт Assets/StreamingAssets/ResinMic.exe. `./Checks/TestMic.ps1` проверяет таймауты и отмену на отдельной версии имитатора без доступа к устройствам. Для голосового теста двух клиентов используй `./Checks/ProbeFish.ps1 -Players 2 -MicStall`. Проверка настоящего устройства `./Checks/CheckLocalMic.ps1 -CheckDevice` требует отдельного согласия владельца. Счётчик не сохраняет и не воспроизводит звук, отключается автоматически.
 
-В том же скрытом Play Mode нужны KitTests.Run, TransferTests.Run, CutterTests.Run и TreadTests.Run. Для проверки готового игрока используй `./Checks/SmokeWindows.ps1 -Graphics`. Старые CrewLoopback и TestNetwork.ps1 проверяют только тестовый TCP. Для проверки сети игры в остановленном фоновом редакторе собери отдельный игрок с RESIN_TEST_DRIVER.
+В том же скрытом Play Mode нужны MovementTests.Run, FreightTests.Run, KitTests.Run, TransferTests.Run, CutterTests.Run и TreadTests.Run. Для проверки готового игрока используй `./Checks/SmokeWindows.ps1 -Graphics`. Старые CrewLoopback и TestNetwork.ps1 проверяют только тестовый TCP. Для проверки сети игры в остановленном фоновом редакторе собери отдельный игрок с RESIN_TEST_DRIVER.
 
 ~~~powershell
 unity command script run --file AgentScripts/ProbeBuild.cs --entry ProbeBuild.Run
@@ -57,12 +60,16 @@ Get-Content Logs/ProbeBuild.txt
 
 ~~~powershell
 ./Checks/PackRelay.ps1 -Publish
-./Checks/ProbeFish.ps1 -Players 6 -Cycle -Reject
+./Checks/ProbeFish.ps1 -Players 6 -Cycle -Reject -MicStall
+./Checks/ProbeFish.ps1 -Players 2 -DelayMs 500 -DropPercent 3 -JitterMs 15 -MicStall
+./Checks/ProbeFish.ps1 -Players 6 -Cycle -Online -MicStall
 ./Checks/ProbeFish.ps1 -Players 6 -Cycle -Reject -Relay -GatewayPath Builds/Relay-0.4/win-x64/ResinRelay.exe
 ./Checks/ProbeViews.ps1 -InputFile Checks/Lighting.txt -Width 2560 -Height 1351 -DefaultAPI
 ./Checks/Reel.ps1 -InputFile Checks/Takes.txt -Width 1280
 ./Checks/EncodeReel.ps1 -Directory Logs/Reel-<номер>
 ~~~
+
+Не выводи звук тестов на наушники или динамики. Проверяй голос в памяти с имитатором. Системную громкость не трогай. Не открывай настоящий микрофон повторно без явного согласия пользователя. В NetProbe все варианты используют вымышленный голос. Режим -Online обращается к публичному PeerServer и STUN с одноразовой комнатой. Другие сетевые прогоны используют локальную сеть или loopback. Для искусственной задержки нужен Python 3. Проверка главного меню выполняется в фоновом редакторе измерением шрифтов.
 
 Совместимость по сети требует одинакового детерминированного порядка ресурсов и одинаковой версии протокола. Не меняй порядок данных без обновления чтения и тестовых снимков. Перед релизом проверь путь к смоле, продажу, питание, обе покупки оружия, ослепление Хозяина, помощь упавшему игроку, поражение и посадку. Прогони подключение с отдельного ПК при наличии второго устройства. Не публикуй артефакты и не меняй настройки сети Windows без запроса пользователя.
 

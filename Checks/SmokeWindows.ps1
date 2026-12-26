@@ -2,7 +2,7 @@
 param([string]$GamePath="",[switch]$Graphics)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.4.2/BlackResin.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.5.0/BlackResin.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
 $data=Join-Path (Split-Path -Parent $exe) 'BlackResin_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
@@ -10,7 +10,7 @@ Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
 try{
     $types=@($asm.MainModule.Types)
-    foreach($type in 'FishSession','InternetRoom','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
+    foreach($type in 'FishSession','GuestTravel','MovementWire','ResinBeat','InternetRoom','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','FishGate','Shift','Contract'){
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview|Reel|FilmTick)')
@@ -26,7 +26,7 @@ foreach($name in 'ResinMic.exe','ResinOnline.exe'){
     $helper=Join-Path $data "StreamingAssets/$name"
     if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$name").Hash){throw "Missing or changed $name"}
 }
-$log=Join-Path $root "Logs/Smoke042-$((Get-Date).ToString('HHmmssfff')).log"
+$log=Join-Path $root "Logs/Smoke050-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {
