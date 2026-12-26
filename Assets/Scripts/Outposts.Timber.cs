@@ -178,6 +178,43 @@ public static partial class Outposts
         g.Ball(P(x,20.58f,z),V.one*.237f,Bone);
     }
 
+    // Side bays have their own load-bearing piles. The service face is reached from
+    // the south, so the lever, approach and cable all follow the same survey point.
+    static void SwitchBay(Site s,Geo g,int index,V feed)
+    {
+        V p=Station(1,index);
+        float x=p.x,z=p.z;
+        const float span=3.22f;
+        Boardwalk(s,g,P(x,0,z-3.07f),P(x,0,z+.91f),span);
+        for(int side=-1;side<=1;side+=2){
+            float a=x+side*1.35f;
+            Column(g,P(a,-1.34f,z+.66f),4.56f,.157f,Creosote);
+            Column(g,P(a,-1.24f,z-2.89f),side>0?2.74f:1.55f,.15f,Board);
+            B(g,a,2.875f,z-.28f,.176f,.212f,2.32f,Wood);
+            g.Bar(P(a,2.16f,z+.63f),P(a,2.85f,z-.58f),.14f,.18f,Timber(4));
+            B(g,a,1.3f,z+.66f,.32f,.18f,.33f,Gold);
+            s.Block(a,1.69f,z+.66f,.31f,2.84f,.31f);
+        }
+        for(int i=0;i<7;i++)B(g,x,.52f+i*.331f,z+.597f,2.65f,.316f,.12f,Timber(i+1));
+        B(g,x,3.126f,z-.319f,3.35f,.131f,2.43f,Metal,Rx(-6));
+        for(int j=-7;j<=7;j++)B(g,x+j*.22f,3.194f,z-.319f,.061f,.081f,2.426f,Zinc(j),Rx(-6));
+        B(g,x,2.924f,z-1.511f,3.361f,.155f,.176f,Rust);
+        g.Bar(P(x+1.35f,1.34f,z-2.89f),P(x+1.35f,1.34f,z+.66f),.11f,.132f,Wood);
+        s.Block(x+1.35f,.83f,z-1.10f,.23f,1.14f,3.71f);
+        s.Block(x,1.466f,z+.622f,2.68f,2.39f,.17f);
+        V pole=P(x+1.35f,0,z+.66f);
+        Column(g,pole+Y*3.202f,1.161f,.111f,Creosote);
+        Column(g,pole+Y*4.299f,.158f,.164f,Bone);
+        Cable(g,feed,pole+Y*4.377f,index==0?.64f:1.32f);
+        Lamp(g,P(x-1.137f,2.473f,z-1.18f),.83f);
+        B(g,x-1.137f,2.759f,z-1.18f,.054f,.252f,.054f,Coal);
+        for(int i=0;i<2;i++){
+            float a=x+.857f+i*.156f;
+            g.Bar(P(a,1.523f,z+.082f),P(a,.294f,z+.082f),.081f,.077f,i==0?Metal:Gold);
+            g.Bar(P(a,1.523f,z+.082f),P(x+.665f,1.523f,z+.082f),.085f,.078f,Coal);
+        }
+    }
+
     static void Village(Site s,Geo g,Geo lit)
     {
         Boardwalk(s,g,P(0,0,-32),P(0,0,14.89f),4.15f);
@@ -185,6 +222,8 @@ public static partial class Outposts
         Boardwalk(s,g,P(-14,0,-3),P(-2.07f,0,-3),3.7f);
         Boardwalk(s,g,P(14,0,-1.15f),P(14,0,7.927f),3.64f);
         Boardwalk(s,g,P(-14,0,-1.15f),P(-14,0,1.37f),3.64f);
+        SwitchBay(s,g,0,P(2.287f,4.65f,-7.08f));
+        SwitchBay(s,g,1,P(-2.287f,4.65f,1.38f));
         Cottage(s,g,lit,-14,5.48f);Cottage(s,g,lit,14,12);
         Cottage(s,g,lit,0,19,true);
         for(int i=0;i<5;i++){
@@ -200,7 +239,7 @@ public static partial class Outposts
                 float z=-27+j*3.24f;
                 V foot=P(k*2,.132f,z);
                 Column(g,foot,1.47f,.133f,Creosote);
-                if(j<6&&j!=3)Cable(g,foot+1.24f*Y,foot+1.24f*Y+3.24f*Z,.34f,.085f);
+                if(j<6&&(k<0||j!=4))Cable(g,foot+1.24f*Y,foot+1.24f*Y+3.24f*Z,.34f,.085f);
             }
             // Half-submerged attics and chimneys protrude beyond the jetty.
             for(int j=0;j<3;j++){

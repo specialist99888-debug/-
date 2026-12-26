@@ -7,7 +7,7 @@ public static partial class Outposts
 {
     static readonly V[,] panels = {
         {new(-6,0,-9), new(2,0,1)},
-        {new(0,.27f,-11), new(14,.27f,5)},
+        {new(3.683f,.27f,-11), new(17.428f,.27f,5)},
         {new(-3,0,-9), new(6,0,17)},
         {new(-9,0,-5), new(4,0,8)},
         {new(-6,0,-5), new(6,0,10)},

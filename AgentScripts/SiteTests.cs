@@ -137,6 +137,23 @@ public static class SiteTests
             game.InputFor(0,0,0,0,0,false,tool,Op.None,false);
         }
 
+        void CarryThroughPier(){
+            // A full-width clear lane down the jetty and up to the east cottage.
+            for(int j=0;j<=60;j++)
+                for(int lane=-1;lane<=1;lane++)
+                    Check(Clear(anchor+new V(1.15f*lane,.27f,-25+j*.5f)),"blocked pier lane "+lane+" / "+j);
+            for(int leg=0;leg<2;leg++){
+                var start=anchor+new V(leg==0?0:14,.27f,leg==0?-19:-2.2f);
+                Walk(start);
+                game.courier=0;
+                game.InputFor(0,0,1,0,0,false,0,Op.None);
+                for(int i=0;i<200&&worker.p.z<start.z+(leg==0?16:9);i++)game.Step(.04f);
+                Check(game.courier==0&&worker.p.z>=start.z+(leg==0?16:9)&&
+                    Mathf.Abs(worker.p.y-start.y)<.13f&&Mathf.Abs(worker.p.x-start.x)<.11f,"battery passage "+leg);
+                game.courier=-1;
+            }
+        }
+
         void Station(int phase){
             Walk(anchor+Outposts.Approach(site,phase));
             Check(game.NearbyJob(worker)==site,"wrong panel");
@@ -174,6 +191,7 @@ public static class SiteTests
         public string Execute(){
             for(site=0;site<6;site++){
                 Routes();
+                if(site==1)CarryThroughPier();
                 Station(0);Station(1);
                 Check(game.Completed==site+1,"completed count");
                 for(int j=0;j<3;j++)Loot(j);
