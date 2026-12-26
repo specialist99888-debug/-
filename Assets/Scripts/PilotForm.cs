@@ -13,10 +13,9 @@ internal sealed class PilotForm
     readonly List<V> positions=new();
     readonly List<Color32> colours=new();
     readonly List<int> faces=new();
-    readonly List<V> ink=new();
     static Material material;
     void Vertex(V a,Color32 tone){
-        positions.Add(World(a));colours.Add(tone);ink.Add(default);
+        positions.Add(World(a));colours.Add(tone);
     }
     void Face(int a,int b,int c){faces.Add(a);faces.Add(b);faces.Add(c);}
     public void Tri(V a,V b,V c,string tint){
@@ -28,7 +27,7 @@ internal sealed class PilotForm
         Vertex(a,col);Vertex(b,col);Vertex(c,col);Vertex(d,col);
         Face(n,n+1,n+2);Face(n,n+2,n+3);
     }
-    public void Patch(int across,int sections,Func<float,float,V> position,Func<float,float,Color32> shade,bool join=true,Func<float,float,V> print=null){
+    public void Patch(int across,int sections,Func<float,float,V> position,Func<float,float,Color32> shade,bool join=true){
         int stride=join?across:across+1;
         for(int i=0;i<=sections;i++){
             int row=positions.Count;
@@ -36,10 +35,6 @@ internal sealed class PilotForm
             for(int j=0;j<stride;j++){
                 float u=j/(float)across;
                 Vertex(position(t,u),shade(t,u));
-                if(print!=null){
-                    V p=print(t,u);
-                    ink[ink.Count-1]=new V(p.x*(1f/1024),1-p.y*(1f/1536),Mathf.Clamp01(p.z));
-                }
             }
             if(i==0)continue;
             for(int j=0;j<across;j++){
@@ -47,6 +42,11 @@ internal sealed class PilotForm
                 Face(a-stride,a,b);Face(a-stride,b,b-stride);
             }
         }
+    }
+    public void Edge(string colour,float width,Func<float,V> path,int n=16){
+        var points=new V[n+1];
+        for(int i=0;i<=n;i++)points[i]=path((float)i/n);
+        Line(colour,width,points);
     }
     public void Ball(V c,float w,float h,float d,string tint,float tilt=0,int n=18){
         var q=Quaternion.AngleAxis(tilt,V.forward);var col=Geo.C(tint);
@@ -58,6 +58,7 @@ internal sealed class PilotForm
     public static float Spline(float a,float b,float c,float d,float t)=>
         .5f*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*(b-c)+d-a)*t*t*t);
     public static V Curve(V[] p,float t){
+        t=Mathf.Clamp01(t);
         int last=p.Length-1,i=Mathf.Min((int)(t*last),last-1);
         V a=p[Math.Max(i-1,0)],b=p[i],c=p[i+1],d=p[Math.Min(i+2,last)];
         t=t*last-i;
@@ -102,25 +103,25 @@ internal sealed class PilotForm
         for(int i=0;i<p.Length;i++){
             V v=coords[i];p[i]=new Ring(v.x,v.y,v.z,i==0||i==p.Length-1?.34f*width:width);
         }
-        Sweep(colour,p);
+        if(p.Length>1)Sweep(colour,p);
     }
     public void Ribbon(string tint,V[] a,V[] b,int density=18){
         var col=Geo.C(tint);
         Patch(1,density,(t,v)=>Curve(v<.5f?a:b,t),(t,v)=>col,false);
     }
-    public Transform Make(Transform parent,string label,V anchor,V parentAnchor=default,bool outline=true,bool rest=false){
+    public Transform Make(Transform parent,string label,V anchor,V parentAnchor=default,bool outline=true,bool rest=false,bool skin=false){
         var node=ShiftArt.Joint(parent,label,World(anchor-parentAnchor));
         var vertices=new V[positions.Count];
         for(int k=0;k<positions.Count;k++){
             V v=positions[k];
             if(rest){
                 // Contact pad deforms slightly where the glove rests on wood.
-                if(v.y<.012f)v.y=.00028f+.01172f*Mathf.Exp((v.y-.012f)/.0052f);
+                if(v.y<1.023f)v.y=1.01128f+.01172f*Mathf.Exp((v.y-1.023f)/.0052f);
             }
             vertices[k]=v-World(anchor);
         }
         Mesh mesh=new Mesh{name=label,indexFormat=vertices.Length>65533?IndexFormat.UInt32:IndexFormat.UInt16};
-        mesh.vertices=vertices;mesh.SetColors(colours);mesh.SetUVs(0,ink);faces.Reverse();mesh.SetTriangles(faces,0);
+        mesh.vertices=vertices;mesh.SetColors(colours);faces.Reverse();mesh.SetTriangles(faces,0);
         mesh.RecalculateNormals();mesh.RecalculateBounds();
         #if UNITY_EDITOR
         mesh.UploadMeshData(!Application.isBatchMode);
@@ -131,10 +132,9 @@ internal sealed class PilotForm
         var renderer=node.gameObject.AddComponent<MeshRenderer>();
         if(!material){
             material=new Material(Resources.Load<Shader>("Woodcut"));
-            material.SetTexture("_FlightSheet",Resources.Load<Texture2D>("MiraFlight"));
         }
         var props=new MaterialPropertyBlock();
-        props.SetFloat("_CrewPortrait",outline?2:1);
+        props.SetFloat("_PilotCut",skin?3:outline?2:1);
         renderer.SetPropertyBlock(props);renderer.sharedMaterial=material;
         renderer.shadowCastingMode=ShadowCastingMode.TwoSided;
         renderer.lightProbeUsage=LightProbeUsage.Off;renderer.reflectionProbeUsage=ReflectionProbeUsage.Off;

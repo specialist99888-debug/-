@@ -49,8 +49,9 @@ public static class PilotTests {
                 min=Mathf.Min(min,low);max=Mathf.Max(max,low);n+=pts.Length;
             }
             bool palm=f.name=="Левая рука"||f.name=="Правая рука";
-            bool ok=deck>=3.203f&&side>0&&far>0&&board>=-.0005f&&(!palm||(max<.003f&&elbow<.011f));
-            if(f.name=="Брюки, ремень и лётные ботинки"&&deck>3.207f)ok=false;
+            bool cuff=f.name=="Правый рукав"||f.name=="Левый рукав";
+            bool ok=deck>=3.203f&&side>0&&far>0&&board>=-.0005f&&(!palm||max<.003f)&&(!cuff||elbow<.011f);
+            if(f.name.EndsWith("ботинок")&&deck>3.207f)ok=false;
             if(!ok||deck<4.3f)audit.AppendLine($"{ok} {f.name} Y={deck:F4} table={min:F4}..{max:F4} cuff={elbow:F4} point={point:F4} side={side:F4} rear={far:F4}");
             good&=ok;
         }

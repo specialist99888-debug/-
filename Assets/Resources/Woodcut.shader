@@ -8,7 +8,7 @@ Shader "Pine/Woodcut"
   // The same displacement is used in all three passes, so the ink edge and
   // shadow of a bending fern stay attached to the colour image.
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-  float _Woodland, _Held, _CrewPortrait;
+  float _Woodland, _Held, _PilotCut;
   TEXTURE2D(_FirNeedles);
   SAMPLER(sampler_FirNeedles);
   TEXTURE2D(_Alder);
@@ -53,14 +53,13 @@ Shader "Pine/Woodcut"
      o.n=TransformObjectToWorldNormal(i.normal);
      o.tint=i.tint;
      o.data=i.data;
-     o.meta=float3(i.lane,_Held-_CrewPortrait);
+     o.meta=float3(i.lane,_Held-_PilotCut);
      o.obj=i.vertex.xyz;
      return o;
    }
    #include "Shelter.hlsl"
    #include "RainRings.hlsl"
    float _FallClock;
-   TEXTURE2D(_FlightSheet); SAMPLER(sampler_FlightSheet);
    TEXTURE2D(_Duff); SAMPLER(sampler_Duff);
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
@@ -88,16 +87,29 @@ Shader "Pine/Woodcut"
       // Warm fill from the hatch light leaves the pilot's face legible
       // against the back wall, including the small details of the eyes.
       if(i.meta.z<-.5){
-         float4 dye=SAMPLE_TEXTURE2D(_FlightSheet,sampler_FlightSheet,i.data.xy);
-         float print=saturate(i.data.z)*smoothstep(.2,.8,dye.a);
-         float3 fabric=sqrt(max(dye.rgb,0))*float3(1.078,1.052,1.068);
-         raw=lerp(raw,fabric,print);
-         float key=dot(n,normalize(float3(.45,.55,.72)));
-         float lit=.749+.13*saturate(key)+.202*smoothstep(.04,.11,key);
+         // Sculpted separately in local space. No projected image or baked
+         // facial features. Turn the key into a broad band on the canvas
+         // and a softer transition across skin.
+         n=normalize(n+float3(0,.0001,0));
+         float key=dot(n,normalize(float3(.41,.69,.66)));
+         float secondary=dot(n,normalize(float3(-.72,.56,-.39)));
          float edge=pow(1.-saturate(dot(view,n)),3.);
-         float3 col=raw*lerp(lit,.974+.072*key,print)*float3(1.,.959,.957)+float3(.118,.05,.024)*edge;
-         if(i.meta.z< -1.5)col=lerp(float3(.093,.051,.066),col,smoothstep(.027,.113,saturate(dot(view,n))));
-         col=lerp(col,raw*.97,step(.92,i.tint.a));
+         float material=step(.02,raw.b-raw.g);
+         float soft=smoothstep(.04,.31,key);
+         float3 shadow=lerp(float3(.73,.55,.57),float3(.88,.81,.81),material);
+         float3 col=raw*lerp(shadow,float3(1.,.945,.941),soft)*(.953+.144*saturate(key));
+         if(i.meta.z< -2.5){
+            float bounce=saturate(dot(view,n))*.43+saturate(key+.16)*.57;
+            col=raw*lerp(float3(.82,.698,.709),float3(1.055,1.,1.),smoothstep(.07,.81,bounce));
+         }
+         float rim=dot(n,normalize(float3(.91,.42,-.19)));
+         col+=float3(.12,.068,.035)*edge*saturate(secondary*1.41+.38);
+         col+=float3(.53,.253,.061)*smoothstep(.751,.867,rim)*saturate(.34+3.3*edge);
+         col*=.94+.064*smoothstep(.02,.23,key);
+         col=lerp(col,col*float3(.777,.636,.784),.26*(1.-saturate(n.y+.57)));
+         col+=smoothstep(.72,.76,secondary)*float3(.144,.071,.036)*saturate(raw.r*1.5);
+         col=lerp(col,raw*.995,step(.92,i.tint.a));
+         if(i.meta.z< -1.5&&i.meta.z> -2.5)col=lerp(float3(.086,.042,.062),col,smoothstep(.019,.141,saturate(dot(view,n))));
          return float4(col*col,1);
       }
       // No world-space hotspots or HDR on first person hands and tools.
