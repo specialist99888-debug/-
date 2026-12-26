@@ -118,7 +118,7 @@ public sealed partial class Contract
         if(backup<=0&&cell&&(broken||fuel<=0)){
             cell=false;backup=relay?105:65;News("Включён резервный аккумулятор","bell");
         }
-        if(rig&&powered&&night&&chargeDelay<=0&&hunting&&Flat(bear)<20&&ward<=0&&stun<=0){
+        if(rig&&powered&&chargeDelay<=0&&hunting&&Flat(bear)<20&&ward<=0&&stun<=0){
             if(Expose()){chargeDelay=36;News("Сработала дуговая лампа","flash");}
         }
         FieldTick(dt);

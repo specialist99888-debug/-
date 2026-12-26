@@ -149,7 +149,7 @@ public sealed partial class Contract
         if(p.tool==3){p.rounds--;p.mag--;}
         p.cool=p.tool==0?.52f:p.tool==2?GunTiming.Pump:GunTiming.Bolt;
         p.cycling=p.tool==2||p.tool==3;
-        if(p.cycling){FireRound(p,id);return;}
+        if(p.cycling){BearNoise(id,p.tool==3?15:11);FireRound(p,id);return;}
         Tell(id,"","swing");
         if(ShootHorror(p,id)||!hunting)return;
         V ray=Heart-AtEyes(p);
@@ -166,7 +166,7 @@ public sealed partial class Contract
         if(damage<=0)return;
         wound+=damage;bossHP=Mathf.Max(0,bossHP-damage);
         if(bossHP<=0){
-            bearFall=BearFallDuration;stun=windup=breach=departure=0;CancelCharge();
+            warning=dayVisit=waveRadius=0;bearFall=BearFallDuration;stun=windup=breach=departure=0;CancelCharge();
             cash+=900;kills++;News("Панцирь разрушен   /   Трофей   +900 кр.","horn");
         }else Tell(id,"Сердце   −"+Mathf.RoundToInt(damage),"");
     }

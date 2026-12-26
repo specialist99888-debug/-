@@ -93,7 +93,7 @@ public sealed partial class Shift : MonoBehaviour
         sun.shadows=LightShadows.Hard;sun.shadowBias=.32f;sun.shadowNormalBias=.32f;
         RenderSettings.sun=sun;
         hands=new HandArt(eye.transform);
-        InitImpacts();
+        InitImpacts();PrepareWeather(settings);
         sound=new PineAudio(transform);
         field.Timber=at=>sound.At("fell",at,1.08f);
         Physics.SyncTransforms();Show(ScreenMode.Title);
@@ -114,6 +114,7 @@ public sealed partial class Shift : MonoBehaviour
     void OnDestroy()
     {
         voice?.Dispose();net?.Dispose();sound?.Dispose();
+        if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
         if(!Application.isBatchMode){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
     }
@@ -167,7 +168,7 @@ public sealed partial class Shift : MonoBehaviour
     {
         if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="poweroff";}
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
-        else if(clip=="poweroff")sound.At(clip,Contract.Engine);
+        else if(clip=="poweroff"&&text=="")sound.At(clip,Contract.Engine);
         else if(!string.IsNullOrEmpty(clip))sound.Play(clip);
         if(clip=="swing"||clip=="chop"&&me!=null&&me.task<0)swipe=1;
         if(clip=="flash")flare=1;
@@ -329,12 +330,13 @@ public sealed partial class Shift : MonoBehaviour
             beast.root.position=client&&beast.root.gameObject.activeSelf?V.Lerp(beast.root.position,game.bear,1-Mathf.Exp(-dt*22)):game.bear;
             if(game.face.sqrMagnitude>.02f)beast.root.rotation=Quaternion.LookRotation(game.face);
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
-            else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing);
+            else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game);
             hands.Focus(game.WorkContact(me));
             hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
             hands.Battery(me.charge*.01f);
         }
         beast.root.gameObject.SetActive(title||game.BearVisible);
+        ShowShockwave(title);
         hands.root.gameObject.SetActive(!title&&!me.Dead&&!me.ThroughScope);
         bool landing=!title&&(game.state==End.Evacuation||game.state==End.Escaped);
         ship.gameObject.SetActive(landing);
@@ -390,10 +392,18 @@ public sealed partial class Shift : MonoBehaviour
         Shader.SetGlobalVector("_Aim",eye.transform.forward);Shader.SetGlobalVector("_Eye",eye.transform.position);
         Shader.SetGlobalFloat("_Burst",flare*1.65f);
         Shader.SetGlobalFloat("_Torch",!title&&me.Lamp&&!game.Dimmed(local)?1:0);
-        Shader.SetGlobalFloat("_Grid",title||game.lampOn&&game.night?1:0);
+        Shader.SetGlobalFloat("_Grid",title||game.lampOn&&(game.night||game.TrailHunt)?1:0);
         Shader.SetGlobalVector("_Enemy",beast.root.position+up*4.85f);
         int count=0;
         void Lamp(float x,float y,float z,float r){if(count<pools.Length)pools[count++]=new Vector4(x,y,z,r);}
+        if(!title&&game.hunting&&game.threat!=Contract.Threat.None&&me.Near(game.bear,38)){
+            bool howl=game.threat==Contract.Threat.Howl;
+            for(int i=0;i<(howl?1:2);i++){
+                V a=(howl?beast.Throat:beast.Paw(i))+game.face*.3f;
+                float gain=game.brace>0?Mathf.Clamp01((game.AttackDuration-game.brace)*1.8f):game.impactTime;
+                Lamp(a.x,a.y,a.z,(howl?3.56f:2.87f)*gain);
+            }
+        }
         if(title||game.powered&&me.Near(Contract.Engine,35)){
             float f=.6f+night*.44f+.02f*Mathf.Sin(t*6);
             Lamp(-3f,2.54f,-.95f,6*f);Lamp(-3f,2.54f,6.95f,5*f);Lamp(2.28f,1.32f,1.35f,6*f);
@@ -426,6 +436,7 @@ public sealed partial class Shift : MonoBehaviour
             foreach(var n in field.nodes)if(n.kind==1&&me.Near(n.p,12)&&n.art&&n.art.gameObject.activeSelf)Lamp(n.p.x,n.p.y+1.3f,n.p.z,-4.1f);
         }
         Shader.SetGlobalVectorArray("_Lamps",pools);Shader.SetGlobalInt("_Count",count);
+        WeatherFront(title,rain,dt);
         sound.Weather(dt,rain*(1-.79f*shelter),!title&&District.Depth(me.p)>.09f?me.speed:0);
         sound.Tick(dt,night,title?0:me.speed,title||!game.hunting?100:Contract.Flat(me.p-game.bear),title?12:Contract.Flat(me.p-Contract.Engine),title||game.powered);
     }

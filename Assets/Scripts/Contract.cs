@@ -59,7 +59,7 @@ public sealed partial class Contract
     public int prey;
     public bool night=>time>=Dusk&&state==Result.Live;
     public bool live=>state==Result.Live||state==Result.Evacuation;
-    public bool hunting=>night && bossHP>0;
+    public bool hunting=>(night||TrailHunt)&&bossHP>0;
     public bool powered=>fuel>0&&!broken||backup>0;
     public bool lampOn=>powered&&flood&&(!charging||boosted);
     public bool charger=>powered&&(charging||boosted);
@@ -87,7 +87,7 @@ public sealed partial class Contract
         var body=bodies[i]; body.enabled=false;body.transform.position=crew[i].p;body.enabled=true;
     }
     public void Remove(int i){
-        DropCase(i,false);
+        ruckus[i]=0;DropCase(i,false);
         if(courier==i)courier=-1;
         crew[i]=null;bodies[i].enabled=false;
         if(gathering){
@@ -221,13 +221,13 @@ public sealed partial class Contract
         } else if(!before&&night){
             BeginHunt();
         } else if(time>=Length){
-            time=0;
+            time=0;NightReset();
             if(day==3){state=Result.Evacuation;News("Дирижабль у причала   /   3 мин 30 с до отлёта","horn");}
             else {day++;ResetLoot();if(freight.lead<0)freight.Place(day);News("Рассвет   /   Новая партия ресурсов","dawn");}
             foreach(var p in crew)if(p!=null){p.hp=Mathf.Min(100,p.hp+38);p.charge=100;p.flashes+=2;}
         }
         ShiftSystems(dt);
-        if(powered&&night&&backup<=0){
+        if(powered&&(night||TrailHunt&&lampOn)&&backup<=0){
             fuel=Mathf.Max(0,fuel-dt*(lampOn?.63f:.34f)*(stations[5]==2?.5f:1));
             if(!powered)News("Генератор заглох   /   Нужны дрова","horn");
         }

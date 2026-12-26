@@ -152,6 +152,7 @@ public sealed partial class Contract
 public sealed partial class BearArt
 {
     public void Fall(float t){
+        ShowMarks(Contract.Threat.None);
         float S(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         float bend=S(.18f,.89f),crush=S(.94f,1.97f),hit=S(1.96f,2.12f)*(1-S(2.12f,2.38f));
         float drop=S(Contract.BearFallDuration-2.9f,Contract.BearFallDuration)*4.9f;

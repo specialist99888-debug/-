@@ -39,18 +39,7 @@ Shader "Pine/Ink" {
    ink*=1.-.33*smoothstep(2.,7.,front);
    float3 world=ComputeWorldSpacePosition(uv,SampleSceneDepth(uv),UNITY_MATRIX_I_VP);
    float3 dir=normalize(world-_WorldSpaceCameraPos);
-   float rain=0;
-   if(_Rain>.01&&z>3.){
-     float3 testPoint=_WorldSpaceCameraPos+dir*min(8.5,length(world-_WorldSpaceCameraPos)*.84);
-     float outdoor=exposed(testPoint);
-     float2 sheet=float2(uv.x*_ScreenParams.x/_ScreenParams.y+uv.y*.14,uv.y);
-     sheet*=float2(262.,13.);
-     sheet.y-=_Time.y*16.+hash(float2(floor(sheet.x),13.1))*49.;
-     float2 local=frac(sheet);
-     float seed=hash(floor(sheet));
-     rain=smoothstep(.91,1.,seed)*(1.-smoothstep(.04,.27,abs(local.x-.5)))*smoothstep(0.,.47,local.y)
-         *(1.-smoothstep(.45,.8,local.y))*smoothstep(3.,16.,z)*.322*_Rain*outdoor*(1.-_Optics*.67);
-   }
+   // Rain is rendered as depth-tested falling geometry by Downpour.
    if(z>195){
      float3 sky=lerp(float3(.112,.263,.439),float3(.017,.028,.08),_Night);
      sky=lerp(sky,float3(.318,.196,.48),_Twilight*.86);
@@ -77,7 +66,7 @@ Shader "Pine/Ink" {
      float ridge=grain(dir.xz*.84).r*.22+grain(dir.xz*4.3).r*.034-.045;
      col=lerp(col,_Mist*.94,1.-smoothstep(ridge-.005,ridge+.013,dir.y));
      col=lerp(col,_Mist,1.-smoothstep(.004,.057,dir.y));
-     return float4(col*col*(1.-ink*.88)+rain*.34,1);
+     return float4(col*col*(1.-ink*.88),1);
    }
    float occlusion=0;
    if(z<17.5){
@@ -113,7 +102,7 @@ Shader "Pine/Ink" {
    glow=clamp(glow,0.,.77)*smoothstep(.66,1.67,z);
    float a=saturate(ink+(1.-ink)*glow);
    float3 lit=lerp(float3(.002,.001,.005),float3(1.39,.581,.135),glow/max(.0001,a));
-   float alpha=a+rain*(1.-a);
+   float alpha=a;
    float shafts=0;
    if(z>4.5&&_Night<.96&&_Rain<.81){
      float3 sun=_MainLightPosition.xyz;
@@ -130,7 +119,7 @@ Shader "Pine/Ink" {
      shafts*=(1.-_Night)*(1.-smoothstep(.35,.81,_Rain))*(1.-ink);
    }
    float3 sunGlow=lerp(float3(1.,.751,.422),float3(1.,.519,.25),_Twilight);
-   float3 overlay=lit*a+rain*(1.-a)*float3(.47,.61,.73)+sunGlow*shafts*(1.-alpha);
+   float3 overlay=lit*a+sunGlow*shafts*(1.-alpha);
    alpha+=shafts*(1.-alpha);
    return float4(overlay/max(.0001,alpha),alpha);
  }

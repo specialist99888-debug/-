@@ -153,7 +153,7 @@ public sealed partial class Shift
             string weak=game.assault==4?"ДИЗЕЛЬ":Contract.Sides[game.assault].ToUpperInvariant()+"   /   ВОРОТА";
             RectFill(mx-115,61,230,33,Ink,5);Label(mx-110,61,220,32,weak,17,Coral,1);
             Meter(mx-100,90,200,4,1-game.breach/1.94f,Coral);
-        }
+        }else BearAlert(mx);
         if(game.news>0){
             RectFill(mx-372,111,744,47,Ink,5);Label(mx-368,111,736,47,game.bulletin,17,Gold,1);
         }

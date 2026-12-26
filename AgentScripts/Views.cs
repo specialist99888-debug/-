@@ -53,6 +53,9 @@ public static class Views {
                 c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*16);
                 c.face=Quaternion.Euler(0,p.yaw,0)*V.back;
                 c.bearFall=0;c.InitHorrors();
+                c.threat=(Contract.Threat)(int)Opt("threat");
+                c.brace=Opt("brace");c.impactTime=Opt("impact");c.waveRadius=Opt("radius");
+                c.dayVisit=Opt("visit");c.rushing=Opt("rush")>0;c.stun=Opt("stun");
                 var blood=typeof(Shift).GetMethod("UpdateBlood",Hidden);
                 blood.Invoke(shift,new object[]{.005f,true});
                 int mob=(int)Opt("mob",-1);
@@ -64,7 +67,7 @@ public static class Views {
                         var fld=h.GetType().GetField(name);
                         fld.SetValue(h,fld.FieldType.IsEnum?Enum.ToObject(fld.FieldType,value):value);
                     }
-                    if(mob==5){c.face=-front;c.bear=aim;}
+                    if(mob==5){c.face=-front;c.bear=aim;c.waveOrigin=District.Ground(aim-front*2.72f);}
                     if(mob<5){Put("mode",2);Put("species",mob);Put("pos",aim);Put("yaw",Mathf.DeltaAngle(0,p.yaw+Opt("turn",180)));}
                     float age=Opt("age",-1);
                     var root=(Transform)typeof(Shift).GetField("horrorRoot",Hidden).GetValue(shift);
@@ -141,8 +144,10 @@ public static class Views {
                 }
                 cam.Render();RenderTexture.active=rt;
                 shot.ReadPixels(new Rect(0,0,width,height),0,0);shot.Apply();
-                int bright=0,glare=0;
+                int bright=0,glare=0,magenta=0;
                 var pixels=shot.GetPixels32();
+                foreach(var dot in pixels)if(dot.r>228&&dot.b>228&&dot.g<32)magenta++;
+                if(magenta>15)throw new Exception("Invalid shader in "+name+" "+magenta+"px");
                 for(int y=0;y<height*.72f;y++)for(int x=width/2;x<width;x++){
                     var px=pixels[y*width+x];if(px.r>238&&px.g>238&&px.b>238)bright++;
                     if(px.r>249&&px.g>249&&px.b>249)glare++;

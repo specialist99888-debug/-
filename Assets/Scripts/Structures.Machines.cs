@@ -17,7 +17,7 @@ public static partial class Structures
         if(!debtGauge||!fuelGauge||!yoke||!head||!liveLens)return;
         Gauge(debtGauge,contract==null ? .625f : (float)contract.paid/contract.target);
         Gauge(fuelGauge,contract==null ? 1 : contract.fuel*.01f);
-        bool live=contract==null || (contract.lampOn && contract.night);
+        bool live=contract==null || (contract.lampOn && (contract.night||contract.TrailHunt));
         if(liveLens.gameObject.activeSelf!=live)liveLens.gameObject.SetActive(live);
         var aim = live
             ? (contract==null ? V(4.5f,0,11.8f) : contract.bear)+4.85f*Y-head.position

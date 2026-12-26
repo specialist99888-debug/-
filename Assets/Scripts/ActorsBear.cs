@@ -28,7 +28,7 @@ public sealed partial class BearArt
             shoulders[i]=UpperArm(s);
             forearms[i]=Claws(shoulders[i],s);
         }
-        Pose(0,0,false,false);
+        WarningMarks();Pose(0,0,false,false);
     }
 
     float R(float min,float max) => min+(float)noise.NextDouble()*(max-min);
@@ -258,7 +258,85 @@ public sealed partial class BearArt
         return t;
     }
 
-    public void Pose(float time,float pace,bool exposed,bool strike,bool rushing=false)
+    readonly Transform[] redClaws=new Transform[2];
+    Transform throat;
+    public V Paw(int index)=>forearms[index].TransformPoint(.21f*(index*2-1),-2.17f,.71f);
+    public V Throat=>head.TransformPoint(0,-.52f,1.82f);
+    void WarningMarks(){
+        var fire=new Geo();
+        fire.Ball(new V(0,-.627f,1.597f),new V(.51f,.399f,.17f),"!c23612",10,7);
+        fire.Ball(new V(0,-.643f,1.733f),new V(.28f,.22f,.093f),Ember,9,6);
+        for(int j=0;j<7;j++){
+            float a=j*.83f;
+            V start=new V(Mathf.Cos(a)*.193f,Mathf.Sin(a)*.151f-.618f,1.791f);
+            fire.Rod(start,start+new V(Mathf.Cos(a)*.123f,Mathf.Sin(a)*.1f,.028f),.024f,.014f,Hot,4);
+        }
+        throat=fire.Make(head,"Тление");
+        for(int i=0;i<2;i++){
+            int s=2*i-1;
+            var at=new Geo();
+            V palm=new V(.21f*s,-1.97f,.618f);
+            for(int j=0;j<4;j++){
+                float q=j-1.5f;
+                V knuckle=palm+new V(.358f*q,-.284f,.255f);
+                V finger=knuckle+new V(.079f*q,-.374f+.077f*q*q,.248f);
+                V curl=finger+new V(-.041f*q,-.303f,.211f);
+                V tip=curl+new V(-.16f*s,-.377f+.073f*q*q,-.16f);
+                at.Rod(finger,curl,.181f,.112f,Ember,7);
+                at.Rod(curl,tip,.11f,.014f,Hot,7);
+                V baseLine=palm+new V(q*.243f,.115f,-.591f);
+                V ridge=knuckle-V.forward*.292f;
+                at.Rod(baseLine,ridge,.012f,.074f,Ember,5);
+                at.Rod(ridge,finger-V.forward*.14f,.061f,.012f,Hot,5);
+            }
+            redClaws[i]=at.Make(forearms[i],"Когти Хозяина");
+        }
+    }
+    void ShowMarks(Contract.Threat attack){
+        bool howling=attack==Contract.Threat.Howl;
+        if(throat.gameObject.activeSelf!=howling)throat.gameObject.SetActive(howling);
+        bool primed=attack==Contract.Threat.Stamp;
+        if(redClaws[0].gameObject.activeSelf!=primed)
+            foreach(var claws in redClaws)claws.gameObject.SetActive(primed);
+    }
+
+    // Animate the two forelimbs together for a ground strike. The physical
+    // impact and the frame with paws down share the host's clock.
+    void Telegraph(Contract c){
+        ShowMarks(c?.threat??Contract.Threat.None);
+        if(c==null||c.threat==Contract.Threat.None)return;
+        float age=c.AttackDuration-c.brace;
+        float back=c.brace>0?1:Mathf.SmoothStep(0,1,Mathf.Clamp01(c.impactTime/.69f));
+        if(c.threat==Contract.Threat.Howl){
+            float draw=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.74f))*back;
+            float roar=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-1.67f)/.56f))*back;
+            chest.localPosition+=new V(0,.27f*draw-.51f*roar,.22f*roar);
+            chest.localRotation*=Q.Euler(-14*draw+26*roar,0,0);
+            head.localRotation*=Q.Euler(-24*draw+12*roar,0,0);
+            jaw.localRotation*=Q.Euler(28*draw+14*roar,0,0);
+            for(int i=0;i<2;i++){
+                float s=i*2-1;
+                shoulders[i].localRotation*=Q.Euler(-20*draw,8*s*draw,s*draw*27);
+                forearms[i].localRotation*=Q.Euler(-22*draw,0,14*draw*s);
+            }
+            return;
+        }
+        float lift=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.87f));
+        float drop=Mathf.SmoothStep(0,1,Mathf.Clamp01((age-1.29f)/.33f));
+        float reach=back*lift*(1-drop),hit=back*drop;
+        chest.localPosition+=new V(0,.21f*reach-1.09f*hit,hit*.67f-.17f*reach);
+        chest.localRotation*=Q.Euler(-12*reach+25*hit,0,0);
+        head.localRotation*=Q.Euler(14*reach-11*hit,0,0);
+        jaw.localRotation*=Q.Euler(13*reach+17*hit,0,0);
+        for(int i=0;i<2;i++){
+            float s=i*2-1;
+            shoulders[i].localRotation*=Q.Euler(-104*reach-19*hit,6*s*reach,s*(6*reach-13*hit));
+            forearms[i].localRotation*=Q.Euler(-22*reach-14*hit,0,-12*s*hit);
+            legs[i].localRotation*=Q.Euler(-14*hit,0,0);
+        }
+    }
+
+    public void Pose(float time,float pace,bool exposed,bool strike,bool rushing=false,Contract hunt=null)
     {
         float speed=Mathf.Clamp01(pace);
         float dt=Time.deltaTime;
@@ -300,5 +378,6 @@ public sealed partial class BearArt
             legs[i].localPosition=new V(1.029f*s,3.54f+.124f*Mathf.Max(0,s*walk)-.21f*bound,-.52f-.48f*bound);
             legs[i].localRotation=Q.Euler(Mathf.Lerp(s*walk*23,10+32*push,bound),s*9,0);
         }
+        Telegraph(hunt);
     }
 }

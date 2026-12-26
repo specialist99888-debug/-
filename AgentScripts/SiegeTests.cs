@@ -261,10 +261,83 @@ public static class SiegeTests
             Check(!Mirror().BearVisible&&game.departure==0,"remote despawn at dawn");
         }
 
+        void BaitUntilReady(float range){
+            Start(V.forward*range,true);game.broken=true;
+            game.Lure(game.bear,0);
+            for(int j=0;j<125;j++)Tick();
+            game.Lure(game.bear,0);
+            WaitFor(()=>game.ChargingUp,9,"a special follows the lure");
+        }
+        void Stamp(bool jump,bool cover){
+            BaitUntilReady(10);
+            Check(game.threat==Contract.Threat.Stamp&&Mirror().brace>1.5f&&worker.hp==100,"warning before impact");
+            WaitFor(()=>game.waveRadius>0,1.9f,"touchdown");
+            var remote=Mirror();
+            Check(remote.waveOrigin==game.waveOrigin&&remote.waveRadius==game.waveRadius,"same front on a guest");
+            BoxCollider screen=null;
+            if(cover){
+                screen=tower.gameObject.AddComponent<BoxCollider>();
+                screen.center=tower.transform.InverseTransformPoint(new V(0,2,4.5f));
+                screen.size=V.one*3.3f;Physics.SyncTransforms();
+            }
+            WaitFor(()=>game.waveRadius>5,1,"wave reaches half way");
+            if(jump)game.Do(0,Op.Jump);
+            for(int j=0;j<7;j++)Tick();
+            Check((worker.hp==100)==(jump||cover),"jump and cover avoid the wave");
+            Check((worker.hp==81)==(!jump&&!cover)&&game.Knocked(0)==(!jump&&!cover),"ground impact");
+            if(screen)UnityEngine.Object.DestroyImmediate(screen);
+            WaitFor(()=>game.waveRadius==0,1,"wave ends");
+            Check(worker.hp==(jump||cover?100:81),"no second impact");
+        }
+        void BlackRoar(bool flash){
+            BaitUntilReady(16);
+            Check(game.threat==Contract.Threat.Howl&&Mirror().threat==Contract.Threat.Howl,"howl pattern");
+            if(flash){
+                game.ward=7;worker.pitch=-11;
+                game.Do(0,Op.Flash);
+                Check(!game.ChargingUp&&game.stun>0,"mouth vulnerable through armour");
+                for(int j=0;j<50;j++)Tick();
+                Check(!game.Dimmed(0)&&worker.charge==100,"countered howl cannot affect lamp");
+            }else{
+                worker.beam=true;
+                WaitFor(()=>game.Dimmed(0),3,"blackout");
+                Check(!worker.beam&&worker.charge<86&&worker.hp==100&&Mirror().Dimmed(0),"only breaks light");
+                WaitFor(()=>!game.Dimmed(0),4,"lamp returns");
+            }
+        }
+        void DayHunt(){
+            game=new Contract(map,bodies);game.Add(0,"Сосна");Place(V.zero);
+            worker.tar=3;
+            game.time=28;
+            for(int j=0;j<10;j++)game.Attract(worker.p,0);
+            for(int j=0;j<300;j++)Tick();
+            Check(!game.Warning&&!game.hunting,"opening grace");
+            game.time=66;
+            WaitFor(()=>game.Warning,2,"scent and noise call a day visit");
+            Check(!game.hunting&&Mirror().warning>7,"ample warning");
+            WaitFor(()=>game.TrailHunt,9,"day attack");
+            Check(!game.night&&game.hunting&&Mirror().hunting&&game.Price(3)==145,"no night multiplier");
+            Check(Contract.Flat(game.bear-worker.p)>=38&&game.bossHP==4800,"outside the party");
+            game.bear=V.forward*8;game.face=V.back;worker.pitch=-24;
+            worker.tool=3;worker.longGun=true;worker.mag=5;worker.rounds=15;
+            game.Do(0,Op.Flash);
+            Check(game.stun>0,"day exposure");
+            worker.scoped=true;
+            game.Do(0,Op.Attack);
+            float wound=game.bossHP;
+            Check(wound<=4710,"one accurate shot repels");
+            WaitFor(()=>!game.hunting,6,"repelled day attack");
+            Check(game.departure>10&&Mirror().departure>10,"leaves on foot");
+            WaitFor(()=>!game.BearVisible,13,"out of sight");
+            game.time=Contract.Dusk-.01f;Tick();
+            Check(game.hunting&&!game.TrailHunt&&game.bossHP==wound,"damage carries into night");
+        }
+
         public string Execute()
         {
             GateAndTrap();Cover();StandaloneSnare();Blackout();Tower();RushAndDawn();DawnExit();
-            return $"PASS {checks} checks. Gate, snare, diesel, backup, lookout, lure, rush, retreat and replication.";
+            Stamp(false,false);Stamp(true,false);Stamp(false,true);BlackRoar(false);BlackRoar(true);DayHunt();
+            return $"PASS {checks} checks. Gate, snare, diesel, backup, lookout, lure, rush, stamp, leap, howl, daytime tracking, retreat and replication.";
         }
     }
 }

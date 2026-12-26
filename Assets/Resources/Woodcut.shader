@@ -58,6 +58,8 @@ Shader "Pine/Woodcut"
      return o;
    }
    #include "Shelter.hlsl"
+   #include "RainRings.hlsl"
+   float _FallClock;
    TEXTURE2D(_Duff); SAMPLER(sampler_Duff);
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
@@ -103,7 +105,6 @@ Shader "Pine/Woodcut"
         return float4(lit*lit,1);
       }
       bool land=i.tint.a>.1&&i.tint.a<.25;
-      bool water=i.tint.a>.3&&i.tint.a<.5;
       float2 uv=abs(n.y)>.65?p.xz:float2(abs(n.z)>.66?p.x:p.z,p.y);
       float4 fine=grain(uv*.38);
       float4 wash=grain(p.xz*.052);
@@ -112,7 +113,6 @@ Shader "Pine/Woodcut"
       float film=0;
       float puddles=0;
       float gravel=0;
-      float2 ripple=0;
       if(land){
          // The land carries metric signed distances, not an approximated road
          // colour. Tyre marks remain narrow even on steep switchbacks.
@@ -150,14 +150,6 @@ Shader "Pine/Woodcut"
          puddles=puddle*max(path,i.data.w)*saturate(.23+wet)*smoothstep(.73,.97,n.y);
          film=saturate(wet*.56+puddle*max(path,i.data.w)*.87)*smoothstep(.68,.96,n.y);
          raw*=1.-film*.267;
-      } else if(water){
-         float t=_Time.y;
-         float2 flow=p.xz*float2(1.37,3.8);
-         float rip=sin(flow.y+sin(flow.x+t*.51)*2.-t*1.6)+.66*sin(dot(p.xz,float2(3.2,9.3))+t*1.8);
-         float2 chop=grain(p.xz*float2(.13,.33)+float2(.015,-.03)*t).rb-.5;
-         ripple=float2(sin(flow.x*2.+t)*.18+chop.y,rip+chop.x*.53);
-         n=normalize(float3(ripple.x*.055,1.,ripple.y*.034));
-         film=1.;
       } else {
          // Bark follows the trunk; stone, chipped paint and fabric receive a
          // quieter version of the same pigment so tools stay readable.
@@ -209,15 +201,7 @@ Shader "Pine/Woodcut"
       float3 col=raw*(lighting+extra)+extra*.059;
       float fres=pow(saturate(1.-dot(n,view)),4.);
       col+=fres*(.043+.053*key)*float3(1.15,.88,.61);
-      if(water){
-         float edge=pow(1.-saturate(dot(n,view)),2.);
-         float2 reflected=reflect(-view,n).xz;
-         float silhouettes=grain(reflected*1.64+ripple*.013).r;
-         col=lerp(col*.85,_Mist*(.32+.78*silhouettes),.24+.56*edge)+glints;
-         float thread=smoothstep(1.38,1.51,ripple.y);
-         col+=thread*(.22+.48*edge)*(_Mist+.16+extra*.27);
-         col+=v*float3(.29,.19,.09)*smoothstep(.72,1.23,ripple.y);
-      }else if(i.tint.a>.92){
+      if(i.tint.a>.92){
          col=pow(saturate(i.tint.rgb),1.55)*lerp(1.29,1.45,_Night);
          if(max(abs(p.x),abs(p.z))<13.&&dist>1.3&&raw.r>raw.b*1.38&&p.y>1.2)
             col*=.22+.78*_Powered;
@@ -229,9 +213,10 @@ Shader "Pine/Woodcut"
             float2 mirror=bounce.xz/max(.13,bounce.y+.09);
             float2 wave=grain(p.xz*.88+float2(0,.035)*_Time.y).gb-.5;
             float dapples=grain(mirror*.18+wave*.015).r;
-            float silhouette=smoothstep(.421,.612,dapples);
+            float rings=_Rain>.02&&dist<19.?rainCircle(p.xz,_FallClock,2.52).z*_Rain:0.;
+            float silhouette=smoothstep(.421,.612,dapples+rings*.22);
             float3 reflection=_Mist*lerp(.19,1.06,silhouette)+glints*.91+extra*float3(.37,.26,.14);
-            col=lerp(col,reflection,puddles*.67);
+            col=lerp(col,reflection,puddles*.67)+rings*puddles*.125;
          }
       }
       float density=lerp(.0192,.035,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);

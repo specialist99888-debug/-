@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using System.Collections.Generic;
 
-// Meshes share a single material. Vertex RGB is authored in sRGB, A encodes water (0.44) or emission (1).
+// Most meshes use Woodcut. The Floodplain water mesh carries bed depth and marsh type.
 public sealed class Geo
 {
     readonly List<Vector3> pos = new(), norm = new();
@@ -46,6 +46,20 @@ public sealed class Geo
         var k=C(hex); int i=pos.Count;
         V(a,n,k); V(b,n,k); V(c,n,k); V(d,n,k);
         idx.Add(i); idx.Add(i+1); idx.Add(i+2); idx.Add(i); idx.Add(i+2); idx.Add(i+3);
+    }
+    // The same interpolated height field is used by swimming, feet and the
+    // near-shore colour transition. The surface never floats above dry land.
+    public void Lake(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float level,bool bog)
+    {
+        int begin=pos.Count;
+        void Corner(Vector3 point){
+            float delta=level-point.y;
+            point.y=level;
+            V(point,Vector3.up,new Color32((byte)Mathf.RoundToInt(Mathf.Clamp01((delta+.36f)/1.65f)*255),bog?(byte)255:(byte)0,0,112));
+        }
+        Corner(a);Corner(b);Corner(c);Corner(d);
+        idx.Add(begin);idx.Add(begin+1);idx.Add(begin+2);
+        idx.Add(begin);idx.Add(begin+2);idx.Add(begin+3);
     }
     public void Box(Vector3 center,Vector3 size,string hex,Quaternion rot=default)
     {

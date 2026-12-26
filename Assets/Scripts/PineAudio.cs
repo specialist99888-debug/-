@@ -166,6 +166,9 @@ public sealed class PineAudio : IDisposable
     public void Play(string id)
     {
         if(id=="lure"&&Echoing)return;
+        if((id=="stride"||id=="growl")&&world!=null&&world.BearVisible){
+            At(id,id=="growl"?world.Heart:world.bear,1.08f);return;
+        }
         if (id=="roar" && world!=null) {
             if (roarDelay>0 || world.kills>0) return;
             roarDelay=1.5f; growl=Vary(6,10); urgency=2;

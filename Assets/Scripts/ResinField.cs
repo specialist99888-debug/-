@@ -68,6 +68,7 @@ public sealed partial class ResinField
     readonly Transform scene;
     readonly Geo[] harvest=new Geo[5];
     // Mesh.SetVertices/SetTriangles copy data, so keep buffers for subsequent chunks.
+    static Material lakeSurface;
     readonly Geo visualScratch=new(),liquidScratch=new(),solidScratch=new();
     readonly Cell[] tracked=new Cell[Contract.Limit];
     Cell focus=new(-99,-99);
@@ -269,6 +270,8 @@ public sealed partial class ResinField
         Land(q,t,trees.GetComponent<MeshRenderer>().sharedMaterial);
         if(!water.Empty){
             var r=water.Make(t,"Затон").GetComponent<MeshRenderer>();
+            if(!lakeSurface)lakeSurface=new Material(Resources.Load<Shader>("Floodplain"));
+            r.sharedMaterial=lakeSurface;
             r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         if(points.TryGetValue(q,out var ids))foreach(int id in ids){
@@ -289,8 +292,7 @@ public sealed partial class ResinField
             if(pool>=0){
                 Basin l=Lakes[pool];
                 if(Mathf.Min(Mathf.Min(a.y,b.y),Mathf.Min(c.y,d.y))<l.origin.y){
-                    a.y=b.y=c.y=d.y=l.origin.y;
-                    water.Quad(a,d,c,b,l.bog?"~395354":"~305067");
+                    water.Lake(a,d,c,b,l.origin.y,l.bog);
                 }
             }
         }

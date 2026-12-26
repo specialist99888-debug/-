@@ -66,6 +66,7 @@ public sealed partial class Contract
     public void Attract(V source,int player)
     {
         if((uint)player>=Limit||crew[player]==null||crew[player].Dead||state!=Result.Live||gathering)return;
+        BearNoise(player,10);
         Horror nearest=null;
         float range=49;
         foreach(var h in horrors)if(h.Active&&Flat(h.pos-source)<range){
@@ -124,13 +125,13 @@ public sealed partial class Contract
     }
     void WriteControl(BinaryWriter writer)
     {
-        writer.Write(bearPace);writer.Write(rushing);writer.Write(departure);writer.Write(bearFall);
+        writer.Write(bearPace);writer.Write(rushing);writer.Write(departure);writer.Write(bearFall);WriteThreat(writer);
         for(int i=0;i<Limit;i++)
             writer.Write((byte)((Knocked(i)?1:0)|(Dragged(i)?2:0)|(Dimmed(i)?4:0)));
     }
     void ReadControl(BinaryReader reader)
     {
-        bearPace=reader.ReadSingle();rushing=reader.ReadBoolean();departure=reader.ReadSingle();bearFall=reader.ReadSingle();
+        bearPace=reader.ReadSingle();rushing=reader.ReadBoolean();departure=reader.ReadSingle();bearFall=reader.ReadSingle();ReadThreat(reader);
         if(!(bearPace>=0&&bearPace<=1&&departure>=0&&departure<=12&&bearFall>=0&&bearFall<=BearFallDuration))
             throw new InvalidDataException("Поза Хозяина вне диапазона");
         for(int i=0;i<Limit;i++){

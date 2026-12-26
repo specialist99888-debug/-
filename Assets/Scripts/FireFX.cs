@@ -185,6 +185,7 @@ public sealed partial class Shift
             return;
         }
         if(kind==Contact.Water){
+            SplashRing(point,play?1.12f:.52f);
             SprayBlood(point,n*3,play?13:3,.87f,true);if(play)sound.At("splash",point,.83f);
             return;
         }
