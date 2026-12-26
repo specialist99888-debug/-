@@ -40,8 +40,8 @@ public static class YardTests
         Walk(new V(-2.87f,0,3.54f),-90,5.7f);
         Check(PineAudio.Ground(p.p)=="wood","office flooring");
         Walk(new V(-8.57f,.246f,3.49f),90,8.5f);
-        Walk(new V(-3,.12f,-.89f),0,1.77f);
-        Check(p.Near(Contract.Dock)&&PineAudio.Ground(p.p)=="wood","wood receiving");
+        Walk(new V(-3,.12f,-.89f),0,1.44f);
+        Check(Contract.AtBench(p)&&PineAudio.Ground(p.p)=="wood","accessible workbench on the porch");
         Walk(new V(3,.12f,-.89f),0,1.81f);
         Check(p.Near(Contract.Engine)&&PineAudio.Ground(p.p)=="metal"&&!c.AtSwitch(p),"engine skid");
         Check(PineAudio.Ground(new V(0,.01f,0))=="mud","dirt remains dirt");

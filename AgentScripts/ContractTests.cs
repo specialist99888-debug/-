@@ -250,8 +250,8 @@ public static class ContractTests
             HoldResource(first[3],6);
             Check(player.haul==560&&player.tar==2,"previous haul keeps its price");
             Place(Contract.Dock);
-            Act(Op.Use);
-            Act(Op.Use);
+            Act(Op.Sell);
+            Act(Op.Sell);
             Check(game.cash==650&&player.cargo==0&&player.haul==0&&player.tar==0&&
                   Array.TrueForAll(player.load,n=>n==0),"sale once, cargo cleared");
             player.flashes=0;
@@ -265,9 +265,10 @@ public static class ContractTests
         {
             Start();
             game.cash=1600;
+            Place(V.forward*25);
             Act(Op.Gun);
             Act(Op.Deposit);
-            Check(game.cash==1600&&game.paid==0&&player.weapon==0,"terminal range");
+            Check(game.cash==1600&&game.paid==0&&player.weapon==0,"warehouse boundary");
             Place(Contract.Dock);
             Act(Op.Ammo);
             Act(Op.Med);
@@ -532,7 +533,7 @@ public static class ContractTests
         {
             // SiteTests separately checks physical reachability in the built structures.
             game.InitHorrors();
-            int cash=game.cash,completed=game.Completed;
+            int cash=game.cash,completed=game.Completed,bonus=game.serviceBonus;
             for(int step=0;step<2;step++){
                 Place(District.Sites[site]+Outposts.Approach(site,step));
                 int tool=step==1?0:site==4?7:5;
@@ -547,11 +548,11 @@ public static class ContractTests
                     game.cash==cash,"job must finish before payout "+site+"/"+step);
                 Tick(13);
                 Input(tool);
-                Check(player.task<0&&game.stations[site]==step+1&&game.cash==cash+200*step&&
+                Check(player.task<0&&game.stations[site]==step+1&&game.cash==cash+200*step+game.serviceBonus-bonus&&
                     game.Completed==completed+step,"one job payout "+site+"/"+step);
             }
             Act(Op.Use);
-            Check(game.NearbyJob(player)<0&&game.cash==cash+200,"completed job locked "+site);
+            Check(game.NearbyJob(player)<0&&game.cash==cash+200+game.serviceBonus-bonus,"completed job locked "+site);
         }
 
         void Stations()
@@ -628,8 +629,11 @@ public static class ContractTests
             Start();
             Place(Contract.Dock);
             Act(Op.Deposit);
-            Check(game.paid==90&&game.cash==0,"partial debt payment");
-            game.cash=game.target-game.paid+45;
+            Check(game.paid==0&&game.cash==90,"company advance is not cargo");
+            player.load[2]=1;player.haul=90;player.cargo=1;
+            Act(Op.Deposit);
+            Check(game.paid==90&&game.cash==90&&player.cargo==0,"direct payment with parts");
+            game.receipts=game.cash=game.target-game.paid+45;
             Act(Op.Deposit);
             Act(Op.Deposit);
             Check(game.paid==game.target&&game.cash==45&&!game.CanBoard,"no overpayment or debt-only escape");
@@ -640,14 +644,14 @@ public static class ContractTests
             Check(game.day==3&&game.state==Result.Evacuation&&game.live,"freighter after third night");
             Place(Contract.Pier);
             Tick(110);
-            Act(Op.Use);
+            Act(Op.Evacuate);
             Check(game.state==Result.Evacuation&&!game.CanBoard&&game.Completed==2,"paid crew needs a third site");
             Activate(5);
             Check(game.CanBoard&&game.Completed==3,"any three sites and paid quota");
-            Act(Op.Use);
+            Act(Op.Evacuate);
             Check(game.state==Result.Evacuation,"no extraction away from the pier");
             Place(Contract.Pier);
-            Act(Op.Use);
+            Act(Op.Evacuate);
             Check(game.state==Result.Escaped&&!game.live,"paid crew boards");
 
             Start();
@@ -656,10 +660,10 @@ public static class ContractTests
             game.day=3;
             Dawn();
             Place(Contract.Pier);
-            Act(Op.Use);
+            Act(Op.Evacuate);
             Check(game.state==Result.Evacuation&&game.CanBoard,"wait for freighter to land");
             Tick(101);
-            Act(Op.Use);
+            Act(Op.Evacuate);
             Check(game.state==Result.Escaped,"boarding after landing");
 
             Start();
@@ -668,7 +672,7 @@ public static class ContractTests
             Dawn();
             Place(Contract.Pier);
             game.time=Contract.Boarding-.05f;
-            Act(Op.Use);
+            Act(Op.Evacuate);
             game.Step(.02f);
             Check(game.state==Result.Evacuation&&!game.CanBoard,"unpaid crew cannot board");
             game.Step(.04f);

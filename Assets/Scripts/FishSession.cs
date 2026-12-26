@@ -99,7 +99,7 @@ public sealed partial class FishSession : IDisposable
             }else if(!address.online&&!client.StartConnection(dest,port)){Fail("Не удалось открыть подключение.");return false;}
             return true;
         }catch(Exception e){
-            Debug.LogError("FishNet • "+e.GetType().Name+" "+e.Message);
+            Debug.LogError("FishNet     "+e.GetType().Name+" "+e.Message);
             Fail("Сетевой модуль не запустился. Проверьте комплектность сборки.");return false;
         }
     }

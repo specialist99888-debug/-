@@ -214,7 +214,7 @@ public sealed partial class HandArt
         g.Rod(collar+dir*.038f,collar+dir*.086f,.0325f,.035f,"3a3336",10);
         g.Rod(collar+dir*.041f,collar+dir*.046f,.033f,.0335f,"766161",10);
         tips[0]=AxeHead(g);
-        return g.Make(wrists,"No. 9 • Hudson axe");
+        return g.Make(wrists,"No. 9     Hudson axe");
     }
 
     // Head, neck, top wedge and strike point share the same local frame.

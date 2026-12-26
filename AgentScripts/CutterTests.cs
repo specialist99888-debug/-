@@ -60,6 +60,6 @@ public static class CutterTests
         Check(!d.art.gameObject.activeSelf&&!Crown().gameObject.activeSelf&&!Trunk(),$"return marker={d.art.gameObject.activeSelf} top={Crown().gameObject.activeSelf} trunk={Trunk()}");
         c.time=Contract.Length-.01f;Tick(4);
         Check(c.day==2&&d.art.gameObject.activeSelf&&Crown().gameObject.activeSelf&&Trunk(),"missing regrowth after dawn");
-        return $"PASS {n} timber checks • three timed hits, felling, stump physics, active saw, chip motion, eviction and next dawn";
+        return $"PASS {n} timber checks     three timed hits, felling, stump physics, active saw, chip motion, eviction and next dawn";
     }
 }

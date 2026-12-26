@@ -89,7 +89,7 @@ public sealed partial class Contract
                 +Mathf.Min(.58f,p.haul*.0013f)+ruckus[i]*.05f;
             if(risk>pressure){pressure=risk;selected=i;}
         }
-        scent=Mathf.Min(100,scent+dt*pressure);
+        scent=Mathf.Min(100,scent+dt*pressure*(1+Mathf.Min(cycle-1,6)*.14f));
         if(time<(day==1?66:48)||scent<100&&(visits!=0||time<232-day*9))return;
         prey=selected;warning=TrailWarning;
         News("Хруст веток   /   "+TraceCause+"   /   Он идёт","growl");
@@ -156,7 +156,7 @@ public sealed partial class Contract
             waveTouched|=1<<i;
             if(Mathf.Abs(p.p.y-waveOrigin.y)>3.6f||AcrossClosedGate(p.p,waveOrigin)||
                !Visible(p.p+V.up*.86f,waveOrigin+V.up*.91f)||!GroundedDuringWave(i))continue;
-            p.hp=Mathf.Max(0,p.hp-17-day*2);p.panic=.52f;
+            Hurt(p,17+day*2);p.panic=.52f;
             Stagger(i,p.p-waveOrigin,.92f);
             Tell(i,p.Dead?"Нужна помощь":"Ударная волна","hurt");
         }

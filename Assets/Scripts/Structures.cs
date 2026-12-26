@@ -55,6 +55,8 @@ public static partial class Structures
             case 'И':return "060000464640";
             case 'Н':return "000640460343";
             case 'П':return "000606464640";
+            case 'Б':return "0646060003333342424141303000";
+            case 'Ж':return "06232346230023402620";
             case 'М':return "0006062323464640";
             case '1':return "0415152626201040";
             case '7':return "064646454510";
@@ -196,7 +198,6 @@ public static partial class Structures
         Watchtower(parent);
         Yard(parent);
         Switchyard(parent);
-        Terminal(parent);
         Generator(parent);
         Floodlight(parent);
     }

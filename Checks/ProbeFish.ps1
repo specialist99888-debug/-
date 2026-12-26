@@ -2,7 +2,7 @@
 param([ValidateRange(2,6)][int]$Players=2,[ValidateRange(0,1000)][int]$DelayMs=0,[ValidateRange(0,12)][int]$DropPercent=0,[ValidateRange(0,80)][int]$JitterMs=0,[switch]$Online,[switch]$MicStall,[switch]$Relay,[switch]$Reject,[switch]$Cycle,[string]$GatewayPath="")
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-$exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
+$exe=(Resolve-Path "$root/Builds/NetProbe/PinePanicProbe.exe").Path
 if($Cycle -and $Players -ne 6){throw 'Use -Players 6 to test a full room'}
 $render='-nographics -noaudio'
 $testCycle=if($Cycle){'yes'}else{'no'}

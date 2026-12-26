@@ -30,7 +30,7 @@ public sealed partial class Contract
             if(chosen<0)return;
             prey=chosen;
         }
-        float ceiling=4800+2400*(peak-1);
+        float ceiling=4800+2400*(peak-1)+Mathf.Min(cycle-1,8)*650;
         // Joining workers enlarge the pool, but a second visit never heals him.
         bossHP=Mathf.Min(ceiling,bossHP+Mathf.Max(0,ceiling-bossMax)+(preparedDay!=day?180:0));
         bossMax=ceiling;preparedDay=day;
@@ -151,7 +151,7 @@ public sealed partial class Contract
     }
     void Maul(int id){
         var victim=crew[id];
-        victim.hp=Mathf.Max(0,victim.hp-36-(day-1)*5);victim.panic=.72f;
+        Hurt(victim,36+(day-1)*5);victim.panic=.72f;
         Tell(id,victim.Dead?"Нужна помощь":"Удар Хозяина","hurt");
     }
     void Rush(float dt){
@@ -207,7 +207,7 @@ public sealed partial class Contract
         float beam=lampOn&&Flat(bear-new V(4,0,6))<27?1.18f:0;
         foreach(var p in crew)if(p!=null&&p.Lamp){
             var ray=Heart-AtEyes(p);
-            if(ray.sqrMagnitude<27*27&&V.Dot(p.Aim,ray.normalized)>.84f&&Visible(AtEyes(p),Heart))beam+=p.tool==1?1.3f:.63f;
+            if(ray.sqrMagnitude<p.BeamRange*p.BeamRange&&V.Dot(p.Aim,ray.normalized)>.84f&&Visible(AtEyes(p),Heart))beam+=p.tool==1?1.3f:.63f;
         }
         scorch=!CanBlind?0:Mathf.Clamp(scorch+(beam>0?beam:-1.6f)*dt,0,4);
         if(scorch>=4&&Expose()){Tell(-1,"Свет прожёг панцирь","flash");return;}

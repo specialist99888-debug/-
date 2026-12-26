@@ -362,6 +362,9 @@ public static class CrewLoopback
             AtHeart(2,Op.Flash);
             Confirm("flash resistance",c=>c.hunting && c.stun==0 && c.ward>0 && c.crew[2].flashes==1);
             Submit(3,Op.Pay100);
+            Confirm("mission bonuses alone are not cargo",c=>c.paid==5&&c.cash==890);
+            game.receipts=890;
+            Submit(3,Op.Pay100);
             Confirm("client partial payment",c=>c.paid==105&&c.cash==790);
             Submit(3,Op.Reserve);
             Confirm("client ammo reserve",c=>c.paid==850&&c.cash==45);

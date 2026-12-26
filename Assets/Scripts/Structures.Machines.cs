@@ -3,7 +3,7 @@ using UnityEngine;
 public static partial class Structures
 {
     // The map has a single camp. Each new map replaces these handles.
-    static Transform debtGauge, fuelGauge, yoke, head, liveLens;
+    static Transform fuelGauge, yoke, head, liveLens;
 
     static void Gauge(Transform bar,float level)
     {
@@ -14,9 +14,8 @@ public static partial class Structures
 
     public static void UpdateEquipment(Contract contract)
     {
-        if(!debtGauge||!fuelGauge||!yoke||!head||!liveLens)return;
+        if(!fuelGauge||!yoke||!head||!liveLens)return;
         StationStatus(contract);
-        Gauge(debtGauge,contract==null ? .625f : (float)contract.paid/contract.target);
         Gauge(fuelGauge,contract==null ? 1 : contract.fuel*.01f);
         bool live=contract==null || (contract.lampOn && (contract.night||contract.TrailHunt));
         if(liveLens.gameObject.activeSelf!=live)liveLens.gameObject.SetActive(live);
@@ -63,44 +62,6 @@ public static partial class Structures
             var b=a+X*(interval*.5f)+Y*height;
             g.Quad(a,b,b+.495f*interval*X,a+.495f*interval*X,Gold);
         }
-    }
-
-    static void Terminal(Transform parent)
-    {
-        var g=new Geo();
-        B(g,0,.114f,0,1.173f,.257f,.882f,Iron);
-        B(g,0,.229f,0,1.039f,.119f,.823f,Edge);
-        B(g,0,.863f,0,.884f,1.258f,.649f,"736060");
-        Panel(g,V(0,.8f,-.35f),.765f,.949f,.064f,.044f,"a38c75",Iron);
-        Panel(g,V(0,.935f,-.386f),.514f,.512f,.066f,.052f,Iron,Ink);
-        B(g,0,1.036f,-.429f,.417f,.121f,.088f,Tire);
-        B(g,0,1.038f,-.476f,.322f,.042f,.013f,"!81ff63");
-        for(int i=-3;i<=3;i++)
-            B(g,.041f*i,.849f,-.423f,.019f,.161f,.026f,Ink);
-        Stripe(g,0,.459f,-.359f,.682f,.176f,3);
-        Panel(g,V(0,1.649f,-.426f),1.344f,.875f,.835f,.157f,"aa8f78",Iron);
-        Panel(g,V(0,1.649f,-.444f),1.16f,.69f,.056f,.083f,Tire,Edge);
-        Panel(g,V(0,1.649f,-.457f),1.046f,.569f,.026f,.042f,"291c24",Iron);
-        B(g,0,1.626f,-.465f,1.036f,.013f,.009f,Iron);
-        Label(g,V(0,1.766f,-.472f),X,"ДОЛГ",.19f,"!ff5733");
-        B(g,0,1.511f,-.476f,.838f,.106f,.008f,"4d5545");
-        for(int i=-3;i<=3;i++)
-            B(g,i*.108f,1.511f,-.492f,.028f,.108f,.01f,Tire);
-        for(int i=-1;i<=1;i+=2)
-        {
-            for(int j=-1;j<=1;j+=2) Bolt(g,i*.539f,1.645f+j*.347f,-.43f,.023f);
-            B(g,i*.436f,1.53f,.45f,.156f,.504f,.124f,Ink);
-            g.Rod(V(i*.42f,.355f,.41f),V(i*.42f,1.536f,.41f),.059f,.059f,Ink);
-        }
-        B(g,0,2.127f,0,.56f,.119f,.376f,Iron);
-        g.Rod(V(0,2.181f,0),V(0,2.248f,0),.133f,.133f,Tire);
-        g.Rod(V(0,2.248f,0),V(0,2.426f,0),.112f,.096f,Glass);
-        g.Rod(V(0,2.426f,0),V(0,2.45f,0),.109f,.092f,Iron);
-        var t=Place(g,parent,"Терминал • Долг",Contract.Dock+Y*.12f);
-        Solid(t,V(0,1.04f,0),V(1.233f,2.127f,.871f));
-        var lcd=new Geo();
-        B(lcd,.419f,0,0,.838f,.106f,.006f,"!aaff5a");
-        debtGauge=Place(lcd,t,"Выплачено",V(-.419f,1.511f,-.484f));
     }
 
     static void Generator(Transform parent)

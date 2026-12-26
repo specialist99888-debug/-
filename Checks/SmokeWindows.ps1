@@ -2,9 +2,9 @@
 param([string]$GamePath="",[switch]$Graphics)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.5.0/BlackResin.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.5.0/PINE & PANIC.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
-$data=Join-Path (Split-Path -Parent $exe) 'BlackResin_Data'
+$data=Join-Path (Split-Path -Parent $exe) 'PINE & PANIC_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
 Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")

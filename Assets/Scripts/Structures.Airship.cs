@@ -82,7 +82,7 @@ public static partial class Structures
         hull.Ball(V(-18.354f,11.97f,0),V(3.343f,1.867f,3.319f),Iron,10,5);
         hull.Ball(V(-18.72f,11.891f,0),V(3.33f,.943f,3.372f),Glass,10,4);
         // Offset the hull geometrically via a parent so the flight animation can use absolute Y.
-        var ship=new GameObject("СЕВЕР  •  Грузовой рейс").transform;
+        var ship=new GameObject("СЕВЕР     Грузовой рейс").transform;
         ship.SetParent(parent,false);
         var root=Place(hull,ship,"Оболочка и двигатели",V(0,0,-24));
         Hold(root);
@@ -113,9 +113,6 @@ public static partial class Structures
                 B(g,i*4.368f,5.271f,2.739f-j*3.276f,.282f,4.239f,3.113f,Tin[j]);
                 B(g,i*4.538f,4.668f,2.739f-j*3.276f,.102f,.415f,3.127f,Red);
             }
-            Crate(g,V(2.274f*i,3.201f,-2.891f),1.431f,7);
-            Crate(g,V(2.388f*i,4.486f,-2.844f),1.052f,-11);
-            Crate(g,V(2.504f*i,3.201f,-.794f),1.132f,2);
         }
         for(int j=0;j<6;j++)
         {
@@ -140,8 +137,8 @@ public static partial class Structures
         for(int i=-1;i<=1;i+=2)
         {
             Solid(t,V(i*3.78f,5.238f,-.55f),V(1.32f,4.56f,9.674f));
-            Solid(t,V(i*2.342f,4.027f,-1.906f),V(1.523f,1.767f,3.188f));
         }
+        Chandlery(t);
     }
 
     static void Ramp(Transform parent)

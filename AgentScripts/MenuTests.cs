@@ -27,6 +27,11 @@ public static class MenuTests
             n++;min=Math.Min(min,style.fontSize);
         }
         try{
+            foreach(string path in Directory.GetFiles("Assets/Scripts","*.cs")){
+                string code=File.ReadAllText(path);
+                if(code.IndexOfAny(new[]{(char)0x2022,(char)0x00b7,(char)0x2219,(char)0x22c5,(char)0x25cf,(char)0x25e6,(char)0x2027})>=0)
+                    throw new Exception("Found a dot separator in "+path);
+            }
             string online=File.ReadAllText("Assets/Scripts/ShiftOnline.cs");
             int count=0,end=-9;
             foreach(Match m in Regex.Matches(online,"Tab\\(\\d,(\\d+),(\\d+),\"([^\"]+)\"")){
@@ -48,7 +53,7 @@ public static class MenuTests
             Check("В лагере    /    E  В счёт долга    R  Вскрыть",355,16,31);
             Check("Прямой UDP недоступен. Попробуйте Radmin или ретранслятор.",780,20,54);
             Check("Код BR17 открывает интернет-комнату. Для LAN нужен адрес с кодом.",730,18,32);
-            Check("Доступ по приглашению    •    FishNet    /    "+Application.version+"    •    Все участники на одной версии",730,16,29);
+            Check("Доступ по приглашению     FishNet    /    "+Application.version+"     Все участники на одной версии",730,16,29);
             if(n<26)throw new Exception("Menu schema changed");
             return $"PASS {n} text boxes, {count} tabs, smallest tested font {min}px, player {Application.version}";
         }finally{

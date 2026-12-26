@@ -20,7 +20,7 @@ foreach($rid in 'win-x64','linux-x64'){
     }
 }
 Copy-Item -LiteralPath "$root/BuildTools/Gateway/README.md" -Destination "$folder/README.md"
-$archive=Join-Path $root 'Builds/BlackResin-Relay-0.4.zip'
+$archive=Join-Path $root 'Builds/PINE-and-PANIC-Relay-0.4.zip'
 $stream=[IO.File]::Open($archive,[IO.FileMode]::Create)
 try {
     $z=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create,$false,[Text.Encoding]::UTF8)

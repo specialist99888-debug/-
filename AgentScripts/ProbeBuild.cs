@@ -17,7 +17,7 @@ public static class ProbeBuild
         try {
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=new[]{"Assets/Scenes/District17.unity"},target=BuildTarget.StandaloneWindows64,
-                locationPathName="Builds/NetProbe/BlackResinProbe.exe",
+                locationPathName="Builds/NetProbe/PinePanicProbe.exe",
                 extraScriptingDefines=new[]{"RESIN_TEST_DRIVER"},options=BuildOptions.None});
             var info=report.summary;
             File.WriteAllText("Logs/ProbeBuild.txt",info.result+" "+info.totalErrors+" errors, "+info.totalWarnings+" warnings, "+info.totalSize+" bytes");

@@ -198,7 +198,7 @@ public static class SiteTests
                 Check(worker.cargo==3,"expected three deposits");
                 Walk(Contract.Dock-V.forward*1.5f);
                 int total=game.cash+worker.haul;
-                game.Do(0,Op.Use);
+                game.Do(0,Op.Sell);
                 Check(worker.cargo==0&&game.cash==total,"sale mismatch");
                 Check(!game.CanBoard,"unpaid extraction");
             }

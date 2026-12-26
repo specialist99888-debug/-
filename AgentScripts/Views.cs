@@ -48,6 +48,14 @@ public static class Views {
                 c.map.PhysicsNear(c.crew);Physics.SyncTransforms();
                 Set(shift,"yaw",p.yaw=F(3));Set(shift,"pitch",p.pitch=F(4));
                 p.tool=(int)F(5);c.time=F(6,35);p.beam=F(7)>0;
+                c.state=Opt("landing")>0?Contract.Result.Evacuation:Contract.Result.Live;
+                c.day=(int)Opt("day",c.state==Contract.Result.Evacuation?3:1);
+                int page=(int)Opt("page",-1);
+                if(page>=0){
+                    c.cash=(int)Opt("cash",620);c.receipts=(int)Opt("receipts",Mathf.Max(0,c.cash-90));c.paid=(int)Opt("paid",810);
+                    var showTablet=typeof(Shift).GetMethod("OpenTablet",Hidden);
+                    showTablet.Invoke(shift,new[]{Enum.ToObject(showTablet.GetParameters()[0].ParameterType,page),(object)(int)Opt("shelf")});
+                }else typeof(Shift).GetMethod("Show",Hidden).Invoke(shift,new object[]{Shift.ScreenMode.Play});
                 vol.enabled=F(10)==0;
                 c.stations[0]=2;c.sawTime=F(11);p.tar=(int)F(12);c.bossHP=c.bossMax=4800;
                 c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*16);
@@ -142,6 +150,9 @@ public static class Views {
                         if(t>=age)break;
                     }
                 }
+                Canvas.ForceUpdateCanvases();
+                if(page>=0)foreach(var layer in shift.GetComponentsInChildren<TabletInk>())
+                    log+="mesh="+layer.canvasRenderer.GetMesh()?.vertexCount+" ";
                 cam.Render();RenderTexture.active=rt;
                 shot.ReadPixels(new Rect(0,0,width,height),0,0);shot.Apply();
                 int bright=0,glare=0,magenta=0;

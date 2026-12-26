@@ -89,7 +89,7 @@ public static partial class Structures
         Crate(g,V(3.425f,.245f,3.024f),.952f,-3);
         Crate(g,V(3.543f,1.097f,3.086f),.718f,13);
         LogStack(g,V(-1.976f,.02f,-4.94f),4,.217f,1.65f);
-        Transform cabin=Place(g,parent,"17  •  Смолопункт",V(-8.57f,0,3));
+        Transform cabin=Place(g,parent,"17     Смолопункт",V(-8.57f,0,3));
         Office(cabin);
         Solid(cabin,V(3.89f,.041f,0),V(2.071f,.39f,8.43f),"wood");
         Solid(cabin,V(3.48f,1.018f,3.061f),V(1.056f,1.56f,1.062f));

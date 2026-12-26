@@ -130,8 +130,7 @@ GameObject:
   - component: {fileID: 415698459}
   - component: {fileID: 415698458}
   m_Layer: 0
-  m_Name: "\u0427\u0451\u0440\u043D\u0430\u044F \u0441\u043C\u043E\u043B\u0430 \u2022
-    \u0423\u0447\u0430\u0441\u0442\u043E\u043A 17"
+  m_Name: PINE & PANIC  17
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

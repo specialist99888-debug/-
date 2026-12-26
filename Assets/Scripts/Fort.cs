@@ -28,10 +28,8 @@ public sealed partial class Contract
         }
         return false;
     }
-    public static bool InCamp(Crew p)=>Mathf.Abs(p.p.x)<13.4f&&Mathf.Abs(p.p.z)<13.4f;
+    public static bool InCamp(Crew p)=>p!=null&&Mathf.Abs(p.p.x)<11.88f&&Mathf.Abs(p.p.z)<11.88f&&Mathf.Abs(p.p.y)<3;
     public int Planks(int i)=>gates[i]>0?1:2;
-    public int Payment(Op op)=>Mathf.Max(0,Mathf.Min(target-paid,op==Op.Pay100?Mathf.Min(100,cash):
-         op==Op.Pay500?Mathf.Min(500,cash):op==Op.Reserve?cash-45:cash));
     public void Recycle(Crew p)
     {
         int n=p.timber,m=p.load[2];
@@ -57,22 +55,13 @@ public sealed partial class Contract
             PlayHands(p,Gesture.Pull);open[i]=!open[i];Tell(id,open[i]?"Ворота открыты":"Ворота закрыты","repair");return;
         }
         if(!InCamp(p))return;
-        if(op==Op.Sell){
-            if(p.Near(Dock)&&p.cargo>0&&Rescue(p)<0)Do(id,Op.Use);
-            return;
-        }
-        if(op>=Op.Pay100&&op<=Op.Reserve){
-            if(!p.Near(Dock))return;
-            int amount=Payment(op);if(amount<=0)return;
-            paid+=amount;cash-=amount;News("Взнос принят   +"+amount+" кр.","sale");return;
-        }
         if(op==Op.Recycle){
             if(p.timber+p.load[2]<=0){Tell(id,"Нет дров или деталей");return;}
             Recycle(p);Tell(id,"Материалы на складе","repair");return;
         }
         bool Pay(int logs,int parts,int coins=0){
             if(boards<logs||steel<parts||cash<coins){Tell(id,"Не хватает материалов или денег");return false;}
-            boards-=logs;steel-=parts;cash-=coins;return true;
+            boards-=logs;steel-=parts;Spend(coins);return true;
         }
         if(op>=Op.GateN&&op<=Op.GateW){
             int side=op-Op.GateN;
@@ -93,7 +82,7 @@ public sealed partial class Contract
             case Op.Repair:
                 if(!broken)return;
                 if(steel>0)steel--;
-                else if(cash>=45)cash-=45;
+                else if(cash>=45)Spend(45);
                 else if(p.load[2]>0){p.load[2]--;p.haul-=90;p.cargo--;}
                 else {Tell(id,"Нужна деталь или 45 кр.");return;}
                 PlayHands(p,Gesture.Repair);broken=false;raidDelay=18;break;

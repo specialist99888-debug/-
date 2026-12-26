@@ -99,7 +99,7 @@ public sealed partial class Contract
     }
     void UnloadCase(int id,bool unseal){
         var m=freight;
-        if(!InReceiving||id!=m.lead||!m.Available)return;
+        if(!InReceiving||id!=m.lead||!m.Available||!InCamp(crew[id]))return;
         m.lead=m.mate=-1;m.lift=m.bump=0;
         m.status=unseal?Shipment.Supplies:Shipment.Credit;
         PlayHands(crew[id],unseal?Gesture.Unlock:Gesture.Press);
@@ -109,8 +109,8 @@ public sealed partial class Contract
             News("Пломба сорвана   /   5 досок, 3 детали, 2 бинта и по вспышке","loot");
         }else{
             int deduction=Math.Min(m.Price,Math.Max(0,target-paid)),change=m.Price-deduction;
-            paid+=deduction;cash+=change;
-            News("Груз принят   /   В счёт долга "+deduction+" кр."+(change>0?"   •   В кассу "+change+" кр.":""),"sale");
+            paid+=deduction;cash+=change;receipts+=change;
+            News("Груз принят   /   В счёт долга "+deduction+" кр."+(change>0?"     В кассу "+change+" кр.":""),"sale");
         }
     }
     bool HandleLoad(int id,Op op){

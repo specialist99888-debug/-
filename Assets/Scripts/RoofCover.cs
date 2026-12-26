@@ -40,7 +40,7 @@ public sealed partial class Shift
                 break;
         }
         Shader.SetGlobalInt("_RoofCount",count);
-        if(count>0){Shader.SetGlobalVectorArray("_Roofs",roofs);Shader.SetGlobalVectorArray("_RoofY",roofTop);}
+        if(count>0){Shader.SetGlobalVectorArray("_ShelterRect",roofs);Shader.SetGlobalVectorArray("_ShelterTop",roofTop);}
         return shelter;
     }
 }

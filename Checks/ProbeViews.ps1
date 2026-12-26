@@ -2,7 +2,7 @@
 param([string]$InputFile='Logs/Views.txt',[ValidateRange(640,3840)][int]$Width=1600,[ValidateRange(0,2160)][int]$Height=0,[switch]$DefaultAPI)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-$exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
+$exe=(Resolve-Path "$root/Builds/NetProbe/PinePanicProbe.exe").Path
 $out=(New-Item -ItemType Directory -Path "$root/Logs/Player-$((Get-Date).ToString('HHmmssfff'))").FullName
 Copy-Item -LiteralPath $InputFile -Destination "$out/Views.txt"
 $lines=@(Get-Content -LiteralPath "$out/Views.txt" | Where-Object {$_ -match '^[A-Za-z0-9_-]+ '})

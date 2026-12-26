@@ -1,4 +1,4 @@
-# Чёрная смола • Участок 17
+# PINE & PANIC  Участок 17
 
 Используй этот проект в его текущей папке. Открой README.md, Docs/Design.md и HANDOFF.md, сверь текущее состояние с Git. Не подменяй исходники из ZIP со сборкой.
 
@@ -42,7 +42,7 @@ unity command script run --file AgentScripts/WorldTests.cs --entry WorldTests.Ru
 unity command script run --file AgentScripts/CrewLoopback.cs --entry CrewLoopback.Run
 ./Checks/TestNetwork.ps1
 unity command console status
-unity command build run --target StandaloneWindows64 --confirm true --output-path Builds/Windows-0.5.0/BlackResin.exe
+unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.5.0/PINE & PANIC.exe'
 ~~~
 
 Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.5.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.

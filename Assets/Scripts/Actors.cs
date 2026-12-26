@@ -121,7 +121,7 @@ public sealed class WorkerArt
             load.Rod(b,b+(b-a)*.32f,.042f,.001f,"!bf67ff",5);
             load.Rod(a+new V(0,.01f,-.09f),a+new V(0,.111f,-.084f),.057f,.017f,"271c36",5);
         }
-        cargo=load.Make(body,"Black resin");
+        cargo=load.Make(body,"Груз смолы");
         cargo.gameObject.SetActive(false);
 
         for (int j=0;j<2;j++)

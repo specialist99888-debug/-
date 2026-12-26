@@ -53,7 +53,7 @@ public sealed partial class Shift
         if(row==0)Label(x,y+129,490,50,"Ищите ящики с жёлтыми лампами у стоянок.",17,Dim);
         Label(x+526,y+90,505,30,"НА ПОЛЯХ СХЕМЫ",17,Gold);
         for(int i=0;i<pages.Length;i++)
-            Label(x+526,y+126+i*37,508,34,i==0||i==6||row>=i?pages[i]:"·   Нужна следующая запись",17,i==0||i==6||row>=i?Snow:Dim);
+            Label(x+526,y+126+i*37,508,34,i==0||i==6||row>=i?pages[i]:"Нужна следующая запись",17,i==0||i==6||row>=i?Snow:Dim);
         Label(x+526,y+412,500,35,"МОДЕРНИЗАЦИИ БРИГАДЫ",17,Gold);
         for(int i=0;i<6;i++)Label(x+526,y+452+i*30,509,30,District.Names[i]+"    /    "+Contract.Rewards[i],16,game.Perk(i)?Green:Dim);
         Label(x,y+664,1020,36,"Карты доступа   "+(game.keyring>>12)+"        H    Бинты   "+game.meds+"        T    Ложный вызов   "+(game.transmitter?Clock(game.radioDelay):"нет частоты"),18,Teal);

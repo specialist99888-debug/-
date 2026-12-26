@@ -6,7 +6,7 @@ using FishNet.Transporting.Tugboat;
 public static class CreateNetworkRig {
     public static string Run(){
         if(!Application.isBatchMode||Application.isPlaying)throw new System.Exception("Batch Edit Mode only");
-        var root=new GameObject("Участок 17 • FishNet");
+        var root=new GameObject("Участок 17     FishNet");
         try{
             root.SetActive(false);
             root.AddComponent<FishGate>();

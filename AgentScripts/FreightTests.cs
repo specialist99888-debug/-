@@ -127,6 +127,6 @@ public static class FreightTests
         Require(game.boards==planks+5&&game.steel==steel+3&&game.meds==meds+2&&p.flashes==flashes+1&&m.status==Contract.Shipment.Supplies,"inventory awarded once");
         Sync();
         shift.StartContract(0);
-        return $"PASS {n} freight checks • {steps} steps, actual team route {walked:F1} m, solo {solo:F2}, pair {pair:F2} m/s, beacon, release, interruption and both rewards";
+        return $"PASS {n} freight checks     {steps} steps, actual team route {walked:F1} m, solo {solo:F2}, pair {pair:F2} m/s, beacon, release, interruption and both rewards";
     }
 }

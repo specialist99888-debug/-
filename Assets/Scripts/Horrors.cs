@@ -160,7 +160,7 @@ public sealed partial class Contract
     void Harm(int id,Crew p,Horror h)
     {
         float loss=h.species switch { Species.Watcher=>26,Species.Rattle=>23,Species.Drowned=>18,Species.Mimic=>28,_=>9 };
-        p.hp=Mathf.Max(0,p.hp-loss-(night?4:0));
+        Hurt(p,loss+(night?4:0));
         p.panic=.62f;
         if(h.species==Species.Drowned){
             p.stamina=Mathf.Max(0,p.stamina-38);
@@ -208,7 +208,7 @@ public sealed partial class Contract
             foreach(var p in crew){
                 if(p==null||p.Dead||!p.Near(h.pos,34)||!Looking(p,h,.81f))continue;
                 seen=true;
-                if(p.Lamp&&p.Near(h.pos,24)&&V.Dot(p.Aim,(h.Body-AtEyes(p)).normalized)>.93f)lit=true;
+                if(p.Lamp&&p.Near(h.pos,p.lens?40:24)&&V.Dot(p.Aim,(h.Body-AtEyes(p)).normalized)>.93f)lit=true;
             }
             if(seen){
                 h.fear+=dt*(lit?5:1);
@@ -277,7 +277,7 @@ public sealed partial class Contract
         if(h.species==Species.Mimic&&h.mode!=Hunt.Brace&&h.mode!=Hunt.Dash){
             // A false distress call. The stationary "worker" waits for a rescuer.
             h.yaw=Heading(dir);
-            if(p.Lamp&&Looking(p,h,.96f)&&dist<23){
+            if(p.Lamp&&Looking(p,h,.96f)&&dist<(p.lens?39:23)){
                 h.fear+=dt;
                 if(h.fear>=1.15f){h.Set(Hunt.Retreat,3.2f);return;}
             } else h.fear=Mathf.Max(0,h.fear-dt*1.4f);

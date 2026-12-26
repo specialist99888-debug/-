@@ -84,6 +84,6 @@ public static class TransferTests
         Frame(33);
         Require(!On(planks)&&!On(boards)&&game.boards==stock+5,"double reward");
         shift.StartContract(0);
-        return "PASS "+n+" handover checks • two players, cancellation, carry, return, socket, boards";
+        return "PASS "+n+" handover checks     two players, cancellation, carry, return, socket, boards";
     }
 }

@@ -18,7 +18,7 @@ public sealed partial class Contract
     }
     void AimFor(int id,Crew p,bool aim){
         p.aimHeld=aim;
-        p.scoped=aim&&!p.Dead&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&courier!=id&&!freight.Holds(id);
+        p.scoped=aim&&!p.Dead&&!OnDeck(p)&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&courier!=id&&!freight.Holds(id);
     }
     public static byte[] Command(float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
@@ -34,7 +34,7 @@ public sealed partial class Contract
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>7||op>ActionId.CallCrew)return;
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>7||op>ActionId.Plant)return;
         bool held=r.ReadBoolean(),aim=r.ReadBoolean();
         var p=crew[id];
         if(data.Length==MovementWire.Bytes){
@@ -71,7 +71,7 @@ public sealed partial class Contract
             byte bits=0;for(int j=0;j<8&&i+j<hits.Length;j++)bits|=(byte)(hits[i+j]<<j);
             w.Write(bits);
         }
-        w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);WriteRun(w);WriteFreight(w);
+        w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);WriteRun(w);WriteFreight(w);WriteLedger(w);WriteFlight(w);WriteMarks(w);
         foreach(var p in crew){
             w.Write(p!=null);if(p==null)continue;
             w.Write(p.name); Write(w,p.p);w.Write(p.yaw);w.Write(p.pitch);w.Write(p.speed);w.Write(p.hp);w.Write(p.stamina);
@@ -81,7 +81,7 @@ public sealed partial class Contract
             w.Write(p.shellGun);w.Write(p.longGun);w.Write(p.scoped);w.Write(p.tube);w.Write(p.rounds);w.Write(p.mag);
             w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.cycling);w.Write((byte)p.reloadCount);w.Write((byte)p.reloadStart);w.Write((byte)p.action);w.Write(p.actionTime);w.Write(p.signal);w.Write(p.receiver);w.Write(p.premiumWood);w.Write(p.load);
             w.Write(p.callDelay);if(p.Calling)Write(w,p.callPoint);
-            w.Write(p.acceptedInput);w.Write(p.fall);w.Write(p.cold);
+            w.Write(p.acceptedInput);w.Write(p.fall);w.Write(p.cold);w.Write(p.insured);w.Write((byte)p.oddments);WriteEquipment(w,p);
         }
         return buffer.ToArray();
     }
@@ -97,7 +97,7 @@ public sealed partial class Contract
         }
         ward=r.ReadSingle();wound=r.ReadSingle();withdraw=r.ReadSingle();stalk=r.ReadSingle();
         for(int s=0;s<stations.Length;s++){stations[s]=r.ReadByte();if(stations[s]>2)throw new InvalidDataException();}
-        looted=r.ReadUInt16();ReadHorrors(r);ReadRun(r);ReadFreight(r);
+        looted=r.ReadUInt16();ReadHorrors(r);ReadRun(r);ReadFreight(r);ReadLedger(r);ReadFlight(r);ReadMarks(r);
         for(int i=0;i<Limit;i++){
             if(!r.ReadBoolean()){crew[i]=null;continue;}
             var p=crew[i]??=new Crew();
@@ -116,7 +116,7 @@ public sealed partial class Contract
             if(r.Read(p.load,0,5)!=5||p.tool<0||p.tool>7||p.weapon<0||p.weapon>3||p.task< -1||
                 p.task>=FieldEnd||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();
             p.callDelay=r.ReadSingle();p.callPoint=p.Calling?Read(r):V.zero;
-            p.acceptedInput=r.ReadUInt32();p.fall=r.ReadSingle();p.cold=r.ReadSingle();
+            p.acceptedInput=r.ReadUInt32();p.fall=r.ReadSingle();p.cold=r.ReadSingle();p.insured=r.ReadBoolean();p.oddments=r.ReadByte();ReadEquipment(r,p);
             if(!float.IsFinite(p.fall)||!float.IsFinite(p.cold))throw new InvalidDataException("Movement");
             if(!(p.callDelay>=0&&p.callDelay<=24&&p.callPoint.sqrMagnitude<3500000))throw new InvalidDataException();
         }

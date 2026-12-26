@@ -8,7 +8,7 @@ Shader "Pine/Woodcut"
   // The same displacement is used in all three passes, so the ink edge and
   // shadow of a bending fern stay attached to the colour image.
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-  float _Woodland, _Held;
+  float _Woodland, _Held, _CrewPortrait;
   TEXTURE2D(_FirNeedles);
   SAMPLER(sampler_FirNeedles);
   TEXTURE2D(_Alder);
@@ -42,7 +42,7 @@ Shader "Pine/Woodcut"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    struct Input { float4 vertex:POSITION; float3 normal:NORMAL; float4 tint:COLOR; float4 data:TEXCOORD0; float2 lane:TEXCOORD1; };
    struct Inter { float4 vertex:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 tint:COLOR; float4 data:TEXCOORD2; float3 meta:TEXCOORD3; float3 obj:TEXCOORD4; };
-   float _Night, _Twilight, _Grid, _Torch, _Burst, _Rain, _Haze, _Optics, _Powered;
+   float _Night, _Twilight, _Grid, _Throw, _Torch, _Burst, _Rain, _Haze, _Optics, _Powered;
    float3 _Mist, _Aim, _Eye, _Enemy;
    float4 _Lamps[12];
    int _Count;
@@ -53,7 +53,7 @@ Shader "Pine/Woodcut"
      o.n=TransformObjectToWorldNormal(i.normal);
      o.tint=i.tint;
      o.data=i.data;
-     o.meta=float3(i.lane,_Held);
+     o.meta=float3(i.lane,_Held-_CrewPortrait);
      o.obj=i.vertex.xyz;
      return o;
    }
@@ -83,6 +83,16 @@ Shader "Pine/Woodcut"
         float2 needles=Sprays(i.data.xy,i.tint.a);
         raw*=.55+.47*needles.r+needles.g*.38;
         raw+=float3(.076,.097,.012)*needles.g;
+      }
+      // Warm fill from the hatch light leaves the pilot's face legible
+      // against the back wall, including the small details of the eyes.
+      if(i.meta.z<-.5){
+         float key=dot(n,normalize(float3(-.5,.9,.42)));
+         float lit=.60+.20*saturate(key)+.23*smoothstep(-.05,.08,key);
+         float edge=pow(1.-saturate(dot(view,n)),3.);
+         float3 col=raw*lit*float3(1.,.945,.889)+float3(.136,.071,.036)*edge;
+         col=lerp(col,raw*.97,step(.92,i.tint.a));
+         return float4(col*col,1);
       }
       // No world-space hotspots or HDR on first person hands and tools.
       if(i.meta.z>.5) {
@@ -195,7 +205,7 @@ Shader "Pine/Woodcut"
          }
          extra+=att*(_Lamps[j].w<0?float3(.12,1.12,.97):float3(1.64,.89,.28));
       }
-      float v=spot(p-_Eye,_Aim,.084,29.)*_Torch;
+      float v=spot(p-_Eye,_Aim,.084,max(29.,_Throw))*_Torch;
       v+=_Grid*spot(p-float3(4,2,6),normalize(_Enemy-float3(4,2,6)),.064,38.);
       extra+=(v*1.35+_Burst*saturate(1.-dist/24.))*float3(1.12,.84,.49);
       float3 col=raw*(lighting+extra)+extra*.059;

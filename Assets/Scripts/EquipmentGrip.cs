@@ -151,7 +151,7 @@ public sealed partial class HandArt
                 default:centre=-Y*.011f;break;
             }
             sleeveSocket[i]=Wrap(leather,centre,axis,side,w,d,i==2||i==3);
-            grasp[i]=leather.Make(tools[i],"Хват • "+EquipmentModels.Names[i]);
+            grasp[i]=leather.Make(tools[i],"Хват     "+EquipmentModels.Names[i]);
         }
     }
 

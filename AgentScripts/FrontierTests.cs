@@ -55,11 +55,11 @@ public static class FrontierTests
             Move(Contract.Machine(j)-V.forward*1.35f);
             Work(c.FirstMachine+j);
         }
-        c.cash=1065;
+        c.receipts=c.cash=1065;
         Move(Contract.Dock-V.forward*1.6f);Input(Op.Reserve);
         Require(c.cash==45&&c.paid==1020,"Reserve");
         Input(Op.Reserve);Require(c.cash==45&&c.paid==1020,"Reserve twice");
-        c.cash+=650;Input(Op.Pay100);Input(Op.Pay500);Require(c.cash==95&&c.paid==1620,"Partial transfers");
+        c.cash+=650;c.receipts+=650;Input(Op.Pay100);Input(Op.Pay500);Require(c.cash==95&&c.paid==1620,"Partial transfers");
         p.timber=p.load[0]=p.load[2]=p.load[1]=1;p.cargo=3;p.haul=185;
         Input(Op.Recycle);Require(p.cargo==1&&p.haul==65&&c.boards==6&&c.steel==3,"Recycle");
         Input(Op.Sell);Require(p.cargo==0&&c.cash==160,"Sell");

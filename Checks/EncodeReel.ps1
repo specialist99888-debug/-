@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Directory,[string]$Output='Builds/BlackResin-0.5.0-Gameplay.mp4')
+param([Parameter(Mandatory)][string]$Directory,[string]$Output='Builds/PINE-and-PANIC-0.5.0-Gameplay.mp4')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $dir=(Resolve-Path -LiteralPath $Directory).Path

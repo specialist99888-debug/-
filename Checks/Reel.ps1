@@ -2,7 +2,7 @@
 param([switch]$FileSound,[string]$InputFile='Checks/Takes.txt',[ValidateRange(640,1920)][int]$Width=1280,[int]$Timeout=320)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-$exe=(Resolve-Path "$root/Builds/NetProbe/BlackResinProbe.exe").Path
+$exe=(Resolve-Path "$root/Builds/NetProbe/PinePanicProbe.exe").Path
 $out=(New-Item -ItemType Directory -Path "$root/Logs/Reel-$((Get-Date).ToString('HHmmssfff'))").FullName
 $lines=@(Get-Content -LiteralPath $InputFile|Where-Object {$_ -match '^[A-Za-z0-9_-]+ '})
 if(!$lines.Count){throw 'No review takes'}

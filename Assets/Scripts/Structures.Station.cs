@@ -15,7 +15,7 @@ public static partial class Structures
         float w=b-a,x=(a+b)*.5f,z=(front+back)*.5f;
         var g=new Geo();
         string paint=power?Ochre:Red;
-        var root=new GameObject(power?"Узел питания":"Весовая").transform;
+        var root=new GameObject(power?"Узел питания":"Мастерская").transform;
         root.SetParent(parent,false);
         // Sheet joints, a rolled edge and lower cross members on load-bearing timbers.
         B(g,x,3.669f,z,w+.59f,.16f,span+.79f,Felt,Rx(-4));
@@ -58,7 +58,7 @@ public static partial class Structures
         float plate=power?3.5f:3.31f;
         Panel(g,V(x,3.114f,front-.529f),plate,.742f,.17f,.103f,paint,Ink);
         B(g,x,3.104f,front-.537f,plate-.164f,.585f,.055f,Ink);
-        string name=power?"ЭНЕРГИЯ":"ПРИЕМКА";
+        string name=power?"ЭНЕРГИЯ":"ВЕРСТАК";
         DepotLabel(g,V(x,3.101f,front-.582f),name,.402f,Hot);
         for(int i=-1;i<=1;i+=2){
             Bolt(g,x+i*(plate*.5f-.178f),3.166f,front-.575f);
@@ -90,46 +90,80 @@ public static partial class Structures
             B(g,x+(j-2)*.481f,3.154f,1.228f,.409f,.056f,.138f,power?"!ffbe62":"!ffce89");
         }
         B(g,x,3.463f,1.228f,.128f,.36f,.134f,Iron);
-        if(power)DieselBay(root,g);else DispatchBay(root,g);
+        if(power)DieselBay(root,g);else ShopBay(root,g);
         g.Make(root,"Каркас");
     }
 
-    static void DispatchBay(Transform root,Geo g)
+    static void ShopBay(Transform root,Geo g)
     {
-        // Weigh station with a reinforced roller bed tied to the terminal.
-        const float x=-4.506f;
-        B(g,x,.693f,1.318f,1.742f,.87f,.879f,Iron);
-        B(g,x,.761f,.87f,1.654f,.568f,.085f,Ochre);
-        for(int i=-1;i<=1;i+=2){
-            B(g,x+i*.799f,.916f,1.253f,.112f,1.318f,1.174f,Felt);
-            B(g,x+i*.799f,1.133f,.313f,.112f,.126f,.841f,Iron);
-            B(g,x+i*.799f,.643f,-.023f,.086f,.809f,.082f,Felt);
+        // Set the bench square against the back frame. Both sets of feet land
+        // on the actual deck (the cabin porch is higher than the new apron).
+        var pos=Contract.Bench;
+        float x=pos.x,z=pos.z;
+        B(g,x,1.149f,z,3.124f,.162f,1.202f,Wood);
+        B(g,x,1.242f,z,3.135f,.043f,1.226f,Cut);
+        B(g,x,1.886f,z+.518f,3.041f,1.464f,.129f,Felt);
+        for(int j=0;j<14;j++){
+            float a=x-1.355f+j*.208f;
+            B(g,a,1.903f,z+.439f,.19f,1.203f,.072f,j%2==0?Iron:"554955");
+            for(int k=0;k<6;k++)
+                B(g,a,1.448f+k*.172f,z+.397f,.04f,.04f,.014f,Ink);
         }
-        for(int j=0;j<9;j++){
-            float z=-.024f+j*.193f;
-            g.Rod(V(x-.742f,1.16f,z),V(x+.742f,1.16f,z),.087f,.087f,j%2==0?Edge:Zinc,9);
+        for(int side=-1;side<=1;side+=2){
+            float a=x+side*1.35f,foot=side==1?.12f:.245f;
+            for(int j=-1;j<=1;j+=2){
+                B(g,a,(foot+1.092f)*.5f,z+j*.465f,.167f,1.092f-foot,.169f,Iron);
+                B(g,a,foot+.058f,z+j*.465f,.242f,.116f,.231f,Ink);
+            }
+            B(g,a,1.899f,z+.492f,.124f,1.58f,.158f,Gold);
+            B(g,a,2.688f,z+.307f,.126f,.136f,.552f,Iron);
+            g.Bar(V(a,2.374f,z+.474f),V(a,2.694f,z+.04f),.084f,.075f,Felt);
+            B(g,x+side*1.435f,.667f,z,.081f,.789f,1.038f,Patina);
         }
-        Stripe(g,x,1.078f,-.144f,1.706f,.174f,8);
-        B(g,x,1.672f,1.76f,1.727f,1.078f,.139f,Felt);
-        B(g,x,1.912f,1.674f,1.519f,.327f,.097f,Iron);
-        DepotLabel(g,V(x,1.921f,1.617f),"ГРУЗ",.212f,Hot);
-        for(int i=-1;i<=1;i+=2)B(g,x+i*.64f,1.911f,1.611f,.068f,.191f,.062f,"!9aff76");
-        Crate(g,V(x+.118f,1.25f,.83f),.531f,-8);
-        Wire(g,V(x,2.117f,1.831f),V(-3.599f,2.361f,2.163f),.243f,.043f);
-        Solid(root,V(x,.811f,.852f),V(1.71f,1.114f,1.88f));
-        Solid(root,V(x,1.743f,1.733f),V(1.755f,.884f,.16f));
-        // The small plaques visibly switch on as remote sites come online.
-        B(g,-2.974f,1.267f,2.694f,1.888f,2.3f,.21f,Dark);
-        B(g,-2.974f,2.702f,2.688f,1.965f,.652f,.204f,Felt);
-        B(g,-2.974f,2.811f,2.561f,1.837f,.227f,.064f,Iron);
-        DepotLabel(g,V(-2.974f,2.816f,2.512f),"ЛИНИИ",.158f,White);
         for(int i=0;i<3;i++){
-            float led=-3.48f+i*.513f;
-            B(g,led,2.585f,2.577f,.4f,.12f,.067f,Red);
-            var lit=new Geo();B(lit,0,0,0,.392f,.117f,.079f,"!81ff63");
-            quotaMarks[i]=Place(lit,root,"Контакт "+(i+1),V(led,2.585f,2.551f));
+            float y=.432f+i*.244f;
+            B(g,x-.6f,y,z,1.38f,.227f,.939f,i==0?Red:Ochre);
+            B(g,x-.6f,y,z-.486f,.59f,.083f,.043f,Felt);
+            B(g,x-.6f,y+.023f,z-.526f,.382f,.047f,.035f,Zinc);
         }
-        Solid(root,V(-2.974f,1.39f,2.693f),V(1.889f,2.592f,.209f));
+        B(g,x+.736f,.333f,z,1.205f,.104f,.943f,Iron);
+        Crate(g,V(x+.598f,.385f,z),.626f,5);
+        Stripe(g,x,1.155f,z-.616f,3.087f,.142f,13);
+        B(g,x,2.644f,z+.057f,3.146f,.136f,.332f,Iron);
+        B(g,x,2.554f,z+.039f,2.754f,.056f,.172f,Hot);
+        // Long-handled hammer, pliers, ring spanners and a red bench vice.
+        for(int j=-2;j<=2;j++){
+            V3 grip=V(x+j*.372f,1.57f,z+.292f);
+            V3 top=grip+V(.049f*(j%2),.49f+.085f*(j+2),0);
+            g.Bar(grip,top,.061f,.081f,j<0?Cut:Zinc);
+            B(g,top.x,top.y-.166f,top.z+.061f,.222f,.043f,.132f,Dark);
+            if(j<0){
+                B(g,top.x,top.y,top.z,.296f,.132f,.145f,Edge);
+                B(g,top.x+.153f,top.y,top.z,.061f,.171f,.16f,Zinc);
+            }else{
+                g.Rod(top,top-Z*.056f,.109f,.114f,Zinc,8);
+                g.Rod(top-Z*.052f,top-Z*.064f,.061f,.059f,Felt,6);
+                B(g,grip.x,grip.y,grip.z,.117f,.084f,.082f,Zinc);
+            }
+        }
+        B(g,x-.98f,1.338f,z-.331f,.436f,.142f,.352f,Red);
+        for(int j=-1;j<=1;j+=2){
+            B(g,x-.98f+j*.144f,1.456f,z-.331f,.116f,.21f,.31f,Red);
+            B(g,x-.98f+j*.136f,1.566f,z-.331f,.149f,.051f,.337f,Zinc);
+        }
+        g.Rod(V(x-1.384f,1.387f,z-.325f),V(x-.557f,1.387f,z-.325f),.049f,.049f,Edge);
+        g.Rod(V(x-1.364f,1.215f,z-.407f),V(x-1.364f,1.564f,z-.237f),.026f,.026f,Zinc);
+        B(g,x+.758f,1.268f,z-.2f,.739f,.012f,.483f,Patina,Ry(8));
+        for(int i=-1;i<=1;i++)B(g,x+.718f,1.278f,z-.221f+i*.079f,.39f,.007f,.013f,White,Ry(8));
+        Lantern(g,V(x+1.198f,1.535f,z-.072f));
+        Solid(root,V(x,.706f,z),V(3.128f,1.108f,1.208f));
+        Solid(root,V(x,1.898f,z+.517f),V(3.031f,1.443f,.152f));
+        for(int i=0;i<3;i++){
+            float led=x+(i-1)*.434f;
+            B(g,led,2.651f,z-.116f,.357f,.095f,.042f,Red);
+            var lit=new Geo();B(lit,0,0,0,.346f,.085f,.059f,"!81ff63");
+            quotaMarks[i]=Place(lit,root,"Контакт "+(i+1),V(led,2.651f,z-.131f));
+        }
     }
 
     static void DieselBay(Transform root,Geo g)

@@ -76,7 +76,7 @@ public sealed partial class Shift
         float left=(W-1200)/2,top=(H-800)/2,x=left+30,y=top+98;
         Shade(left,top,1200,800);
         Label(x,top+15,630,56,"ЛЕСНИЧЕСТВО   /   17",38,Snow,0,true);
-        Label(x,top+61,606,28,"СЕВЕР   ↑       •       КЛЕТКА   200 М       •       СХЕМА ОСНОВНЫХ ТРОП",15,Dim);
+        Label(x,top+61,606,28,"СЕВЕР   ↑     КЛЕТКА   200 М     СХЕМА ОСНОВНЫХ ТРОП",15,Dim);
         RectFill(x-2,y-2,Chart+4,Chart+4,Dim,2);
         GUI.DrawTexture(new Rect(x,y,Chart,Chart),survey);
         for(int i=-1;i<District.Sites.Length;i++){
@@ -95,12 +95,12 @@ public sealed partial class Shift
             }
             RectFill(dx-10,dy-10,20,20,Ink,5);RectFill(dx-7,dy-7,14,14,Coral,3);
             RectFill(dx-1,dy-7,2,14,Ink);
-            Label(x,y+608,603,32,"Сброс   /   "+parcel.Sector+"    •    "+parcel.Price+" кр. или припасы",17,Coral);
+            Label(x,y+608,603,32,"Сброс   /   "+parcel.Sector+"     "+parcel.Price+" кр. или припасы",17,Coral);
         }else Label(x,y+608,603,32,parcel.status==Contract.Shipment.Credit?"Груз принят компанией":"Пломба вскрыта. Припасы на складе",17,Green);
-        Label(x,y+642,630,30,"Б   Лагерь    •    Q   Пеленг базы    •    Z   Сбор бригады и поиск груза в 140 м",16,Dim);
+        Label(x,y+642,630,30,"Б   Лагерь     Q   Пеленг базы     Z   Сбор бригады и поиск груза в 140 м",16,Dim);
         Label(x,y+671,604,24,me.callDelay>0?"Рация   /   Повтор через "+Mathf.CeilToInt(me.callDelay)+" с":"Сигнал стоит 4% заряда. Напарники видят место вызова 8 секунд.",15,Teal);
         float right=x+632;
-        Label(right,top+18,505,40,"ЗАПУСТИТЬ ОБЪЕКТЫ     "+game.Completed+" / 3",23,game.Completed>=3?Green:Gold);
+        Label(right,top+18,505,40,"ЗАПУСТИТЬ ОБЪЕКТЫ     "+game.Completed+" / "+game.RequiredSites,23,game.Completed>=game.RequiredSites?Green:Gold);
         Label(right,top+59,519,31,"На каждом два щита. Завершите оба этапа за 200 кр.",17,Snow);
         for(int i=0;i<6;i++){
             int state=game.stations[i];
@@ -113,13 +113,13 @@ public sealed partial class Shift
             Label(right+38,sy+29,465,29,job+Contract.Benefits[i],15,state==2?Green:Dim);
         }
         float vy=y+418;
-        Label(right,vy,505,34,"РЮКЗАК    "+me.cargo+" / "+me.Capacity+"      •      "+me.haul+" кр.",20,Gold);
+        Label(right,vy,505,34,"РЮКЗАК    "+me.cargo+" / "+me.Capacity+"     "+me.haul+" кр.",20,Gold);
         for(int i=0;i<5;i++){
             int k=ResinField.Tool[i];float sy=vy+40+33*i;
             Label(right+5,sy,190,30,ResinField.Names[i]+"    × "+me.load[i],17,Snow);
             Label(right+202,sy,220,30,"["+ (k+1)+"]   "+ResinField.Gear[k],17,me.tool==k?Gold:Dim);
             Label(right+412,sy,90,30,game.Price(i)+" кр.",17,Teal,2);
         }
-        Label(right,vy+213,513,31,"Удерживайте E для работы. Отпустите TAB для выхода.",16,Dim);
+        Label(right,vy+213,513,31,"Удерживайте E для работы. Отпустите M для выхода.",16,Dim);
     }
 }

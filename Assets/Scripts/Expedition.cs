@@ -7,7 +7,7 @@ public sealed partial class Contract
     public const int Required=3;
     public readonly byte[] stations=new byte[6];
     public int Completed {get{int n=0;foreach(int i in stations)if(i>=2)n++;return n;}}
-    public bool CanBoard=>paid>=target&&Completed>=Required;
+    public bool CanBoard=>paid>=target&&Completed>=RequiredSites;
     public static readonly string[,] Jobs={
         {"Сменить предохранитель","Запустить дисковую пилу"},
         {"Подключить батарею","Включить фонари причала"},
@@ -37,7 +37,7 @@ public sealed partial class Contract
     }
     public static readonly string[] logs={
         "У них наши голоса. На зов из леса не отвечать.",
-        "В эфире опять шестеро. К рассвету нас осталось трое.",
+        "Под сосной рация ловит мой голос. Я ещё не говорил.",
         "У воды слышно, как кто-то идёт в ногу с тобой.",
         "Он не моргает. Если отвернусь, он окажется ближе.",
         "Погасили фонари. Сразу перестало биться в стекло.",
@@ -49,8 +49,8 @@ public sealed partial class Contract
         "Взяли пробу. В ней второй пульс.",
         "Вспышка помогла один раз. Потом он закрыл глаза.",
         "Шаги за спиной стихли. В грязи остались следы босых ног.",
-        "Это уже третья ночь. Мы всё ещё видим тот же костёр.",
-        "Провода перерезаны, а в трубке кто-то дышит.",
+        "Мира назвала рейс PINE & PANIC. С тех пор не шутит.",
+        "Сосны скрипят. Чем громче паника, тем ближе он.",
         "На ящике моя подпись. Я здесь впервые."
     };
     void Salvage(int id,Crew p,int locker){
@@ -72,7 +72,7 @@ public sealed partial class Contract
         if(need>=0&&need!=p.tool){
             Tell(id,"Нужен "+ResinField.Gear[need].ToLowerInvariant()+"   ["+(need+1)+"]");return;
         }
-        if(work<hits.Length&&p.cargo>=p.Capacity){Tell(id,"Рюкзак полон • К терминалу");return;}
+        if(work<hits.Length&&p.cargo>=p.Capacity){Tell(id,"Рюкзак полон     Сдайте груз на базе");return;}
         p.task=work;p.progress=0;p.holding=true;p.scoped=false;p.actionTime=0;
         if(need<0||Hands(id).Manual)Tell(id,"","cloth");
     }
@@ -89,7 +89,7 @@ public sealed partial class Contract
             p.task=-1;p.progress=0;return;
         }
         int beat=WorkStrikes(p.progress);
-        p.progress+=dt;
+        p.progress+=dt*(resource&&p.bits?1.35f:1);
         if(p.progress<Duration(work)){
             if(required>=0&&!Hands(id).Manual&&WorkStrikes(p.progress)!=beat)Tell(id,"",PineAudio.ToolCue(required));
             return;
