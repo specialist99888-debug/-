@@ -49,7 +49,7 @@ internal sealed partial class TabletScreen
         ink=Layer(surface);
         photo=RectPart(surface,"Снимок").gameObject.AddComponent<RawImage>();photo.raycastTarget=false;
         mapInk=Layer(surface);
-        portrait=Resources.Load<Texture2D>("Mira");
+        portrait=Resources.Load<Texture2D>("Flight17");
         impact=Font.CreateDynamicFontFromOSFont(new[]{"Impact","Arial Black","Arial"},55);
         body=Font.CreateDynamicFontFromOSFont(new[]{"Segoe UI","Arial"},32);
         cursor=P.one*(-1000);

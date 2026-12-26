@@ -433,7 +433,7 @@ public sealed partial class Shift : MonoBehaviour
         if(landing){
             float lift=ship.position.y;
             Lamp(-1.72f,lift+5.58f,-25.99f,3.8f);Lamp(1.72f,lift+5.58f,-25.99f,3.8f);
-            Lamp(0,lift+6.84f,-22,5.87f);Lamp(0,lift+4.42f,-28.08f,2.38f);
+            Lamp(0,lift+6.84f,-22,5.87f);Lamp(-.675f,lift+5.33f,-27.76f,2.92f);Lamp(1.59f,lift+5.82f,-27.42f,2.6f);
             Lamp(3.7f,lift+.9f,-12.5f,6);Lamp(-3.7f,lift+.9f,-12.5f,6);
         }
         if(title||game.powered&&me.Near(Contract.Engine,35)){

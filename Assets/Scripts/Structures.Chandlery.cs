@@ -9,7 +9,7 @@ public static partial class Structures
         var g=new Geo();
         const float floor=3.204f,z=-2.514f;
         const string brass="d68b3d",ivory="ecce91",green="39554f",charcoal="302b33";
-        B(g,0,3.682f,z,5.63f,.945f,.994f,Dark);
+        B(g,0,3.682f,-2.253f,5.63f,.945f,.506f,Dark);
         for(int i=-9;i<=9;i++){
             float x=i*.29f;
             B(g,x,3.675f,z+.501f,.275f,.854f,.065f,Plank(i+12));
@@ -17,9 +17,13 @@ public static partial class Structures
         }
         B(g,0,3.275f,z+.538f,5.727f,.108f,.06f,Iron);
         B(g,0,4.027f,z+.535f,5.757f,.144f,.082f,Iron);
-        B(g,0,4.126f,z,5.81f,.15f,1.228f,"bd6a35");
-        for(int k=-2;k<=2;k++)
-            B(g,0,4.205f,z+k*.233f,5.81f,.02f,.226f,k%2==0?"dba365":"dda66a");
+        // A cutout for the pilot's hips. Only the elbows extend over the top.
+        B(g,0,4.126f,-2.207f,5.81f,.15f,.614f,"bd6a35");
+        for(int k=0;k<3;k++)B(g,0,4.205f,-2.003f-k*.205f,5.81f,.02f,.201f,k==1?"bd784d":"dea66f");
+        for(int i=-1;i<=1;i+=2){
+            B(g,1.951f*i,4.126f,-2.823f,1.896f,.15f,.614f,"bd6a35");
+            for(int k=0;k<3;k++)B(g,1.951f*i,4.205f,-2.617f-k*.205f,1.896f,.02f,.2f,k==1?"bd784d":"dea66f");
+        }
         B(g,0,4.119f,z+.618f,5.776f,.076f,.012f,brass);
         B(g,0,4.077f,z+.633f,5.772f,.014f,.014f,"!ffc34d");
         for(int j=-1;j<=1;j+=2){
@@ -59,33 +63,11 @@ public static partial class Structures
             B(g,x,5.889f,-1.891f,.332f,.023f,.057f,brass);
         }
         B(g,0,5.957f,-2.264f,3.456f,.065f,.164f,Hot);
-        // Tool wall, side lockers and pressurised spares.
-        B(g,0,5.007f,-4.701f,5.478f,3.35f,.34f,"332834");
-        for(int i=-12;i<=12;i++){
-            B(g,i*.214f,5.001f,-4.504f,.207f,3.256f,.069f,Plank(i+6));
-            for(int j=0;j<8;j++)
-                B(g,i*.214f,4.126f+.231f*j,-4.465f,.037f,.041f,.021f,Dark);
-        }
-        for(int i=-2;i<=2;i++)B(g,i*1.316f,4.992f,-4.171f,.091f,3.465f,.133f,Iron);
-        for(int k=0;k<4;k++){
-            float y=3.766f+k*.749f;
-            B(g,0,y,-4.291f,5.4f,.088f,.573f,Iron);
-            B(g,0,y+.021f,-3.993f,5.461f,.086f,.063f,Cut);
-            for(int j=0;j<12;j++){
-                float x=(j-5.5f)*.418f;
-                if((j+2*k)%7==1||(k==2&&j==7))continue;
-                if((j+3*k)%6==2){Lantern(g,V(x,y+.195f,-4.194f),.536f);continue;}
-                if((k+j)%5==0){Crate(g,V(x,y+.05f,-4.202f),.36f,6);continue;}
-                StockModel(g,V(x,y+.047f,-4.223f),(j+3*k)%6,.87f);
-            }
-        }
-        B(g,-.938f,4.522f,-3.991f,.686f,.393f,.062f,Tire,Rz(-9));
-        B(g,-.938f,4.522f,-3.953f,.608f,.318f,.036f,Cut,Rz(-9));
-        Pine(g,V(-.938f,4.531f,-3.927f),-X,.258f,Dark);
+        Cabin(g);LedgerDesk(g);
         // The front display is a pair of steel trays with inventory and nameplates.
         for(int j=-1;j<=1;j+=2){
-            float x=j*1.545f;
-            B(g,x,4.242f,-2.433f,1.65f,.059f,.653f,charcoal);
+            float x=j*1.799f;
+            B(g,x,4.242f,-2.433f,1.591f,.059f,.653f,charcoal);
             for(int k=0;k<3;k++){
                 float a=x+.52f*(k-1);
                 B(g,a,4.289f,-2.441f,.504f,.046f,.526f,green);
@@ -95,8 +77,8 @@ public static partial class Structures
                 for(int line=-1;line<=1;line++)B(g,a+.012f*line,4.302f+line*.014f,-2.066f-line*.006f,.13f+.035f*line,.005f,.005f,Iron);
             }
         }
-        for(int i=0;i<4;i++)B(g,.626f,4.218f+.003f*i,-2.14f,.269f,.003f,.206f,i==3?"ecd0a4":"9b673c",Ry(-13+6*i));
-        for(int i=0;i<4;i++)B(g,.645f,4.231f,-2.074f-.024f*i,.192f,.003f,.007f,Ink,Ry(5));
+        for(int i=0;i<4;i++)B(g,.795f,4.218f+.003f*i,-2.14f,.269f,.003f,.206f,i==3?"ecd0a4":"9b673c",Ry(-13+6*i));
+        for(int i=0;i<4;i++)B(g,.81f,4.231f,-2.074f-.024f*i,.192f,.003f,.007f,Ink,Ry(5));
         g.Rod(V(-.631f,4.221f,-2.122f),V(-.631f,4.348f,-2.122f),.06f,.069f,"c16030",10);
         g.Rod(V(-.631f,4.348f,-2.122f),V(-.631f,4.352f,-2.122f),.053f,.056f,Dark,10);
         g.Bar(V(-.684f,4.324f,-2.122f),V(-.742f,4.314f,-2.122f),.014f,.017f,brass);
@@ -122,7 +104,14 @@ public static partial class Structures
             }
         }
         var front=Place(g,hold,"Лавка Миры",V3.zero);
-        Solid(front,V(0,3.773f,z),V(6.238f,1.138f,1.226f),"wood");
+        // The clerk's aisle is closed to passengers. A jump plus the
+        // controller's step allowance otherwise clears a 1.01 m counter.
+        Solid(front,V(0,4.593f,-1.944f),V(6.238f,2.77f,.088f));
+        Solid(front,V(0,3.7095f,-2.207f),V(6.238f,1.011f,.614f),"wood");
+        for(int i=-1;i<=1;i+=2){
+            Solid(front,V(1.82f*i,3.7095f,-2.821f),V(2.6f,1.011f,.614f),"wood");
+            Solid(front,V(1.8f*i,4.49f,-2.436f),V(1.59f,.55f,.633f),"metal");
+        }
         Solid(front,V(0,5.212f,-3.72f),V(6.238f,3.991f,1.264f));
         for(int j=-1;j<=1;j+=2)Solid(front,V(j*2.781f,4.002f,.65f),V(.769f,1.6f,5.329f));
     }

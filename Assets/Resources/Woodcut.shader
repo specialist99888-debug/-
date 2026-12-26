@@ -60,6 +60,7 @@ Shader "Pine/Woodcut"
    #include "Shelter.hlsl"
    #include "RainRings.hlsl"
    float _FallClock;
+   TEXTURE2D(_FlightSheet); SAMPLER(sampler_FlightSheet);
    TEXTURE2D(_Duff); SAMPLER(sampler_Duff);
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
@@ -87,10 +88,15 @@ Shader "Pine/Woodcut"
       // Warm fill from the hatch light leaves the pilot's face legible
       // against the back wall, including the small details of the eyes.
       if(i.meta.z<-.5){
-         float key=dot(n,normalize(float3(-.5,.9,.42)));
-         float lit=.60+.20*saturate(key)+.23*smoothstep(-.05,.08,key);
+         float4 dye=SAMPLE_TEXTURE2D(_FlightSheet,sampler_FlightSheet,i.data.xy);
+         float print=saturate(i.data.z)*smoothstep(.2,.8,dye.a);
+         float3 fabric=sqrt(max(dye.rgb,0))*float3(1.078,1.052,1.068);
+         raw=lerp(raw,fabric,print);
+         float key=dot(n,normalize(float3(.45,.55,.72)));
+         float lit=.749+.13*saturate(key)+.202*smoothstep(.04,.11,key);
          float edge=pow(1.-saturate(dot(view,n)),3.);
-         float3 col=raw*lit*float3(1.,.945,.889)+float3(.136,.071,.036)*edge;
+         float3 col=raw*lerp(lit,.974+.072*key,print)*float3(1.,.959,.957)+float3(.118,.05,.024)*edge;
+         if(i.meta.z< -1.5)col=lerp(float3(.093,.051,.066),col,smoothstep(.027,.113,saturate(dot(view,n))));
          col=lerp(col,raw*.97,step(.92,i.tint.a));
          return float4(col*col,1);
       }

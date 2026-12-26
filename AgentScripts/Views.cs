@@ -40,7 +40,7 @@ public static class Views {
             string name=Path.GetFileName(a[0]);
             var rt=RenderTexture.GetTemporary(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
             var shot=new Texture2D(width,height,TextureFormat.RGB24,false);
-            var prev=cam.targetTexture;
+            var prev=cam.targetTexture;float previousFov=cam.fieldOfView;
             try {
                 cam.targetTexture=rt;cam.aspect=width/(float)height;
                 var point=District.Ground(new V(F(1),0,F(2)))+V.up*F(9,.04f);
@@ -138,6 +138,10 @@ public static class Views {
                 for(int i=0;i<Opt("warm",6);i++)render.Invoke(shift,new object[]{.04f});
                 Set(hand,"swap",0f);
                 render.Invoke(shift,new object[]{0f});
+                if(Opt("pilot",-1)>=0){
+                    var npc=typeof(Shift).GetField("passenger",Hidden).GetValue(shift);
+                    npc.GetType().GetMethod("Pose").Invoke(npc,new object[]{Opt("pilot"),.05f,cam.transform.position,page>=0});
+                }
                 if(Opt("fire",-1)>=0){
                     var impact=typeof(Shift).GetMethod("UpdateImpacts",Hidden);
                     impact.Invoke(shift,new object[]{.005f,true});
@@ -153,6 +157,7 @@ public static class Views {
                 Canvas.ForceUpdateCanvases();
                 if(page>=0)foreach(var layer in shift.GetComponentsInChildren<TabletInk>())
                     log+="mesh="+layer.canvasRenderer.GetMesh()?.vertexCount+" ";
+                if(Opt("fov")>0)cam.fieldOfView=Opt("fov");
                 cam.Render();RenderTexture.active=rt;
                 shot.ReadPixels(new Rect(0,0,width,height),0,0);shot.Apply();
                 int bright=0,glare=0,magenta=0;
@@ -166,7 +171,7 @@ public static class Views {
                 log+=name+" "+bright+"/"+glare+"  ";
                 File.WriteAllBytes("Logs/"+name+".png",shot.EncodeToPNG());
             } finally {
-                vol.enabled=prior;cam.targetTexture=prev;cam.ResetAspect();RenderTexture.active=before;
+                vol.enabled=prior;cam.fieldOfView=previousFov;cam.targetTexture=prev;cam.ResetAspect();RenderTexture.active=before;
                 RenderTexture.ReleaseTemporary(rt);UnityEngine.Object.DestroyImmediate(shot);
             }
         }
