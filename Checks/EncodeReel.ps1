@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Directory,[string]$Output='Builds/PINE-and-PANIC-0.5.0-Gameplay.mp4')
+param([Parameter(Mandatory)][string]$Directory,[string]$Output='Builds/PINE-and-PANIC-0.6.0-Gameplay.mp4')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $dir=(Resolve-Path -LiteralPath $Directory).Path
@@ -23,7 +23,7 @@ foreach($line in $report){
 }
 if($report -match '^TAKE armour ' -and @($report -match '^PLATE Armour hp=4800$').Count -ne 3){throw 'Expected three shots to hit intact armour'}
 $names=@{
-    walk='Красный ящик    /    0.5.0';resource0='Рубка леса';resource1='Живая смола';resource3='Чёрная смола'
+    walk='Зов из чащи    /    0.6.0';resource0='Рубка леса';resource1='Живая смола';resource3='Чёрная смола'
     resource2='Разбор механизма';resource4='Биопроба';machine1='Подъём аккумулятора';machine7='Установка аккумулятора'
     machine5='Затвор дамбы';saw='Старая лесопилка';machine8='Готовые доски';dress='Перевязка';pump='Помповый дробовик'
     rifle='Магазинная винтовка';target0='Дозорный';target1='Щелкун';target2='Топляк';target3='Моль'

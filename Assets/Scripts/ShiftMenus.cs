@@ -117,6 +117,7 @@ public sealed partial class Shift
         {
             Label(x,y-8,612,38,"Три смены на квоту. Сколько выдержит ваша бригада?",21,Snow);
             y+=61;
+            if(ReturnButton(x+435,y))return;
             if(soloSlot?.Tier>0){
                 y-=20;
                 if(Btn(x,y,412,54,"Продолжить",true,"КВОТА "+soloSlot.Tier)){StartContract(0,true);return;}

@@ -88,10 +88,12 @@ public sealed partial class Contract
     void ResetLoot(){for(int i=0;i<hits.Length;i++)hits[i]=(byte)map.nodes[i].Hits;map.SyncHarvest(hits);}
     public static float Flat(V d)=>Mathf.Sqrt(d.x*d.x+d.z*d.z);
     public static V Spawn(int i)=>new V(i%3==0?0:i%3==1?-1.68f:1.68f,.18f,-8.71f-(i/3)*1.43f);
-    public void Add(int i,string user)
+    public void Add(int i,string user)=>JoinSeat(i,user,null);
+    void JoinSeat(int i,string user,Crew restored)
     {
         if(crew[i]!=null)return;
-        crew[i]=TakeKit(i,user);
+        crew[i]=restored??TakeKit(i,user);
+        crew[i].name=user;ClearControl(i);
         int count=0; foreach(var p in crew)if(p!=null)count++;
         if(state==Result.Live)peak=Mathf.Max(peak,count);
         target=Quota(cycle);
@@ -102,6 +104,7 @@ public sealed partial class Contract
         if(crew[i]!=null)ClearPanel(crew[i],true);
         if(courier==i)courier=-1;
         crew[i]=null;bodies[i].enabled=false;
+        ClearControl(i);
         if(gathering){
             peak=Array.FindAll(crew,p=>p!=null).Length;
             target=Quota(cycle);
@@ -232,6 +235,7 @@ public sealed partial class Contract
     {
         if(!live||gathering)return;
         if(!Array.Exists(crew,p=>p!=null&&!p.Dead)){StopPanels();state=Result.Wiped;Tell(-1,"","loss");return;}
+        UpdateAbsentees(dt);
         news-=dt;
         bool before=night;
         if(Stopover(dt))return;
@@ -244,7 +248,7 @@ public sealed partial class Contract
             if(day==3){Claim();state=Result.Evacuation;News("Рейс 17   /   Последний расчёт за квоту   /   3 мин 30 с","horn");}
             else Audit();
             ResetSignals();
-            foreach(var p in crew)if(p!=null){p.hp=Mathf.Min(100,p.hp+38);p.charge=100;p.flashes+=2;}
+            RestockCrew();
         }
         ShiftSystems(dt);BeaconTick(dt);
         if(powered&&(night||TrailHunt&&lampOn)&&backup<=0){

@@ -13,6 +13,8 @@ public sealed partial class FishSession : IDisposable
     const int Seats=Contract.Limit;
     readonly NetworkConnection[] peers=new NetworkConnection[Seats];
     readonly string[] names=new string[Seats];
+    readonly Guid[] travellers=new Guid[Seats];
+    public Guid Traveller(int id)=>travellers[id];
     readonly float[] activeAt=new float[Seats], window=new float[Seats];
     readonly int[] moves=new int[Seats],talk=new int[Seats];
     readonly Dictionary<int,float> waiting=new();
@@ -52,7 +54,7 @@ public sealed partial class FishSession : IDisposable
             room=new RoomEnvelope(address.code);
             owner=UnityEngine.Object.Instantiate(Resources.Load<GameObject>("Brigade"));
             gate=owner.GetComponent<FishGate>();
-            gate.room=room;gate.alias=alias;gate.Reserve=Reserve;gate.Reject=Fail;
+            gate.room=room;gate.alias=alias;gate.traveller=travellers[0];gate.Reserve=Reserve;gate.Reject=Fail;
             tug=owner.GetComponent<Tugboat>();
             manager=owner.GetComponent<NetworkManager>();
             owner.SetActive(true);
@@ -110,17 +112,19 @@ public sealed partial class FishSession : IDisposable
         if(!CrewAddress.Parse(address,false,out var entry)){Fail("Укажите адрес и UDP-порт ведущего.");return false;}
         return Open(entry,name,true);
     }
-    public bool Join(string invitation,string name){
+    public bool Join(string invitation,string name,Guid returnId=default){
         if(!CrewAddress.Parse(invitation,true,out var entry)){
             Fail("Вставьте код BR17 или полное приглашение ведущего.");return false;
         }
+        travellers[0]=returnId==Guid.Empty?Guid.NewGuid():returnId;
         return Open(entry,name,false);
     }
 
-    int Reserve(NetworkConnection conn,string name,uint ticket){
+    int Reserve(NetworkConnection conn,string name,uint ticket,Guid returnId){
+        for(int i=1;i<Seats;i++)if(peers[i]!=null&&travellers[i]==returnId)return -2;
         if(!RelayAdmission(ticket))return -1;
         for(int i=1;i<Seats;i++)if(peers[i]==null){
-            admissions[i]=ticket;
+            travellers[i]=returnId;admissions[i]=ticket;
             peers[i]=conn;names[i]=name;activeAt[i]=window[i]=Now;
             moves[i]=talk[i]=rosterPing[i]=0;rosterSequence[i]=0;lastBeat[i]=0;return i;
         }
@@ -156,13 +160,13 @@ public sealed partial class FishSession : IDisposable
         waiting.Remove(args.ConnectionId);gate.Forget(args.ConnectionId);
         int i=Slot(conn);
         if(i>0){
-            peers[i]=null;admissions[i]=0;names[i]=null;Disconnected?.Invoke(i);
+            peers[i]=null;admissions[i]=0;names[i]=null;Disconnected?.Invoke(i);travellers[i]=Guid.Empty;
         }
     }
     void SeatAssigned(ResinSeat seat,Channel channel){
         if(closed||Ready)return;
         if(seat.reason!=0||seat.id<1||seat.id>=Seats){
-            Fail(seat.reason switch{1=>"У ведущего другая версия игры.",3=>"Бригада уже заполнена.",_=>"Неверное приглашение. Запросите новый код у ведущего."});return;
+            Fail(seat.reason switch{1=>"У ведущего другая версия игры.",3=>"Бригада уже заполнена.",4=>"Прежнее подключение ещё активно. Повторите через несколько секунд.",_=>"Неверное приглашение. Запросите новый код у ведущего."});return;
         }
         Ready=true;LocalId=seat.id;lastFrame=Now;Connected?.Invoke(LocalId,alias);
     }

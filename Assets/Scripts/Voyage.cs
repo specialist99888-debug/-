@@ -76,7 +76,7 @@ public sealed partial class Contract
         previousKills+=kills;
         kills=paid=serviceBonus=0;
         ClearRest();
-        lockers=null;
+        ClearAbsentees();lockers=null;
         cycle++;day=1;state=Result.Live;time=0;peak=0;
         Array.Clear(stations,0,stations.Length);Array.Clear(ballot,0,Limit);
         scavenged=0;looted=0;perks=wheels=0;keyring=0;

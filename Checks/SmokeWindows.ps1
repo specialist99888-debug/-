@@ -2,7 +2,7 @@
 param([string]$GamePath="",[switch]$Graphics)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.5.0/PINE & PANIC.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.6.0/PINE & PANIC.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
 $data=Join-Path (Split-Path -Parent $exe) 'PINE & PANIC_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
@@ -26,7 +26,7 @@ foreach($name in 'ResinMic.exe','ResinOnline.exe'){
     $helper=Join-Path $data "StreamingAssets/$name"
     if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$name").Hash){throw "Missing or changed $name"}
 }
-$log=Join-Path $root "Logs/Smoke050-$((Get-Date).ToString('HHmmssfff')).log"
+$log=Join-Path $root "Logs/Smoke060-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {

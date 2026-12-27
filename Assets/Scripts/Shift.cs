@@ -134,7 +134,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Home(string reason="")
     {
-        activeSlot=null;resumeCrew=false;
+        RememberRoom();activeSlot=null;resumeCrew=false;
         travel.Clear();trigger.Clear();voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
         net?.Dispose();net=null;game=null;error=reason??"";
         foreach(var b in bodies)b.enabled=false;
@@ -162,14 +162,15 @@ public sealed partial class Shift : MonoBehaviour
             net=new FishSession();
             net.Stalled=id=>{var p=game.crew[id];if(p!=null){p.strafe=p.move=0;p.holding=p.aimHeld=p.scoped=p.sprint=false;}};
             net.Connected=(id,user)=>{
-                if(net.IsHost){game.Add(id,user);sendAt=0;Dispatch(-1,user+" в бригаде","click");}
+                if(net.IsHost){bool back=game.Arrive(id,user,net.Traveller(id));sendAt=0;if(!back)Dispatch(-1,user+" в бригаде","click");}
                 else local=id;
             };
-            net.Disconnected=id=>{if(net.IsHost){voice?.Left(id);game.Remove(id);}};
+            net.Disconnected=id=>{if(net.IsHost){voice?.Left(id);game.Depart(id,net.Traveller(id));}};
             net.Received=Receive;
-            if(kind==2){if(!net.Join(addr,alias)){Home(net.Error);return;}Show(ScreenMode.Waiting);return;}
+            if(kind==2){if(!net.Join(addr,alias,VisitKey())){Home(net.Error);return;}Show(ScreenMode.Waiting);return;}
             if(!(kind==4?net.HostInternet(alias):net.Host(alias,kind==3?"@"+relayHost.Trim().TrimStart('@'):publicEndpoint.Trim().TrimStart('@')))){Home(net.Error);return;}
         }
+        returnUntil=0;returnAddress=null;
         game.Add(0,ResinNet.CleanName(alias));
         game.gathering=kind==1||kind==3||kind==4;
         Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
@@ -202,7 +203,10 @@ public sealed partial class Shift : MonoBehaviour
             else if(type==2)Feedback(r.ReadString(),r.ReadString());
             else if(type==1){
                 game.ReadSnapshot(r);
-                if(mode==ScreenMode.Waiting&&me!=null)Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
+                if(mode==ScreenMode.Waiting&&me!=null){
+                    lastCycle=game.cycle;yaw=me.yaw;pitch=me.pitch;returnUntil=0;
+                    Show(game.gathering?ScreenMode.Lobby:ScreenMode.Play);
+                }
                 if(mode==ScreenMode.Lobby&&!game.gathering){voiceMenu=false;Show(ScreenMode.Play);sound.Play("dawn");}
             }
         } catch(Exception e) when(e is IOException||e is ArgumentException||e is FormatException||e is InvalidDataException){error="Не удалось прочитать данные бригады.";}

@@ -108,18 +108,21 @@ public sealed partial class Shift
                         cycled=true;Home();awayUntil=now+.53f;return;
                     }
                     if(local!=lastSeat||voice.CanRepeat||voice.Enabled){ProbeEnd(false,"rejoin leaked consent or wrong slot");return;}
+                    if(me.banks!=2||me.flashes!=7){ProbeEnd(false,"rejoin lost supplies");return;}
                 }
                 if(!client){
                     if(!cycled){
                         for(int i=1;i<N;i++)
                             if(game.crew[i]?.name=="Проверка guest1"&&voice.ProbePermit(i)){
+                                game.crew[i].banks=2;game.crew[i].flashes=7;
                                 lastSeat=i;cycled=true;File.WriteAllText(ProbePath("permit"),"ready");
                             }
                         return;
                     }
                     if(game.crew[lastSeat]?.name!="Возврат")return;
+                    if(game.crew[lastSeat].banks!=2||game.crew[lastSeat].flashes!=7){ProbeEnd(false,"return dropped kit");return;}
                     if(voice.ProbePermit(lastSeat)||voice.Muted(lastSeat)){ProbeEnd(false,"stale preferences");return;}
-                    Debug.Log("REJOINED, fresh preferences, slot="+lastSeat);
+                    Debug.Log("REJOINED, kit restored, fresh preferences, slot="+lastSeat);
                 }
             }
             if(client||n<probeCount)return;
