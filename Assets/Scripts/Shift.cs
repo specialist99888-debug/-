@@ -63,7 +63,7 @@ public sealed partial class Shift : MonoBehaviour
             clearing.position=District.Camps[i];
             lockerLids[i]=LostArt.Build(clearing,i);
         }
-        BuildDetail(scene);MakeFreight(scene);
+        BuildDetail(scene);MakeFreight(scene);MakeSignals(scene);
         horrorRoot=Piece("Лесные твари");
         for(int i=0;i<N;i++){
             var body=Piece("Капсула "+i).gameObject.AddComponent<CharacterController>();
@@ -98,8 +98,9 @@ public sealed partial class Shift : MonoBehaviour
         hands=new HandArt(eye.transform);
         InitImpacts();PrepareWeather(settings);
         sound=new PineAudio(transform);
+        sound.Startles=PlayerPrefs.GetInt("Startles",1)!=0;
         field.Timber=at=>sound.At("fell",at,1.08f);
-        Physics.SyncTransforms();Show(ScreenMode.Title);
+        Physics.SyncTransforms();OpenSlots();Show(ScreenMode.Title);
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
         if(ViewInit()||ProbeInit())return;
 #endif
@@ -111,12 +112,14 @@ public sealed partial class Shift : MonoBehaviour
         PlayerPrefs.SetString("Worker",alias);
         PlayerPrefs.SetString("DirectHost",publicEndpoint.Trim().StartsWith(CrewAddress.OnlinePrefix,StringComparison.OrdinalIgnoreCase)?"":publicEndpoint.Split('#')[0]);
         PlayerPrefs.SetString("RelayHost",relayHost.Trim().StartsWith(CrewAddress.OnlinePrefix,StringComparison.OrdinalIgnoreCase)?"":relayHost.Split('#')[0]);
+        PlayerPrefs.SetInt("Startles",sound.Startles?1:0);
         PlayerPrefs.SetFloat("Mouse",sensitivity);PlayerPrefs.SetFloat("Mix",volume);
         PlayerPrefs.Save();
     }
     void OnDestroy()
     {
         voice?.Dispose();net?.Dispose();sound?.Dispose();
+        particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
         if(!Application.isBatchMode){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
@@ -131,15 +134,28 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Home(string reason="")
     {
+        activeSlot=null;resumeCrew=false;
         travel.Clear();trigger.Clear();voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
         net?.Dispose();net=null;game=null;error=reason??"";
         foreach(var b in bodies)b.enabled=false;
         Show(ScreenMode.Title);
     }
-    public void StartContract(int kind)
+    public void StartContract(int kind,bool resume=false)
     {
         Home();Save();copiedUntil=0;
-        game=new Contract(field,bodies);local=0;lastCycle=game.cycle;
+        game=new Contract(field,bodies);local=0;
+        if(resume&&kind!=2){
+            activeSlot=kind==0?soloSlot:crewSlot;
+            try{activeSlot.Restore(game);}
+            catch(Exception){Home("Не удалось открыть сохранение. Можно начать новую смену.");return;}
+        }
+        if(kind!=2)game.OnRenewed=SaveQuota;
+        lastCycle=game.cycle;
+        // Reset the previous world's solid gates, hatches and flight deck
+        // before any player or first simulation tick touches the yard.
+        UpdateDetail(true,0);
+        ship.gameObject.SetActive(false);
+        Physics.SyncTransforms();
         notice=swipe=flare=yaw=0;pitch=-3;sendAt=0;
         game.Signal=Dispatch;game.Shot=Fired;
         if(kind>0){
@@ -169,7 +185,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Feedback(string text,string clip)
     {
-        if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="poweroff";}
+        if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="maul"||clip=="poweroff";}
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
         else if(clip=="poweroff"&&text=="")sound.At(clip,Contract.Engine);
         else if(!string.IsNullOrEmpty(clip))sound.Play(clip);
@@ -194,7 +210,7 @@ public sealed partial class Shift : MonoBehaviour
     void Submit(Op op=Op.None,int select=-1)
     {
         float Axis(KeyCode plus,KeyCode minus)=>(Input.GetKey(plus)?1:0)-(Input.GetKey(minus)?1:0);
-        bool active=locked&&Application.isFocused&&!Input.GetKey(KeyCode.M)&&!Input.GetKey(KeyCode.J);
+        bool active=locked&&me.panel==Contract.PanelKind.None&&Application.isFocused&&!Input.GetKey(KeyCode.M)&&!Input.GetKey(KeyCode.J);
         float x=active?Axis(KeyCode.D,KeyCode.A):0,z=active?Axis(KeyCode.W,KeyCode.S):0;
         bool run=active&&Input.GetKey(KeyCode.LeftShift);
         bool held=active&&(Input.GetKey(KeyCode.E)||Input.GetMouseButton(0));
@@ -221,6 +237,7 @@ public sealed partial class Shift : MonoBehaviour
         if(!Application.isFocused){if(running&&game.live&&!game.gathering)Submit();return;}
         if(voiceMenu){if(Input.GetKeyDown(KeyCode.Escape))voiceMenu=false;if(running&&!game.gathering)Submit();return;}
         if(running&&mode==ScreenMode.Tablet&&game.live){TabletInput();return;}
+        if(running&&locked&&game.live&&me.panel!=Contract.PanelKind.None){PanelControls();return;}
         if(Input.GetKeyDown(KeyCode.Escape)){
             switch(mode){
                 case ScreenMode.Play:Show(ScreenMode.Pause);break;
@@ -240,11 +257,16 @@ public sealed partial class Shift : MonoBehaviour
             pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*gain,-84,84);
         }
         int select=-1;
-        for(int i=0;i<8;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i))select=i;
+        for(int i=0;i<9;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i))select=i;
+        if(Input.GetKeyDown(KeyCode.Alpha0))select=Contract.Launcher;
+        if(Input.GetKeyDown(KeyCode.Y))select=Contract.Prod;
+        if(select>=0&&!game.CanUse(me,select)){
+            Feedback("Сначала купите в магазине    "+ResinField.Gear[select],"click");select=-1;
+        }
         float wheel=Input.mouseScrollDelta.y;
         if(wheel!=0){
             select=me.tool;
-            do select=(select+(wheel<0?1:7))%8;while(!game.CanUse(me,select));
+            do select=(select+(wheel<0?1:Contract.ToolCount-1))%Contract.ToolCount;while(!game.CanUse(me,select));
         }
         if(Input.GetKeyDown(KeyCode.B)&&!me.Dead&&!game.freight.Holds(local)){
             if(Contract.InCamp(me))Show(ScreenMode.Workshop);
@@ -266,6 +288,7 @@ public sealed partial class Shift : MonoBehaviour
             if(Contract.AtBench(me)&&game.Rescue(me)<0&&!me.Dead&&!game.freight.Holds(local)&&!game.CanReachCase(local)){Show(ScreenMode.Workshop);Submit();return;}
             op=Op.Use;
         }
+        else if(Input.GetKeyDown(KeyCode.I))op=Op.PanelOpen;
         else if(Input.GetKeyDown(KeyCode.G))op=game.freight.Holds(local)?Op.DropCase:game.courier==local?Op.ReturnCell:Op.GateLever;
         else if(Input.GetKeyDown(KeyCode.Z)||Input.GetMouseButtonDown(2))op=Op.CallCrew;
         else if(Input.GetKeyDown(KeyCode.H))op=Op.Bandage;
@@ -307,7 +330,7 @@ public sealed partial class Shift : MonoBehaviour
             if(net!=null&&net.IsHost&&net.HasGuests&&Time.unscaledTime>=sendAt){
                 net.Broadcast(game.Snapshot());sendAt=Mathf.Max(sendAt+.04f,Time.unscaledTime+.008f);
             }
-            CheckCycle();
+            CheckCycle();FinishQuota();
             if(!game.live&&(ended||Cursor.lockState!=CursorLockMode.None||mode!=ScreenMode.Play))Show(ScreenMode.Play);
         }
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
@@ -347,9 +370,10 @@ public sealed partial class Shift : MonoBehaviour
             beast.root.position=client&&beast.root.gameObject.activeSelf?V.Lerp(beast.root.position,game.bear,1-Mathf.Exp(-dt*22)):game.bear;
             if(game.face.sqrMagnitude>.02f)beast.root.rotation=Quaternion.LookRotation(game.face);
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
-            else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game);
+            else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game,sound.Startles);
             hands.Focus(game.WorkContact(me));
-            hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
+            hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
+            if(me.tool==Contract.Finder)hands.Tune(game.Strength(me));
             hands.Battery(me.charge*.01f);
             holster=Mathf.MoveTowards(holster,game.OnDeck(me)?1:0,dt*4);
             hands.root.localPosition=V.down*(holster*.37f);
@@ -381,7 +405,7 @@ public sealed partial class Shift : MonoBehaviour
                     V dir=freightRoot.position-a.root.position;dir.y=0;
                     if(dir.sqrMagnitude>.02f)a.root.rotation=Quaternion.Slerp(a.root.rotation,Quaternion.LookRotation(dir),1-Mathf.Exp(-dt*12f));
                 }else a.root.rotation=Quaternion.Euler(0,p.yaw,0);
-                a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&p.tool==0?Mathf.Min(1,p.cool*2):0);
+                a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.tool>=Contract.Finder?Contract.DeviceMotion(p):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&p.tool==0?Mathf.Min(1,p.cool*2):0);
                 a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0,p,game.Hands(i));
                 if(!p.Dead&&(game.freight.Holds(i)||p.task==game.FreightTask))
                     a.CaseGrip(Handle(i,-1),Handle(i,1));
@@ -419,6 +443,7 @@ public sealed partial class Shift : MonoBehaviour
         Shader.SetGlobalFloat("_Torch",!title&&me.Lamp&&!game.Dimmed(local)?1:0);
         Shader.SetGlobalFloat("_Grid",title||game.lampOn&&(game.night||game.TrailHunt)?1:0);
         Shader.SetGlobalVector("_Enemy",beast.root.position+up*4.85f);
+        Shader.SetGlobalFloat("_BendBear",beast.root.gameObject.activeSelf?1:0);
         int count=0;
         void Lamp(float x,float y,float z,float r){if(count<pools.Length)pools[count++]=new Vector4(x,y,z,r);}
         if(!title&&game.hunting&&game.threat!=Contract.Threat.None&&me.Near(game.bear,38)){
@@ -429,6 +454,7 @@ public sealed partial class Shift : MonoBehaviour
                 Lamp(a.x,a.y,a.z,(howl?3.56f:2.87f)*gain);
             }
         }
+        ShowSignals(title,t,dt,ref count);
         if(!title&&game.SurgeLight>.01f&&me.Near(V.zero,42)){
             for(int i=0;i<4;i++){
                 V a=Quaternion.Euler(0,90*i,0)*new V(-4.27f,3.115f,11.534f);
@@ -443,9 +469,9 @@ public sealed partial class Shift : MonoBehaviour
         }
         if(title||game.powered&&me.Near(Contract.Engine,35)){
             float f=.6f+night*.44f+.02f*Mathf.Sin(t*6);
-            Lamp(-2.39f,2.54f,-1.7f,5.27f*f);Lamp(-4.1f,2.73f,1,4.62f*f);Lamp(2.28f,2.31f,-1.57f,5.22f*f);
-            Lamp(4.55f,2.56f,.92f,4.55f*f);Lamp(-8.57f,2.44f,3,4.49f*f);
-            Lamp(5.2f,3.8f,6.93f,6.2f*f);Lamp(-5.2f,3.8f,6.93f,5*f);
+            Lamp(-6.32f,2.45f,-1.97f,5.27f*f);Lamp(Contract.Bench.x,2.43f,.47f,5.12f*f);Lamp(2.28f,2.31f,-1.57f,5.22f*f);
+            Lamp(4.55f,2.56f,.92f,4.55f*f);Lamp(Contract.Lodge.x,2.44f,Contract.Lodge.z,4.49f*f);
+            Lamp(5.2f,3.8f,6.93f,6.2f*f);Lamp(-2.14f,3.8f,8.66f,5*f);
             Lamp(9,7.6f,9,4*f);
         }
         for(int k=0;k<lockerLids.Length;k++){

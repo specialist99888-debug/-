@@ -8,17 +8,24 @@ public sealed partial class Contract
 {
     // Receipts are the portion of the common till backed by cargo delivered at
     // camp. Cash advances and mission pay by themselves cannot settle a bill.
-    public int receipts,cycle=1,fines;
+    public int receipts,cycle=1;
     public const int PolicyPrice=45;
-    public static readonly V Office=new(-10.23f,.25f,3);
-    public static readonly V Bench=new(-3.53f,.12f,1.635f);
+    public static readonly V Lodge=new(-8.40f,0,6.12f);
+    public static readonly V Office=Lodge+new V(-1.66f,.25f,0);
+    public static readonly V Bench=Lodge+new V(0,.12f,-4.674f);
     public static bool AtDesk(Crew p)=>p!=null&&p.Near(Office,2.38f)&&Mathf.Abs(p.p.y-Office.y)<1.9f;
-    public static bool AtBench(Crew p)=>p!=null&&p.Near(Bench,2.6f)&&p.p.z<Bench.z-.22f;
+    public static bool AtBench(Crew p)=>p!=null&&p.Near(Bench,2.42f)&&p.p.z<Bench.z-.33f&&Mathf.Abs(p.p.y-Bench.y)<1.45f;
     public int BaseQuota=>1900+Math.Max(0,peak-1)*650;
-    public int Quota(int tier)=>BaseQuota+(tier-1)*(520+150*(peak-1));
-    public int RequiredSites=>Math.Min(5,3+(cycle-1)/2);
-    public int AuditGoal=>day==3?target:((target*(day==1?24:57)+999)/1000)*10;
-    public int LateFee=>90+(peak-1)*24;
+    // The target stays fixed throughout the rotation. A larger roster can
+    // raise it, a missed intermediate delivery never does. After tier 21
+    // the growth is linear to avoid runaway arithmetic in very long games.
+    public int Quota(int tier){
+        int steps=Math.Clamp(tier-1,0,FinalTier-1),mates=Math.Max(0,peak-1);
+        return BaseQuota+steps*(475+125*mates+(85+25*mates)*Math.Min(steps,20));
+    }
+    public int AuditGoal=>day==DaysPerQuota?target:(int)(((long)target*day+29)/30*10);
+    public int DaysLeft=>state==Result.Evacuation?0:DaysPerQuota+1-day;
+    public int Shortfall=>Math.Max(0,target-paid);
     public readonly byte[] delivered=new byte[5];
     public int orders,seal;
     public bool orderClaimed;
@@ -73,22 +80,21 @@ public sealed partial class Contract
         }
         if(op==Op.Sell){CashIn(id,p,true);return;}
         int amount=Payment(op,p);
-        if(amount<=0){Tell(id,paid>=target?"Долг погашен":"Нужны ресурсы для сдачи");return;}
+        if(amount<=0){Tell(id,paid>=target?"Квота выполнена":"Нужны ресурсы для сдачи");return;}
         CashIn(id,p,false);
         paid+=amount;receipts-=amount;Spend(amount);
         Tell(id,"Внесено   "+amount+" кр.","sale");
-        News("Взнос принят   "+paid+" / "+target,"bell");
+        News("Квота   "+paid+" / "+target,"bell");
     }
     void Audit(){
         Claim();
         int due=AuditGoal;
         string message;
         if(paid<due){
-            fines+=LateFee;target+=LateFee;
-            message="Недостача   /   Штраф "+LateFee+" кр.";
+            message="До квоты ещё "+Shortfall+" кр.    /    Остаётся смен   "+(DaysPerQuota-day);
         }else{
             steel++;meds++;
-            message="План выполнен   /   Деталь и бинт";
+            message="Опережаете план   /   Деталь и бинт";
         }
         day++;NextOrder();
         ResetLoot();if(freight.lead<0)freight.Place(day);
@@ -99,13 +105,13 @@ public sealed partial class Contract
         orderClaimed=false;seal=(seal*65+29+day*7)&255;
     }
     void WriteLedger(BinaryWriter w){
-        w.Write((byte)peak);w.Write(receipts);w.Write(cycle);w.Write(fines);w.Write(orders);
+        w.Write((byte)peak);w.Write(receipts);w.Write(cycle);w.Write(orders);
         w.Write((byte)seal);w.Write(orderClaimed);w.Write(delivered);
     }
     void ReadLedger(BinaryReader r){
-        peak=r.ReadByte();receipts=r.ReadInt32();cycle=r.ReadInt32();fines=r.ReadInt32();orders=r.ReadInt32();
+        peak=r.ReadByte();receipts=r.ReadInt32();cycle=r.ReadInt32();orders=r.ReadInt32();
         seal=r.ReadByte();orderClaimed=r.ReadBoolean();
         if(peak<1||peak>Limit||cycle<1||cycle>10000||receipts<0||receipts>cash||
-           fines<0||day<1||day>3||r.Read(delivered,0,5)!=5)throw new InvalidDataException("Счёт бригады");
+           target<=0||paid<0||paid>target||day<1||day>DaysPerQuota||r.Read(delivered,0,5)!=5)throw new InvalidDataException("Счёт бригады");
     }
 }

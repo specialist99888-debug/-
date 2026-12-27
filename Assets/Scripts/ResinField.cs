@@ -55,12 +55,14 @@ public sealed partial class ResinField
     }
     public static readonly string[] Names={"Дрова","Живая смола","Детали","Чёрная смола","Биопроба"};
     public static readonly int[] Tool={0,4,5,6,7};
-    public static readonly string[] Gear={"Топор","Фонарь","Дробовик","Винтовка","Подсочник","Ключ","Кирка","Пробоотборник"};
+    public static readonly string[] Gear={"Топор","Фонарь","Дробовик","Винтовка","Подсочник","Ключ","Кирка","Пробоотборник","Детектор","Ракетница","Дубинка"};
     public static readonly int[] Prices={30,65,90,145,115};
     public static readonly float[] Seconds={1.45f,1.75f,1.2f,2.1f,1.65f};
     public readonly List<Deposit> nodes=new();
     readonly Dictionary<Cell,List<int>> points=new();
-    readonly Dictionary<Cell,Transform> solid=new();
+    readonly Dictionary<Cell,MeshCollider> solid=new();
+    readonly HashSet<Collider> soil=new();
+    public bool IsTerrain(Collider surface)=>surface is MeshCollider&&soil.Contains(surface);
     readonly Dictionary<Cell,TileView> view=new();
     readonly List<Cell> expired=new();
     readonly List<(Cell c,bool detailed)> queue=new();
@@ -70,7 +72,7 @@ public sealed partial class ResinField
     // Mesh.SetVertices/SetTriangles copy data, so keep buffers for subsequent chunks.
     static Material lakeSurface;
     readonly Geo visualScratch=new(),liquidScratch=new(),solidScratch=new();
-    readonly Cell[] tracked=new Cell[Contract.Limit];
+    readonly Cell[] tracked=new Cell[Contract.Limit+1];
     Cell focus=new(-99,-99);
     bool init;
     public int VisualTiles=>view.Count;
@@ -164,11 +166,12 @@ public sealed partial class ResinField
         }
         return found;
     }
-    public void PhysicsNear(Contract.Crew[] party)
+    public void PhysicsNear(Contract.Crew[] party,V? predator=null)
     {
         bool change=!init||party==null;init=true;
         for(int i=0;i<tracked.Length;i++){
-            Cell cell=party==null&&i==0?Cell.zero:party?[i]==null?new Cell(-100,-100):CellAt(party[i].p);
+            Cell cell=i==Contract.Limit?(predator.HasValue?CellAt(predator.Value):new Cell(-100,-100)):
+                party==null&&i==0?Cell.zero:party?[i]==null?new Cell(-100,-100):CellAt(party[i].p);
             if(tracked[i]!=cell){change=true;tracked[i]=cell;}
         }
         if(!change)return;
@@ -178,7 +181,7 @@ public sealed partial class ResinField
             for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)needed.Add(c+new Cell(x,z));
         }
         expired.Clear();
-        foreach(var pair in solid)if(!needed.Contains(pair.Key)){Clear(pair.Value);expired.Add(pair.Key);}
+        foreach(var pair in solid)if(!needed.Contains(pair.Key)){soil.Remove(pair.Value);Clear(pair.Value.transform);expired.Add(pair.Key);}
         foreach(Cell q in expired)solid.Remove(q);
         foreach(Cell q in needed)LoadSolid(q);
         Physics.SyncTransforms();
@@ -186,13 +189,16 @@ public sealed partial class ResinField
     bool LoadSolid(Cell q)
     {
         if(solid.ContainsKey(q))return false;
-        var t=solid[q]=Child(scene,"Грунт "+q);
+        var t=Child(scene,"Грунт "+q);
         var g=solidScratch;g.Reset();
         Surface(q,g,true,null);
+        // Keep ground and tree collision in independent batches. The bear
+        // samples the same triangle heights as the player on steep banks.
+        soil.Add(solid[q]=g.Collider(t,"Рельеф"));g.Reset();
         Forest(q,g,true,false);
         if(points.TryGetValue(q,out var local))foreach(int id in local)
             if(nodes[id].kind==0)TimberCollider(t,id);
-        g.Collider(t);
+        g.Collider(t,"Стволы и валуны");
         return true;
     }
     // A sniper can see beyond the normal collision ring. Cover the whole shot,
@@ -209,6 +215,7 @@ public sealed partial class ResinField
     }
     public void Render(V eye,byte[] hits,float dt)
     {
+        Meadows(eye);
         Cell center=CellAt(eye);
         if(center!=focus){
             bool first=(center-focus).sqrMagnitude>4;
@@ -303,14 +310,20 @@ public sealed partial class ResinField
         if(points.TryGetValue(q,out var ids))foreach(int id in ids)if((p-nodes[id].p).sqrMagnitude<6.2f)return true;
         return false;
     }
+    // Field objectives and collision tiles must use the exact same tree candidates.
+    static void TreeSample(System.Random rng,V origin,int row,int col,out V p,out float scale,out float type,out float yaw,out int j)
+    {
+        float Range(float a,float b)=>a+(float)rng.NextDouble()*(b-a);
+        p=Ground(origin+new V((col+Range(.15f,.85f))*Tile/9,0,(row+Range(.15f,.85f))*Tile/9));
+        scale=Range(.59f,1.42f);type=Range(0,1);yaw=Range(0,360);j=rng.Next(Variants);
+    }
     void Forest(Cell q,Geo g,bool physics,bool detailed)
     {
         var origin=Base(q);
         rng=new System.Random(Seed(q)+38);
         // Keep placement draws independent of quality. Collisions use the exact same tree list.
         for(int row=0;row<9;row++)for(int col=0;col<9;col++){
-            V p=Ground(origin+new V((col+R(.15f,.85f))*Tile/9,0,(row+R(.15f,.85f))*Tile/9));
-            float scale=R(.59f,1.42f),type=R(),yaw=R(0,360);int j=rng.Next(Variants);
+            TreeSample(rng,origin,row,col,out V p,out float scale,out float type,out float yaw,out int j);
             if(Exclude(p,q))continue;
             int pool=Pool(p);bool bog=pool>=0&&Lakes[pool].bog;
             if(pool>=0&&(!bog||type<.58f))continue;

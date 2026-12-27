@@ -7,8 +7,8 @@ using static ShiftArt;
 // is a socket on the glove, not the centre of the object or of the fist.
 public sealed partial class HandArt
 {
-    readonly V[] sleeveSocket=new V[8];
-    readonly Transform[] grasp=new Transform[8];
+    readonly V[] sleeveSocket=new V[EquipmentModels.Count];
+    readonly Transform[] grasp=new Transform[EquipmentModels.Count];
     static readonly V axeHeel=new(.104f,-.322f,.356f),axeEye=new(.428f,.087f,.551f);
 
     // One closed, bevelled tube follows each finger around the handle. Straight
@@ -127,7 +127,7 @@ public sealed partial class HandArt
     }
 
     void Tailor(){
-        for(int i=0;i<8;i++){
+        for(int i=0;i<tools.Length;i++){
             var leather=new Geo();
             V axis=Y,side=X,centre=V.zero;
             float w=.0335f,d=.0335f;
@@ -146,11 +146,14 @@ public sealed partial class HandArt
                 case 3:
                     axis=new V(0,.145f,.053f);
                     centre=new V(0,-.111f,-.046f);w=.031f;d=.031f;break;
+                case Contract.Launcher:
+                    axis=new V(0,.169f,.055f);centre=new V(0,-.106f,-.041f);
+                    w=.035f;d=.036f;break;
                 case 5:centre=-Y*.012f;w=.034f;d=.025f;break;
                 case 6:centre=-Y*.028f;break;
                 default:centre=-Y*.011f;break;
             }
-            sleeveSocket[i]=Wrap(leather,centre,axis,side,w,d,i==2||i==3);
+            sleeveSocket[i]=Wrap(leather,centre,axis,side,w,d,i==2||i==3||i==Contract.Launcher);
             grasp[i]=leather.Make(tools[i],"Хват     "+EquipmentModels.Names[i]);
         }
     }

@@ -29,7 +29,7 @@ public sealed partial class HandArt
         tools[0]=Axe();
         tools[1]=Lamp();
         for(int i=2;i<tools.Length;i++)tools[i]=Tool(i);
-        Tailor();MakeGloves();MakeWork();
+        Tailor();MakeGloves();MakeWork();MakeSignalParts();
         var held=new MaterialPropertyBlock();
         held.SetFloat("_Held",1);
         foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true)){
@@ -67,7 +67,7 @@ public sealed partial class HandArt
             current=tool;
             // Keep the muzzle inside the player's collision radius. Uniform scaling
             // about the eye preserves the projected silhouette at every aspect.
-            root.localScale=V.one*(tool switch {1=>.33f,2=>.335f,3=>.228f,_=>.448f});
+            root.localScale=V.one*(tool switch {1=>.33f,2=>.335f,3=>.228f,Contract.Finder=>.384f,Contract.Launcher=>.401f,_=>.448f});
             tools[current].gameObject.SetActive(true);
             swap=1;
 
@@ -96,6 +96,17 @@ public sealed partial class HandArt
             case 3:
                 offset+=new V(0,.006f,tool==2?-.069f:-.052f)*strike;
                 break;
+            case Contract.Launcher:
+                offset+=new V(0,.022f,-.093f)*strike;
+                break;
+            case Contract.Finder:
+                offset+=new V(-.101f,.038f,.04f)*strike;
+                turn+=new V(-7,-3,6)*strike;
+                break;
+            case Contract.Prod:
+                offset+=new V(-.175f,.044f,.19f)*strike;
+                turn+=new V(54,-19,7)*strike;
+                break;
             case 4:
                 offset+=new V(-.101f,.031f,.113f)*strike;
                 turn+=new V(21,-17,4)*strike;
@@ -109,11 +120,11 @@ public sealed partial class HandArt
                 turn+=new V(26,-8,4)*strike;
                 break;
         }
-        if(tool>=4) EquipmentModels.Articulate(moving[tool],tool,strike,0);
+        if(tool>=4&&tool!=Contract.Finder)EquipmentModels.Articulate(moving[tool],tool,strike,time*6);
 
         if(carrying) offset.y-=.036f;
         float aspect=eye?eye.aspect:1.7778f;
-        bool centreLine=tool>=1&&tool<=3;
+        bool centreLine=tool>=1&&tool<=3||tool==Contract.Launcher;
         if(!centreLine)offset.x-=Mathf.Clamp((1.70f-aspect)*.21f,0,.134f);
         if(tool==0)offset+=new V(-.011f,-.029f,.034f);
         else if(tool>=4)offset+=new V(-.008f,-.030f,.029f);
@@ -124,6 +135,7 @@ public sealed partial class HandArt
         if(centreLine)LineUp(tool,drop,strike);
         FirearmPose(tool,actor);
         UseTool(tool,strike,motion);
+        if(tool==Contract.Launcher)BreakOpen(actor);
         SeatSleeve(tool);
     }
 
@@ -143,7 +155,7 @@ public sealed partial class HandArt
         Q sight=Q.LookRotation(target-boreBase,Y);
         // Heel remains level. Breathing and stepping move the cradle, never
         // independently yaw the barrel across the player's line of sight.
-        float climb=kick*(slot==1?4:slot==2?9:5);
+        float climb=kick*(slot==1?4:slot==2?9:slot==Contract.Launcher?17:5);
         var aim=sight*Q.Euler(lowering*19-climb,0,0);
         wrists.localRotation=aim*Q.Inverse(model.localRotation);
         wrists.localPosition=boreBase-aim*rear-wrists.localRotation*model.localPosition;
@@ -361,6 +373,18 @@ public sealed partial class HandArt
             case 6:
                 t.localPosition=new V(.236f,-.18f,.54f);
                 t.localRotation=Q.Euler(24,0,-10);
+                break;
+            case Contract.Finder:
+                t.localPosition=new V(.286f,-.251f,.497f);
+                t.localRotation=Q.Euler(13,18,3);
+                break;
+            case Contract.Launcher:
+                t.localPosition=new V(.118f,-.179f,.506f);
+                t.localRotation=Q.identity;
+                break;
+            case Contract.Prod:
+                t.localPosition=new V(.244f,-.20f,.514f);
+                t.localRotation=Q.Euler(21,8,-11);
                 break;
             default:
                 t.localPosition=new V(.251f,-.194f,.486f);

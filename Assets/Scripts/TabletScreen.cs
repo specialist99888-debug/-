@@ -117,7 +117,7 @@ internal sealed partial class TabletScreen
         refreshAt=0;
         if(code>=Submit){
             var op=(Op)(code-Submit);
-            if((op==Op.Renew||op==Op.Evacuate)&&(confirm!=op||Time.unscaledTime>confirmUntil)){
+            if((op==Op.Renew||op==Op.Evacuate||op==Op.RestAtCamp&&!c.RestReady(slot))&&(confirm!=op||Time.unscaledTime>confirmUntil)){
                 confirm=op;confirmUntil=Time.unscaledTime+3;return Op.None;
             }
             confirm=Op.None;return op;
@@ -159,7 +159,7 @@ internal sealed partial class TabletScreen
             float x=17+j*165;
             bool active=selected==j,hover=Touch(x+3,111,164,58,j);
             ink.Tile(x,active?105:112,160,active?67:60,6,hover?Bright:active?Fire:Cream,14);
-            Label(x+13,active?105:113,148,58,j==0?"ДОЛГ":j==1?"МАГАЗИН":"ЖУРНАЛ",active?34:27,Dark,1,true);
+            Label(x+13,active?105:113,148,58,j==0?"КВОТА":j==1?"МАГАЗИН":"ЖУРНАЛ",active?34:27,Dark,1,true);
         }
     }
     public void Render(bool visible,float t,float dt,Contract game,int worker,Texture map,string notice){

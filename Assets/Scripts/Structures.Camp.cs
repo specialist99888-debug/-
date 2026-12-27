@@ -55,13 +55,12 @@ public static partial class Structures
             B(g,-1.49f,4.37f+i*.24f,2.3f,.756f,.041f,.675f,"b1775b");
         B(g,-1.49f,5.4f,2.3f,.885f,.186f,.794f,Iron);
         g.Rod(V(-1.49f,5.49f,2.3f),V(-1.49f,5.99f,2.3f),.2f,.2f,Ink);
-        Window(g,V(-.44f,1.726f,-4.01f),X,2.05f,1.28f,3);
         Window(g,V(2.84f,1.72f,-2.36f),Z,1.71f,1.18f);
         Window(g,V(2.84f,1.72f,2.38f),Z,1.73f,1.18f);
         // The large type and pine emblem are visible from the southern approach.
-        B(g,0,3.164f,-4.139f,4.018f,.816f,.192f,Dark);
-        B(g,0,3.164f,-4.249f,3.914f,.657f,.077f,"e5ac70");
-        Label(g,V(0,3.18f,-4.294f),X,"УЧАСТОК 17",.427f,Ink);
+        B(g,0,3.164f,-4.139f,2.776f,.626f,.192f,Dark);
+        B(g,0,3.164f,-4.249f,2.654f,.554f,.077f,"e5ac70");
+        Label(g,V(0,3.18f,-4.294f),X,"ЦЕХ 17",.336f,Ink);
         // Slanted timber porch.
         for(int i=0;i<6;i++) B(g,3.02f+.344f*i,.158f,0,.324f,.18f,8.44f,Plank(i));
         B(g,4.86f,.112f,0,.146f,.302f,8.474f,Dark);
@@ -71,7 +70,6 @@ public static partial class Structures
         B(g,4.86f,3.066f,0,.251f,.244f,8.961f,Wood);
         for(int i=-1;i<=1;i+=2)
         {
-            if(i<0)continue; // The new canopy now supports this end.
             B(g,4.57f,1.55f,i*3.926f,.207f,3.14f,.225f,Dark);
             B(g,4.69f,1.596f,i*3.926f,.04f,3.032f,.181f,Wood);
             B(g,4.57f,.476f,i*3.926f,.276f,.405f,.285f,Iron);
@@ -88,12 +86,12 @@ public static partial class Structures
         for(int j=0;j<4;j++) B(g,3.031f,1.911f-j*.065f,-1.121f,.01f,.021f,.245f,Ink,Rx(-7));
         Crate(g,V(3.425f,.245f,3.024f),.952f,-3);
         Crate(g,V(3.543f,1.097f,3.086f),.718f,13);
-        LogStack(g,V(-1.976f,.02f,-4.94f),4,.217f,1.65f);
-        Transform cabin=Place(g,parent,"17     Смолопункт",V(-8.57f,0,3));
+        Transform cabin=Place(g,parent,"17     Смолопункт",Contract.Lodge);
         Office(cabin);
+        Solid(cabin,V(.81f,3.42f,0),V(8.13f,.19f,8.48f));
         Solid(cabin,V(3.89f,.041f,0),V(2.071f,.39f,8.43f),"wood");
         Solid(cabin,V(3.48f,1.018f,3.061f),V(1.056f,1.56f,1.062f));
-        Solid(cabin,V(-1.98f,.725f,-4.951f),V(1.732f,1.528f,1.707f));
+        Solid(cabin,V(4.57f,1.566f,-3.926f),V(.245f,3.16f,.245f));
         Solid(cabin,V(4.57f,1.566f,3.926f),V(.245f,3.16f,.245f));
     }
 
@@ -117,7 +115,13 @@ public static partial class Structures
         B(g,2.723f,2.963f,0,.294f,.332f,2.298f,Dark);
         B(g,2.936f,2.921f,0,.121f,.449f,2.327f,Iron);
         Label(g,V(3.017f,2.923f,0),Z,"КОНТОРА",.268f,Hot);
-        Window(g,V(-.446f,1.756f,-3.799f),-X,2.015f,1.245f,3);
+        // The workbench is bolted to the other face of this solid wall.
+        for(int i=0;i<5;i++){
+            float x=-1.5f+.75f*i;
+            B(g,x,1.804f,-3.767f,.68f,.987f,.042f,Dark);
+            B(g,x,1.817f,-3.737f,.58f,.895f,.02f,i%2==0?Cut:White,Rz(i*2-4));
+            for(int j=0;j<5;j++)B(g,x,2.086f-j*.118f,-3.702f,.31f+.069f*(j%3),.028f,.018f,Wood);
+        }
 
         // A stamped wall chart with lakes, surveyed roads, six outposts and red pins.
         var office=new Geo();
@@ -295,7 +299,7 @@ public static partial class Structures
         var yard=new Geo();
         for(int i=-1;i<=1;i+=2)
         {
-            float x=i*6.17f,z=6.93f;
+            float x=i<0?-3.12f:6.17f,z=i<0?8.66f:6.93f;
             yard.Rod(V(x,-.1f,z),V(x,5.635f,z),.17f,.127f,Wood);
             B(yard,x,5.309f,z,1.558f,.158f,.158f,Dark);
             for(int j=-1;j<=1;j+=2)
@@ -308,21 +312,26 @@ public static partial class Structures
             yard.Bar(V(x,3.546f,z),V(x-i*.846f,4.368f,z),.096f,.104f,Dark);
             Lantern(yard,V(x-i*.98f,3.922f,z),1.142f);
         }
-        Wire(yard,V(-6.762f,5.56f,6.926f),V(5.578f,5.56f,6.926f),1.22f);
-        Wire(yard,V(-5.578f,5.544f,6.936f),V(6.766f,5.544f,6.936f),1.72f,.034f);
+        Wire(yard,V(-3.725f,5.56f,8.66f),V(5.578f,5.56f,6.926f),1.22f);
+        Wire(yard,V(-2.515f,5.544f,8.66f),V(6.766f,5.544f,6.936f),1.72f,.034f);
         Wire(yard,V(6.765f,5.531f,6.926f),V(8.67f,8.624f,7.665f),.92f);
-        Wire(yard,V(-5.578f,5.562f,6.926f),V(-6.057f,3.301f,-.636f),1.122f);
+        Wire(yard,V(-3.725f,5.562f,8.66f),V(-6.13f,3.74f,1.93f),1.122f);
         Crate(yard,V(6.41f,0,4.746f),1.128f,9);
         Crate(yard,V(5.217f,0,4.958f),.866f,-17);
         Crate(yard,V(6.446f,1.016f,4.72f),.742f,-7);
         LogStack(yard,V(9.706f,.02f,-7.327f),5,.264f,4.919f,true);
-        LogStack(yard,V(-6.405f,.02f,-7.327f),4,.23f,4.119f);
+        LogStack(yard,V(-8.06f,.02f,-9.641f),4,.23f,4.86f,true);
+        for(int k=-1;k<=1;k+=2){
+            float a=-8.06f+1.482f*k;
+            B(yard,a,.22f,-8.634f,.162f,.48f,.212f,Dark);
+            B(yard,a,.374f,-8.634f,.188f,.105f,.232f,Gold);
+        }
         for(int i=-1;i<=1;i+=2)
             B(yard,9.662f,.483f,-7.327f+i*1.397f,4.829f,1.058f,.167f,Dark);
         var t=Place(yard,parent,"Кабели и склад",Vector3.zero);
-        for(int i=-1;i<=1;i+=2) Solid(t,V(i*6.17f,2.746f,6.933f),V(.282f,5.59f,.282f));
+        for(int i=-1;i<=1;i+=2) Solid(t,V(i<0?-3.12f:6.17f,2.746f,i<0?8.66f:6.933f),V(.282f,5.59f,.282f));
         Solid(t,V(5.808f,.82f,4.856f),V(2.26f,1.776f,1.277f));
         Solid(t,V(9.527f,1.011f,-7.327f),V(5.016f,2.091f,2.949f));
-        Solid(t,V(-6.405f,.767f,-7.327f),V(1.918f,1.777f,4.226f));
+        Solid(t,V(-8.06f,.716f,-9.641f),V(4.94f,1.425f,1.853f));
     }
 }

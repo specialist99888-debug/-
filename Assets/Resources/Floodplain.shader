@@ -38,39 +38,43 @@ Shader "Pine/Floodplain"
    // trees and figures. Reflection rays leaving the viewport blend into the
    // horizon. The water has its own analytic sky at grazing angles.
    float3 mirrorAt(float3 p,float3 direction,float3 background,float distance,float rough){
-       [branch] if(_WaterCapture<.5||distance>82.||direction.y<.002)return background;
-       float stepSize=.46+distance*.013;
-       float along=.18,prev=.13;
-       float2 result=0;
-       float confidence=0.;
-       [loop] for(int stepIndex=0;stepIndex<15;stepIndex++){
-           along+=stepSize;
-           float3 probe=p+direction*along;
-           float2 uv=projectToScreen(probe);
-           if(any(uv<=.003)||any(uv>=.997))break;
-           float target=-TransformWorldToView(probe).z;
-           float closest=LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
-           if(closest<target&&closest>1.){
-               [unroll] for(int refine=0;refine<3;refine++){
-                   float mid=(prev+along)*.5;
-                   float3 pt=p+direction*mid;
-                   float2 sub=projectToScreen(pt);
-                   float wall=LinearEyeDepth(SampleSceneDepth(sub),_ZBufferParams);
-                   if(wall< -TransformWorldToView(pt).z)along=mid;else prev=mid;
+       float3 reflectedColour=background;
+       [branch] if(_WaterCapture>=.5&&distance<=82.&&direction.y>=.002){
+           float stepSize=.46+distance*.013;
+           float along=.18,prev=.13;
+           float2 result=0;
+           float confidence=0.;
+           [loop] for(int stepIndex=0;stepIndex<15;stepIndex++){
+               along+=stepSize;
+               float3 probe=p+direction*along;
+               float2 uv=projectToScreen(probe);
+               if(any(uv<=.003)||any(uv>=.997))break;
+               float target=-TransformWorldToView(probe).z;
+               float closest=LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);
+               if(closest<target&&closest>1.){
+                   [unroll] for(int refine=0;refine<3;refine++){
+                       float mid=(prev+along)*.5;
+                       float3 pt=p+direction*mid;
+                       float2 sub=projectToScreen(pt);
+                       float wall=LinearEyeDepth(SampleSceneDepth(sub),_ZBufferParams);
+                       if(wall< -TransformWorldToView(pt).z)along=mid;else prev=mid;
+                   }
+                   float3 reflected=p+direction*along;
+                   result=projectToScreen(reflected);
+                   float behind=-TransformWorldToView(reflected).z-LinearEyeDepth(SampleSceneDepth(result),_ZBufferParams);
+                   float2 border=min(result,1.-result);
+                   confidence=smoothstep(.001,.08,min(border.x,border.y))*(1.-smoothstep(.42+stepSize*.4,3.+stepSize,behind));
+                   confidence*=1.-smoothstep(39.,82.,distance);
+                   break;
                }
-               float3 reflected=p+direction*along;
-               result=projectToScreen(reflected);
-               float behind=-TransformWorldToView(reflected).z-LinearEyeDepth(SampleSceneDepth(result),_ZBufferParams);
-               float2 border=min(result,1.-result);
-               confidence=smoothstep(.001,.08,min(border.x,border.y))*(1.-smoothstep(.42+stepSize*.4,3.+stepSize,behind));
-               confidence*=1.-smoothstep(39.,82.,distance);
-               break;
+               prev=along;stepSize*=1.24;
            }
-           prev=along;stepSize*=1.24;
+           if(confidence>=.005){
+               float3 sampleColour=sqrt(saturate(SampleSceneColor(result)));
+               reflectedColour=lerp(background,sampleColour,confidence*(1.-rough));
+           }
        }
-       if(confidence<.005)return background;
-       float3 sampleColour=sqrt(saturate(SampleSceneColor(result)));
-       return lerp(background,sampleColour,confidence*(1.-rough));
+       return reflectedColour;
    }
    float4 frag(Surface i):SV_Target{
        float2 uv=GetNormalizedScreenSpaceUV(i.p);
@@ -95,8 +99,11 @@ Shader "Pine/Floodplain"
        if(dist<37.){
            float3 wake=0;
            if(_Rain>.01){
-               wake=rainCircle(at,t,1.56)+rainCircle(at+.37,t*.9,2.33)*.57;
-               wake*=exposed(w)*_Rain*(1.-smoothstep(10.,28.,dist));
+               // Offset two scales so small raindrops do not form the same
+               // repeated bright discs as footsteps or a shot in the water.
+               float2 drops=at+(crossWave-.5)*.136;
+               wake=rainCircle(drops,t,2.48)*.53+rainCircle(drops+.37,t*.93,3.54)*.27;
+               wake*=exposed(w)*_Rain*(.61+.74*shortWave.b)*(1.-smoothstep(7.,20.,dist));
            }
            [unroll] for(int j=0;j<10;j++){
                float4 mark=_Ripples[j];
@@ -137,9 +144,12 @@ Shader "Pine/Floodplain"
        float reflectivity=lerp(.27,.86,fresnel)-peat*.071;
        float3 col=lerp(bottom,mirror*float3(.86,.95,1.04),reflectivity);
        // Strings of foam follow the actual bathymetry instead of the tile grid.
-       float shoreline=depth+.047*(longWave.g-.48)+.018*wave;
-       float edge=1.-smoothstep(.003,.056,abs(shoreline-.054));
-       float filament=smoothstep(.35,.68,shortWave.b)*edge;
+       float shoreline=depth+.031*(longWave.g-.48)+.013*wave+.012*(shortWave.g-.5);
+       float fringe=1.-smoothstep(.0,.012,abs(shoreline-.019));
+       float edge=1.-smoothstep(.0,.021,abs(shoreline-.051-.011*bob));
+       float filament=(fringe*.69+edge*.52)*smoothstep(.32,.68,shortWave.b+.12*wave);
+       // The bed is visible between transient foam threads along the shore.
+       col=lerp(bottom,col,lerp(.42,1.,smoothstep(.0,.053,depth)));
        float crest=smoothstep(.76,.985,wave)*smoothstep(.42,.66,longWave.r)*smoothstep(.51,.68,shortWave.g);
        col+=float3(.29,.375,.327)*(filament*.84+crest*.48)*day*(1.-.46*peat);
        col+=circles*float3(.12,.18,.19)*(.32+.68*day);
@@ -155,7 +165,7 @@ Shader "Pine/Floodplain"
            float streak=pow(alignment,118.)*factor*(.54+.81*shortWave.g);
            col+=hue*(streak+.09*factor*factor+filament*.28*factor);
        }
-       col=lerp(col,_Mist*.94,1.-exp2(-pow(dist*(.019+.019*_Night)*(1.+_Haze*.34),1.72)));
+       col=lerp(col,_Mist*.94,1.-exp2(-pow(abs(dist*(.019+.019*_Night)*(1.+_Haze*.34)),1.72)));
        col=max(0.,min(col,1.04));
        return float4(col*col,1);
    }

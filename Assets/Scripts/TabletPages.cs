@@ -33,12 +33,12 @@ internal sealed partial class TabletScreen
         Label(273,317,201,60,Cash(c.cash),40,Cream,2,true);
         if(c.paid>=c.target){
             ink.Tile(21,400,494,99,9,Dark);
-            Label(28,404,480,45,"ДОЛГ ПОГАШЕН",35,Cool,1,true);
-            Label(28,451,480,38,c.CanBoard?"Бригада допущена к вылету":"Запустите объекты    "+c.Completed+" / "+c.RequiredSites,21,Cream,1);
+            Label(28,404,480,45,"КВОТА ВЫПОЛНЕНА",35,Cool,1,true);
+            Label(28,451,480,38,c.Landed?"Новая квота после отлёта":"Следующая квота   "+Cash(c.Quota(c.cycle+1))+" кр.",21,Cream,1);
         }else{Pay(18,Op.Pay100,100);Pay(273,Op.Pay500,500);}
         int all=c.Payment(Op.Deposit,p);
         if(all>0)Chip(19,518,499,36,"ВНЕСТИ ВСЁ    /    "+Cash(all)+" КР.",Act(Op.Deposit),false,true,18);
-        else Label(17,515,503,40,!Contract.InCamp(p)?"Для расчёта вернитесь на базу":c.paid>=c.target?"Груз можно продать через вкладку «Груз»":"Принесите ресурсы в лагерь для оплаты",17,Cream,1);
+        else Label(17,515,503,40,!Contract.InCamp(p)?"Для расчёта вернитесь на базу":c.paid>=c.target?"Продайте лишний груз во вкладке «Груз»":"Принесите ресурсы в лагерь для оплаты",17,Cream,1);
     }
     void Pack(){
         Label(21,176,302,51,"РЮКЗАК   "+p.cargo+" / "+p.Capacity,30,Cream,0,true);
@@ -75,9 +75,9 @@ internal sealed partial class TabletScreen
         Chip(23,376,490,51,c.orderClaimed?"ЗАКАЗ ЗАКРЫТ":"ПРЕМИЯ    +"+c.Premium+" КР.   И БИНТ",Act(Op.Claim),ready,ready,24);
         Label(26,443,481,33,c.day==3?"ПЛАН К ВЫЛЕТУ":"ПЛАН К РАССВЕТУ",22,Hot,0,true);
         Label(230,440,280,38,c.paid+" / "+c.AuditGoal+" КР.",23,c.paid>=c.AuditGoal?Cool:Cream,2,true);
-        Label(26,479,486,36,c.day==3?"Закройте долг и запустите объекты    "+c.Completed+" / "+c.RequiredSites:
-            "Успеете — деталь и бинт. Недостача — штраф "+c.LateFee+" кр.",17,Cream);
-        Label(26,518,486,30,"Заказов сдано   "+c.orders+"     Штрафы   "+c.fines+" кр.",16,Muted);
+        Label(26,479,486,36,c.day==3?"Последняя смена. Сдайте квоту до отлёта.":
+            "Успеете к рассвету — получите деталь и бинт.",17,Cream);
+        Label(26,518,486,30,"Заказов сдано   "+c.orders+"     Квота "+c.cycle+"   /   "+Cash(c.target)+" кр.",16,Muted);
     }
     void Shop(){
         bool onboard=shelf>=3;
@@ -110,11 +110,23 @@ internal sealed partial class TabletScreen
     void Flight(){
         Photo(portrait,18,187,172,121);
         Label(204,182,311,42,"МИРА   /   ПИЛОТ",26,Cream,0,true);
-        Label(204,224,309,42,c.state==Contract.Result.Evacuation?c.Landed?"До отлёта   "+Timer():"Иду на посадку":"Прилечу на четвёртое утро",18,Hot);
-        Label(204,263,309,43,"Объекты  "+c.Completed+" / "+c.RequiredSites+"     Долг  "+(c.target-c.paid),17,c.CanBoard?Cool:Muted);
-        Label(20,315,495,38,"СЛЕДУЮЩИЙ КОНТРАКТ    /    "+c.Quota(c.cycle+1)+" КР.",23,Cream,0,true);
-        Label(20,354,495,28,"3 дня     Объекты "+Mathf.Min(5,3+c.cycle/2)+"     Премия за рейс  "+c.NextBonus+" кр.",16,Muted);
+        Label(204,224,309,42,c.state==Contract.Result.Evacuation?c.Landed?"До отлёта   "+Timer():"Иду на посадку":"Осталось смен    "+c.DaysLeft+" из 3",18,Hot);
+        Label(204,263,309,43,c.CanBoard?"Квота "+c.cycle+" принята":"До квоты  "+Cash(c.Shortfall)+" кр.",17,c.CanBoard?Cool:Muted);
+        Label(20,315,495,38, "СЛЕДУЮЩАЯ КВОТА    /    "+c.Quota(c.cycle+1)+" КР.",23,Cream,0,true);
+        Label(20,354,495,28,"3 смены     Премия за новый рейс  "+c.NextBonus+" кр.",16,Muted);
         Label(20,383,495,30,"Сохранятся касса, снаряжение и оборона базы.",16,Muted);
+        if(c.state==Contract.Result.Live){
+            bool ready=c.RestReady(slot),confirming=confirm==Op.RestAtCamp&&Time.unscaledTime<confirmUntil;
+            string button=ready?"ОТМЕНИТЬ ГОЛОС":confirming?"ПОДТВЕРДИТЬ":"ДОЖДАТЬСЯ СУМЕРЕК";
+            Chip(18,427,500,56,button+"   "+c.RestVotes+" / "+c.Alive,Act(Op.RestAtCamp),ready||confirming,c.CanRest(p)||ready,21);
+            string info=c.night?"До рассвета   "+Timer():c.time<30?"Можно отдохнуть через "+Mathf.CeilToInt(30-c.time)+" с":
+                c.time>=Contract.Dusk-60?"Скоро стемнеет":!Contract.InCamp(p)?"Вернитесь в лагерь для отдыха":
+                !c.SafeToRest?"Сначала избавьтесь от угрозы и освободите руки":
+                "Всем нужно проголосовать на базе"+(c.restWindow>0?" за "+Mathf.CeilToInt(c.restWindow)+" с":"");
+            Label(18,489,500,32,info,16,Hot,1);
+            Label(18,521,500,31,"Рейс после ночи "+(3*c.cycle)+"     /     Пропускается только день",16,Muted,1);
+            return;
+        }
         for(int i=0;i<2;i++){
             var choice=i==0?Contract.Vote.Extract:Contract.Vote.Renew;
             var op=i==0?Op.Evacuate:Op.Renew;
@@ -123,9 +135,9 @@ internal sealed partial class TabletScreen
             Chip(18+255*i,428,244,61,label+"    "+c.Votes(choice)+"/"+c.Majority,Act(op),voted,c.ReadyToVote&&(i==0||c.cycle<Contract.FinalTier),23);
         }
         string call=!c.Landed?"Рейс после ночи "+(3*c.cycle)+"     Трап к югу от базы":!c.CanBoard?
-            "Закройте долг и выполните план объектов":!c.Signed?"Один из голосующих должен быть у трапа":"Нужно большинство живых. При ничьей — вылет.";
+            "Сдайте квоту на базе до отлёта":!c.Signed?"Один из голосующих должен быть у трапа":"Без большинства за вылет игра продолжится.";
         Label(18,496,500,32,call,16,Hot,1);
-        Label(18,526,500,30,"Уходите из леса с грузом. Вне базы он пропадёт.",15,Muted,1);
+        Label(18,526,500,30,"При продлении оставленный в лесу груз пропадёт.",15,Muted,1);
     }
     void Journal(Texture map){
         Chip(18,566,116,43,"ОБЪЕКТЫ",2,page==Page.Log);
@@ -169,7 +181,7 @@ internal sealed partial class TabletScreen
                 Label(22,385,492,37,"[6] Ключ     [J] Читать записи",18,Muted,1);
             }
         }else{
-            Label(21,179,496,42,"ОБЪЕКТЫ   "+c.Completed+" / "+c.RequiredSites+"     ПО 200 КР.",24,Hot,0,true);
+            Label(21,179,496,42,"ОБЪЕКТЫ   "+c.Completed+" / 6     ПО 200 КР.",24,Hot,0,true);
             for(int j=0;j<6;j++){
                 int y=226+j*55;int phase=c.stations[j];
                 ink.Tile(18,y,500,51,6,phase==2?Dark:Soot);

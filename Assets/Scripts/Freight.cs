@@ -110,7 +110,7 @@ public sealed partial class Contract
         }else{
             int deduction=Math.Min(m.Price,Math.Max(0,target-paid)),change=m.Price-deduction;
             paid+=deduction;cash+=change;receipts+=change;
-            News("Груз принят   /   В счёт долга "+deduction+" кр."+(change>0?"     В кассу "+change+" кр.":""),"sale");
+            News("Груз принят   /   В квоту "+deduction+" кр."+(change>0?"     В кассу "+change+" кр.":""),"sale");
         }
     }
     bool HandleLoad(int id,Op op){

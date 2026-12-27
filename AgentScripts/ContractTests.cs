@@ -100,6 +100,7 @@ public static class ContractTests
             Stations();
             Wipe();
             Settlement();
+            RollingQuotas();
             return $"PASS {checks} checks, {field.nodes.Count} deposits. Solo, six crew, harvest, power, " +
                 "supplies, rescue, contest, armour, flash, guns and reloads, all six jobs, defeat and evacuation.";
         }
@@ -596,7 +597,7 @@ public static class ContractTests
             Check(game.Price(3)==440&&game.Price(0)==60,"stacked night and station prices");
             float fuel=game.fuel;
             Tick(20);
-            Check(Close(fuel-game.fuel,.17f),"dam halves generator fuel burn");
+            Check(!game.lampOn&&Close(fuel-game.fuel,.248f*.5f),"dam halves generator fuel burn");
             game.bear=V.forward*10;
             game.face=V.back;
             Aim(Op.Flash);
@@ -624,6 +625,73 @@ public static class ContractTests
             Check(player.Dead&&game.state==Result.Wiped,"dawn must not rescue a wiped crew");
         }
 
+        void RollingQuotas()
+        {
+            Start(2);
+            Check(Contract.Dusk==840&&Contract.Length==1080,"fourteen minutes of daylight, four of night");
+            Check(game.target==2550&&game.Quota(2)==3260&&game.Quota(3)>game.Quota(2),"increasing two-worker targets");
+            int previous=0;
+            for(int tier=1;tier<=Contract.FinalTier;tier++){
+                int next=game.Quota(tier);
+                if(next<=previous)throw new Exception("quota overflow at "+tier);
+                previous=next;
+            }
+            Check(previous==game.Quota(Contract.FinalTier+1),"last tier has no arithmetic wraparound");
+            Act(Op.RestAtCamp);
+            Check(game.RestVotes==0,"cannot skip the briefing");
+            game.time=42;
+            void Vote(int id){
+                if(id==0)Act(Op.RestAtCamp);
+                else game.ReadInput(id,Contract.Command(0,0,0,0,false,-1,Op.RestAtCamp));
+            }
+            Vote(0);
+            Check(game.RestReady(0)&&game.RestVotes==1&&game.time==42,"one player cannot advance the day");
+            var remote=new Contract(field,new CharacterController[Contract.Limit]);
+            using(var r=new System.IO.BinaryReader(new System.IO.MemoryStream(game.Snapshot()))){
+                r.ReadByte();remote.ReadSnapshot(r);
+            }
+            Check(remote.RestReady(0)&&!remote.RestReady(1)&&remote.restWindow==60,"ready state over the wire");
+            Vote(0);
+            Check(game.RestVotes==0&&game.restWindow==0,"withdraw readiness");
+            Vote(0);
+            Place(V.forward*30);
+            Vote(1);
+            Check(game.RestVotes==1&&!game.RestReady(0)&&game.time==42,"departure cancels stale vote in same tick");
+            game.restWindow=.02f;Tick(1);
+            Check(game.RestVotes==0,"vote timeout");
+            Place(Contract.Spawn(0));
+            Vote(0);Vote(1);
+            Check(game.RestVotes==0&&game.time==Contract.Dusk-38&&!game.night,"unanimous rest keeps twilight");
+            Vote(1);
+            Check(game.RestVotes==0,"no second skip");
+            Dusk();Vote(1);Vote(0);
+            Check(game.night&&game.hunting&&game.RestVotes==0,"cannot skip a hunt");
+            int due=game.target;
+            Dawn();Dawn();
+            Check(game.day==3&&game.DaysLeft==1&&game.target==due&&game.Shortfall==due,"no fines or objective locks");
+            Dawn();
+            Check(game.DaysLeft==0&&game.live&&game.Completed==0,"final collection window after day three");
+            player.load[1]=1;player.haul=due+125;player.cargo=1;
+            Act(Op.Deposit);
+            Check(game.paid==due&&game.receipts==125&&game.cash==215,"surplus backs next quota");
+            player.longGun=true;game.gates[1]=2;
+            game.time=Contract.Boarding-.01f;
+            int bonus=game.SigningBonus;
+            Tick(1);
+            Check(game.cycle==2&&game.ShiftNumber==4&&game.DaysLeft==3&&game.target==3260&&game.paid==0,"paid quota auto-renews without any vote or jobs");
+            Check(game.cash==215+bonus&&game.receipts==125&&player.longGun&&game.gates[1]==2,"money, purchase and defenses carried once");
+            Act(Op.Deposit);
+            Check(game.paid==125&&game.receipts==0&&game.cash==90+bonus,"advance cannot be recycled");
+            game.day=3;
+            Dawn();game.time=Contract.Boarding-.01f;Tick(1);
+            Check(game.state==Result.Defaulted&&game.cycle==2,"missed second quota closes the run");
+            Start();
+            Check(game.target==1900&&game.Quota(2)==2460&&game.Quota(3)==3190,"solo curve");
+            game.day=3;game.paid=game.target;Dawn();game.time=Contract.Landing;
+            Place(Contract.Pier);Act(Op.Renew);
+            Check(game.cycle==2&&game.cash==280,"early signature receives the arrival premium once");
+        }
+
         void Settlement()
         {
             Start();
@@ -636,7 +704,7 @@ public static class ContractTests
             game.receipts=game.cash=game.target-game.paid+45;
             Act(Op.Deposit);
             Act(Op.Deposit);
-            Check(game.paid==game.target&&game.cash==45&&!game.CanBoard,"no overpayment or debt-only escape");
+            Check(game.paid==game.target&&game.cash==45&&game.CanBoard&&!game.ReadyToVote,"no overpayment or voting before landing");
             Activate(1);
             Activate(4);
             Place(Contract.Dock);
@@ -644,10 +712,9 @@ public static class ContractTests
             Check(game.day==3&&game.state==Result.Evacuation&&game.live,"freighter after third night");
             Place(Contract.Pier);
             Tick(110);
-            Act(Op.Evacuate);
-            Check(game.state==Result.Evacuation&&!game.CanBoard&&game.Completed==2,"paid crew needs a third site");
+            Check(game.state==Result.Evacuation&&game.ReadyToVote&&game.Completed==2,"quota alone allows departure");
             Activate(5);
-            Check(game.CanBoard&&game.Completed==3,"any three sites and paid quota");
+            Check(game.CanBoard&&game.Completed==3,"bonus sites keep the paid quota");
             Act(Op.Evacuate);
             Check(game.state==Result.Evacuation,"no extraction away from the pier");
             Place(Contract.Pier);

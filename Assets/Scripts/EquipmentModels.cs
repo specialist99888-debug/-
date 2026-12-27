@@ -6,16 +6,18 @@ using static ShiftArt;
 // Geometry is shared by the first-person rig and the smaller models in the crew's hands.
 // For the firearms the receiver's centre is the origin and the bore is parallel to +Z.
 // For the hand tools the palm is at the origin and the tool's shaft runs along +Y.
-internal static class EquipmentModels
+internal static partial class EquipmentModels
 {
-    internal const int Count = 8;
+    internal const int Count = Contract.ToolCount;
     internal static readonly string[] Names = {
         "Топор", "Прожектор", "Дробовик", "Винтовка",
-        "Смолосборник", "Разводной ключ", "Кирка", "Пробоотборник"
+        "Смолосборник", "Разводной ключ", "Кирка", "Пробоотборник",
+        "Детектор", "Ракетница", "Индукционная дубинка"
     };
     internal static readonly V[] Tips = {
         V.zero, V.zero, new V(0,.036f,.501f), new V(0,.025f,.883f),
-        new V(-.187f,.337f,0), new V(-.071f,.357f,0), new V(-.313f,.246f,0), new V(-.037f,.415f,0)
+        new V(-.187f,.337f,0), new V(-.071f,.357f,0), new V(-.313f,.246f,0), new V(-.037f,.415f,0),
+        new V(0,.378f,0),new V(0,.056f,.225f),new V(0,.392f,0)
     };
     const string Steel="605d67", Edge="bcb7b4", Cold="848895", Black="272533", Dark="414453",
         Brass="e0a143", Copper="a55528", Oak="8c4726", Grain="c07438", Brown="562c22",
@@ -410,6 +412,9 @@ internal static class EquipmentModels
             case 5: Wrench(g,detail); break;
             case 6: Pick(g,detail); break;
             case 7: Sampler(g,detail); break;
+            case Contract.Finder: Detector(g,detail);break;
+            case Contract.Launcher: BeaconPistol(g,detail);break;
+            case Contract.Prod: Baton(g,detail);break;
         }
     }
     internal static Transform ActionPart(Transform parent,int slot)
@@ -435,6 +440,19 @@ internal static class EquipmentModels
                 g.Bar(new V(-.077f,.076f,0),new V(-.037f,.11f,0),.014f,.026f,Black);
                 g.Rod(new V(-.038f,.109f,0),new V(-.022f,.106f,0),.011f,.003f,Steel,6);
                 label="Forceps";break;
+            case Contract.Finder:
+                g.Tri(-X*.004f,X*.004f,Y*.082f,"!ff653b");
+                g.Bar(V.zero,Y*.064f,.003f,.002f,"!ff7c37");
+                label="Стрелка";break;
+            case Contract.Launcher:
+                Hinge(g);label="Откидной ствол";break;
+            case Contract.Prod:
+                V a=new(-.024f,0,0);
+                for(int i=1;i<=5;i++){
+                    V b=new V(-.024f+i*.0096f,i==5?0:i%2==1?.009f:-.006f,.002f);
+                    g.Bar(a,b,.004f,.003f,"!dffff7");a=b;
+                }
+                label="Дуга";break;
             default:return null;
         }
         var part=g.Make(parent,label);
@@ -460,6 +478,19 @@ internal static class EquipmentModels
             case 3:
                 part.localPosition=new V(0,.025f,-.073f-.119f*amount);
                 part.localRotation=Q.Euler(0,0,-64*twist);
+                break;
+            case Contract.Finder:
+                part.localPosition=new V(0,.154f,-.076f);
+                part.localRotation=Q.Euler(0,0,52-104*amount);
+                break;
+            case Contract.Launcher:
+                part.localPosition=new V(0,.005f,.08f);
+                part.localRotation=Q.Euler(54*amount,0,0);
+                break;
+            case Contract.Prod:
+                part.localPosition=new V(0,.392f,0);
+                part.localRotation=Q.Euler(twist*217,0,0);
+                if(part.gameObject.activeSelf!=(amount>.42f))part.gameObject.SetActive(amount>.42f);
                 break;
             case 4:part.localPosition=new V(.01f,.307f-.047f*amount,0);break;
             case 5:part.localPosition=X*.027f*amount;break;

@@ -61,6 +61,9 @@ public static class Views {
                 c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*16);
                 c.face=Quaternion.Euler(0,p.yaw,0)*V.back;
                 c.bearFall=0;c.InitHorrors();
+                c.snarl=Opt("snarl");c.snarlReach=Opt("dist",5);
+                c.spotted=Opt("spotted")>0;c.huntingMode=(Contract.HuntingMode)(int)Opt("hunt",2);
+                ((PineAudio)typeof(Shift).GetField("sound",Hidden).GetValue(shift)).Startles=Opt("calm")==0;
                 c.threat=(Contract.Threat)(int)Opt("threat");
                 c.brace=Opt("brace");c.impactTime=Opt("impact");c.waveRadius=Opt("radius");
                 c.dayVisit=Opt("visit");c.rushing=Opt("rush")>0;c.stun=Opt("stun");
@@ -90,7 +93,11 @@ public static class Views {
                     }
                 }
                 p.task=-1;p.reload=0;p.tube=6;p.ammo=(int)Opt("ammo",12);p.mag=5;p.rounds=15;
-                p.cycling=false;p.cool=0;
+                p.cycling=p.device=false;p.cool=0;
+                p.baton=p.launcher=true;p.rockets=3;p.coils=4;
+                if(Opt("device",-1)>=0){
+                    p.device=true;p.cool=(p.tool==Contract.Launcher?Contract.FlareCycle:p.tool==Contract.Prod?Contract.ProdCycle:Contract.PulseCycle)-Opt("device");
+                }
                 if(F(13)>0)p.reload=F(13);
                 if(Opt("load",-1)>=0){
                     p.reloadStart=(int)Opt("before",0);p.reloadCount=(int)Opt("count",p.MagSize-p.reloadStart);
@@ -121,6 +128,17 @@ public static class Views {
                         }
                     }
                 }
+                Array.Clear(c.stars,0,c.stars.Length);Array.Clear(c.beacons,0,c.beacons.Length);
+                var heading=Quaternion.Euler(0,p.yaw,0);
+                if(Opt("anomaly")>0){
+                    float distance=Opt("anomaly");
+                    point=District.Ground(c.Anomaly-heading*V.forward*distance)+V.up*.04f;
+                    body.enabled=false;p.p=point;body.transform.position=p.p;body.enabled=true;
+                    c.map.PhysicsNear(c.crew);Physics.SyncTransforms();
+                }
+                if(Opt("mark")>0)c.beacons[0]=new Contract.Mark{at=District.Ground(point+heading*new V(-1.3f,0,Opt("mark"))),seconds=124};
+                if(Opt("star")>0)c.stars[0]=new Contract.FireStar{start=point+V.up*1.6f,
+                    end=District.Ground(point+heading*new V(1.34f,0,Opt("star")))+V.up*.09f,age=Opt("flight",4),flight=.41f};
                 c.freight.Place((int)Opt("day",1));
                 if(c.crew[1]!=null)c.Remove(1);
                 int lift=(int)Opt("haul");

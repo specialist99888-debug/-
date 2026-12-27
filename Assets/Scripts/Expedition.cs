@@ -4,10 +4,10 @@ using V=UnityEngine.Vector3;
 public sealed partial class Contract
 {
     public const float Boarding=210;
-    public const int Required=3;
+    public const int DaysPerQuota=3;
     public readonly byte[] stations=new byte[6];
     public int Completed {get{int n=0;foreach(int i in stations)if(i>=2)n++;return n;}}
-    public bool CanBoard=>paid>=target&&Completed>=RequiredSites;
+    public bool CanBoard=>target>0&&paid>=target;
     public static readonly string[,] Jobs={
         {"Сменить предохранитель","Запустить дисковую пилу"},
         {"Подключить батарею","Включить фонари причала"},
@@ -26,7 +26,8 @@ public sealed partial class Contract
         V d=ConsolePos(site)-p.p;
         return d.sqrMagnitude<3.3f*3.3f&&Mathf.Abs(d.y)<1.9f?site:-1;
     }
-    public bool CanUse(Crew p,int tool)=>tool>=0&&tool<8&&(tool==2?p.shellGun:tool==3?p.longGun:true);
+    public bool CanUse(Crew p,int tool)=>p!=null&&tool>=0&&tool<ToolCount&&(tool switch {
+        2=>p.shellGun,3=>p.longGun,Launcher=>p.launcher,Prod=>p.baton,_=>true});
     // The first 12 task ids after harvest are infrastructure. The rest are field lockers.
     public int FirstLocker=>hits.Length+stations.Length*2;
     public ushort looted;

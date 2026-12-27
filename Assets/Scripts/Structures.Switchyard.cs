@@ -89,8 +89,8 @@ public static partial class Structures
             battery.Rod(-Y*.141f,Y*.141f,.321f,.321f,"!b6fff1",10);
             strobes[i]=Place(battery,root,"Кольцо света",post);
         }
-        Wire(g,V(-3.468f,3.552f,3.784f),V(3.606f,3.68f,3.794f),.73f,.052f);
-        Wire(g,V(-3.431f,3.533f,3.816f),V(3.641f,3.68f,3.834f),.422f,.039f);
+        Wire(g,V(-5.99f,3.743f,1.946f),V(3.606f,3.68f,3.794f),.73f,.052f);
+        Wire(g,V(-6.03f,3.733f,1.957f),V(3.641f,3.68f,3.834f),.422f,.039f);
         Wire(g,V(6.371f,3.731f,3.576f),V(6.77f,5.507f,6.91f),.371f,.058f);
         g.Make(root,"Портал и погрузочная полоса");
     }

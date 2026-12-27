@@ -31,9 +31,9 @@ public sealed partial class Shift
             case 4:Cover(0,2,29.03f,33.092f,7);break;
             case -1:
                 if(Contract.Flat(eyePos)<46){
-                    Cover(-8.57f,3,6.4f,8.8f,5.14f);
-                    Cover(-4.68f,3,2.52f,8.53f,3.43f);
-                    Cover(-3.705f,1.635f,4.52f,7.07f,3.755f);
+                    Cover(Contract.Lodge.x,Contract.Lodge.z,6.4f,8.8f,5.14f);
+                    Cover(Contract.Lodge.x+3.89f,Contract.Lodge.z,2.52f,8.53f,3.43f);
+                    Cover(Contract.Bench.x,.155f,5.39f,4.53f,3.755f);
                     Cover(4.755f,1.2f,6.41f,6.21f,3.755f);
                     if(ship&&ship.gameObject.activeSelf)Cover(0,-23,8,11,ship.position.y+7);
                 }

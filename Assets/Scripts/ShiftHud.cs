@@ -33,6 +33,17 @@ public sealed partial class Shift
             Line(x-13,y+15,31,9,-51,metal);
             RectFill(x-3,y-17,20,19,metal,6);RectFill(x+4,y-18,9,11,Ink,2);
             RectFill(x-15,y+10,5,5,Ink,3);
+        } else if(slot==Contract.Finder){
+            RectFill(x-13,y-14,26,26,Gold,4);RectFill(x-10,y-11,20,13,Ink,2);
+            Line(x-1,y,9,2,-63,Teal);Line(x-8,y+7,11,3,0,Teal);Line(x+9,y-20,13,4,90,metal);
+            Line(x,y+12,7,9,90,metal);
+        } else if(slot==Contract.Launcher){
+            Line(x-15,y,33,13,-21,Coral);Line(x-13,y,18,10,102,metal);Line(x+9,y-9,8,15,-21,Gold);
+            Line(x-5,y+5,9,3,-21,Dim);
+        } else if(slot==Contract.Prod){
+            Line(x-13,y+15,31,9,-50,metal);Line(x-13,y+15,12,10,-50,Gold);
+            Line(x+3,y-10,9,4,-50,Teal);Line(x+9,y-5,9,4,-50,Teal);
+            Line(x+7,y-17,9,2,34,Teal);
         } else {
             Line(x-12,y+18,36,7,-54,Gold);Line(x-14,y-20,21,7,24,metal);Line(x+4,y-12,21,7,55,metal);
         }
@@ -56,6 +67,7 @@ public sealed partial class Shift
     static readonly string[] directions={"С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"};
     void Hud()
     {
+        if(me.panel!=Contract.PanelKind.None&&!me.Dead){PanelHud();return;}
         if(Input.GetKey(KeyCode.J)){Notes();return;}
         if(Input.GetKey(KeyCode.M)){Journal();return;}
         float mx=W/2,my=H/2;
@@ -118,7 +130,7 @@ public sealed partial class Shift
             if(camp&&!depart&&game.time<54){
                 float xr=W-322;
                 RectFill(xr,123,300,59,Panel,7);
-                Label(xr+15,124,270,29,"ГРУЗ 17    /    "+parcel.Price+" кр. в счёт долга",16,Coral);
+                Label(xr+15,124,270,29,"ГРУЗ 17    /    "+parcel.Price+" кр. в квоту",16,Coral);
                 Label(xr+15,150,270,28,"TAB   "+parcel.Sector+"     Z   сигнал",15,Snow);
             }
         }
@@ -129,13 +141,13 @@ public sealed partial class Shift
         if(quiet){
             bool here=post>=0;
             float right=W-322;
-            if(here||camp||depart||game.day==1&&game.time<22){
+            if(here||camp||depart||game.day==1&&game.time<32||game.restWindow>0){
                 RectFill(right,20,300,here||camp?97:67,Panel,7);
-                Label(right+15,22,270,31,here?District.Names[post]:"Долг   "+(game.target-game.paid)+"     /     Касса   "+game.cash,18,Snow);
+                Label(right+15,22,270,31,here?District.Names[post]:"Квота "+game.cycle+"    "+game.paid+" / "+game.target,18,Snow);
                 Label(right+15,51,270,30,here?game.stations[post]==2?"Линия запущена":Contract.Jobs[post,game.stations[post]]:
-                    "Объекты  "+game.Completed+" / "+game.RequiredSites+"       TAB   Планшет",16,Gold);
-                if(camp)Label(right+15,80,270,28,game.day==1&&game.time<22&&me.cargo==0&&game.paid==0?
-                    "Первая смола    /    за северными воротами":"B  Верстак       TAB  Планшет",16,Dim);
+                    depart?game.CanBoard?"Квота принята     TAB   Рейс 17":"Не хватает "+game.Shortfall+" кр.    TAB":"Смена "+game.day+" из 3      Касса "+game.cash+" кр.",16,Gold);
+                if(camp&&!here)Label(right+15,80,270,28,game.restWindow>0?"Сумерки   "+game.RestVotes+"/"+game.Alive+"     TAB  Рейс 17":game.day==1&&game.time<22&&me.cargo==0&&game.paid==0?
+                    "Первая смола    /    за северными воротами":"B   Верстак       TAB   Планшет",16,Dim);
                 if(here){
                     int jobId=game.Extra(post,me);
                     string jobText=jobId>=0?(jobId==0&&game.sawTime>0?"Пила   "+Clock(game.sawTime):Contract.MachineNames[jobId]):
@@ -177,6 +189,8 @@ public sealed partial class Shift
             extra="G   Вернуть на место     "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м";
         }
         else if(who>=0)hint="E     Поднять  "+game.crew[who].name;
+        else if(game.NearCache(me))hint="E     Забрать груз из тайника";
+        else if(game.PanelAt(me)==Contract.PanelKind.Pressure)hint="E     Подключиться к капсуле";
         else if(game.AtCounter(me)){
             int offerIndex=Structures.DisplayOffer(eye.transform.position,eye.transform.forward);
             hint=offerIndex<0?"E     Мира    /    Открыть витрину":
@@ -218,6 +232,15 @@ public sealed partial class Shift
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел")):
             (me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона");
         else if((me.tool==2||me.tool==3)&&me.Loaded==0)hint=me.Stock==0?"Патроны закончились":"R    Перезарядить";
+        if(quiet&&!me.Dead&&!carrying){
+            var device=game.PanelAt(me);
+            if(device==Contract.PanelKind.Power)extra="I     Восстановить питание вручную";
+            if(device==Contract.PanelKind.Radio){
+                if(hint=="")hint="Приёмник   /   Волна пропавшей смены";
+                extra="I     Настроить частоту тайника";
+            }
+            if(me.tool==Contract.Finder||me.phase>0)DetectorHud();
+        }
         if(carrying&&!game.InReceiving&&quiet){
             float bx=W-387;
             RectFill(bx,132,365,61,Panel,6);
@@ -240,21 +263,25 @@ public sealed partial class Shift
         Label(43,H-126,105,30,"ЗДОРОВЬЕ",15,Snow);Meter(148,H-116,150,12,me.hp*.01f,Coral);
         Label(43,H-96,105,30,"СИЛЫ",15,Snow);Meter(148,H-86,150,12,me.stamina*.01f,Green);
         Label(43,H-66,110,30,"F   ФОНАРЬ",15,me.Lamp?Gold:Snow);Meter(148,H-56,150,12,me.charge*.01f,Gold);
-        float start=W-490;
-        RectFill(start,H-150,464,45,Panel,6);
+        float spacing=Mathf.Min(59,(W-378)/Contract.ToolCount);
+        float start=W-Contract.ToolCount*spacing-19;
+        RectFill(start,H-150,W-start-26,45,Panel,6);
         Label(start+12,H-150,164,45,"Груз  "+me.cargo+"/"+me.Capacity+"     "+me.haul+" кр.",17,Snow);
         string tool=ResinField.Gear[me.tool];
         if(game.Hands(local).Manual)tool=carrying?"Груз 17":game.courier==local?"Батарея":"Руки";
         else if(me.tool==2||me.tool==3)tool+="   "+me.Loaded+"/"+(me.Stock-me.Loaded);
-        Label(start+175,H-150,201,45,tool,17,Gold,2);
-        Label(start+377,H-150,75,45,"X  ×"+me.flashes,18,me.flashes>0?Gold:Coral,2);
-        for(int i=0;i<8;i++){
-            float x=start+i*59,y=H-98;
+        else if(me.tool==Contract.Launcher)tool+="   ×"+me.rockets;
+        else if(me.tool==Contract.Prod)tool+="   ×"+me.coils;
+        Label(start+164,H-150,187,45,tool,17,Gold,2);
+        if(spacing>=50)Label(start+357,H-150,W-start-489,45,me.armor>0?"Броня  ×"+me.armor:me.banks>0?"L  ×"+me.banks:me.beacons>0?"K  ×"+me.beacons:"",16,Teal,1);
+        Label(W-114,H-150,75,45,"X  ×"+me.flashes,18,me.flashes>0?Gold:Coral,2);
+        for(int i=0;i<Contract.ToolCount;i++){
+            float x=start+i*spacing+(spacing-59)*.5f,y=H-98;
             bool available=game.CanUse(me,i),selected=!carrying&&me.tool==i;
             RectFill(x,y,52,73,selected?Gold:Panel,7);RectFill(x+2,y+2,48,69,Ink,6);
             if(available)Icon(x+26,y+28,i,true);
             else {RectFill(x+18,y+13,16,19,Dim,8);RectFill(x+21,y+16,10,13,Ink,4);RectFill(x+14,y+23,24,16,Dim,2);}
-            Label(x+1,y+47,50,24,(i+1).ToString(),15,selected?Gold:Snow,1);
+            Label(x+1,y+47,50,24,Contract.Key(i),15,selected?Gold:Snow,1);
         }
         }
         if(hitMarker>0&&!me.Dead){

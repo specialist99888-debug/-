@@ -122,11 +122,12 @@ public sealed class Geo
             V(at+turn*(model.pos[i]*scale),turn*model.norm[i],model.col[i]);
         for(int i=0;i<model.idx.Count;i++)idx.Add(begin+model.idx[i]);
     }
-    public void Collider(Transform parent){
-        if(Empty)return;
-        var mesh=new Mesh{name="Рельеф и стволы",indexFormat=pos.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
+    public MeshCollider Collider(Transform parent,string label){
+        if(Empty)return null;
+        var mesh=new Mesh{name=label,indexFormat=pos.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
         mesh.SetVertices(pos);mesh.SetTriangles(idx,0);
-        parent.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
+        MeshCollider c=parent.gameObject.AddComponent<MeshCollider>();
+        c.sharedMesh=mesh;return c;
     }
     public Transform Make(Transform parent,string name)
     {

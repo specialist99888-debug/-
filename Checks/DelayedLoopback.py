@@ -1,6 +1,7 @@
 """Two local players only. Delay and drop UDP on the game's own test sockets."""
 from collections import Counter
 import heapq
+import os
 import random
 import select
 import socket
@@ -19,8 +20,11 @@ pending = []
 start = time.monotonic()
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
     sock.bind((local, 0))
-    with open(sys.argv[5], "x", encoding="ascii") as output:
+    # The existence of this flag is the reader's ready signal. Publish
+    # only a complete file, even when the OS preempts us after open().
+    with open(sys.argv[5]+".pending", "x", encoding="ascii") as output:
         output.write(str(sock.getsockname()[1]))
+    os.rename(sys.argv[5]+".pending", sys.argv[5])
     while time.monotonic()-start < 118:
         now = time.monotonic()
         while pending and pending[0][0] <= now:

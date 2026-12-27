@@ -7,7 +7,7 @@ public static partial class Structures
     // The full width centre aisle stays open for six players.
     static void Chandlery(Transform hold){
         var g=new Geo();
-        const float floor=3.204f,z=-2.514f;
+        const float z=-2.514f;
         const string brass="d68b3d",ivory="ecce91",green="39554f",charcoal="302b33";
         B(g,0,3.682f,-2.253f,5.63f,.945f,.506f,Dark);
         for(int i=-9;i<=9;i++){

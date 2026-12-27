@@ -25,9 +25,11 @@ public sealed partial class Contract
     V lastSeen,intercept;
     string TraceCause=>freight.Holds(prey)?"Гремит груз":crew[prey]?.tar>0?"Запах смолы":ruckus[prey]>4?"Шум в лесу":"Следы бригады";
 
-    void BearNoise(int id,float strength)
+    void BearNoise(int id,float strength,V? source=null)
     {
         if(id<0||id>=Limit||crew[id]==null||state!=Result.Live||gathering)return;
+        LeavePrint(id,source??crew[id].p,14+strength*4.8f,3.8f);
+        if(strength>=11&&hunting&&Flat(crew[id].p-bear)<60)lureTime=0;
         ruckus[id]=Mathf.Min(28,ruckus[id]+strength);
         if(!night&&dayVisit<=0&&time>=28&&warning<=0)
             scent=Mathf.Min(100,scent+strength*.71f);
@@ -78,7 +80,7 @@ public sealed partial class Contract
             }
             return;
         }
-        if(visits>=2||time<nextVisit||time>Dusk-63||departure>0)return;
+        if(visits>=3||time<nextVisit||time>Dusk-63||departure>0)return;
         // A solo worker can spend the first minute finding their feet. Multiple
         // players don't add their individual noise to the passive rate.
         float pressure=0;int selected=nearest;
@@ -102,43 +104,6 @@ public sealed partial class Contract
         visits=0;nextVisit=scent=warning=dayVisit=waveRadius=0;
         System.Array.Clear(ruckus,0,Limit);ClearSpecial();
     }
-    // Hold a target for a few seconds. A worker deliberately making noise or
-    // carrying freight can draw the bear away from a wounded team mate.
-    int Track(int nearest,float dt){
-        decisionTime-=dt;
-        if(crew[prey]==null||crew[prey].Dead){decisionTime=0;prey=nearest;}
-        if(decisionTime>0||rushing||windup>0||brace>0||breach>0||feint>0)return prey;
-        decisionTime=2.6f;
-        int choice=nearest;float best=float.MaxValue;
-        for(int i=0;i<Limit;i++){
-            var p=crew[i];if(p==null||p.Dead)continue;
-            float d=Flat(p.p-bear);
-            float cost=d-Mathf.Min(15,p.tar*5)-ruckus[i]*.65f-(freight.Holds(i)?12:0)
-                -(i==prey?3:0)+(powered&&Flat(p.p)<11?5:0);
-            if(d<6)cost-=18;
-            if(cost<best){best=cost;choice=i;}
-        }
-        if(choice!=prey){trailLost=0;lastSeen=crew[choice].p;}
-        return choice;
-    }
-    bool SearchTrail(Crew victim,float distance,float dt){
-        // Keep raiding the camp. Outside it, breaking line of sight can shake
-        // off a daytime pursuit if the worker avoids noise and valuable cargo.
-        if(distance<7||Flat(victim.p)<20||victim.tar>0||freight.Holds(prey)||ruckus[prey]>0||
-            victim.sprint&&victim.speed>.5f||victim.Lamp||Visible(AtEyes(victim),Heart)){
-            lastSeen=victim.p;trailLost=0;return false;
-        }
-        trailLost+=dt;
-        if(trailLost<1.6f)return false;
-        float search=trailLost-1.6f;
-        if(search>7&&dayVisit>0){dayVisit=Mathf.Min(dayVisit,.12f);return true;}
-        if(search>6&&night){trailLost=0;return false;}
-        V target=lastSeen+Quaternion.Euler(0,75*search*shoulder,0)*V.forward*Mathf.Max(0,search-1);
-        if(Flat(target-bear)>2.3f)Stride(FlatDir(target-bear),5.6f,dt);
-        else Turn(FlatDir(target-bear),dt);
-        return true;
-    }
-
     // Each wave front can cross a worker once. The hit test follows the floor,
     // including the upper face of wooden piers, instead of raw terrain height.
     bool GroundedDuringWave(int i){
@@ -200,7 +165,7 @@ public sealed partial class Contract
         brace=AttackDuration;
         specialDelay=(night?13.9f:16.5f)+specials%3*1.04f;
         nextCharge=brace+3.45f;
-        stalk=skirt=0;
+        stalk=0;ResetPath();
         Tell(-1,"",howl?"growl":"stride");
         return true;
     }
@@ -212,10 +177,10 @@ public sealed partial class Contract
         feint=Mathf.Max(0,feint-dt);
         if(distance<7||distance>30){feint=0;return false;}
         if(feint>0){
-            Stride(FlatDir(intercept-bear),8.65f,dt,true);
+            WalkTo(intercept,8.65f,dt,true);
             Turn(p.p-bear,dt);return true;
         }
-        skirt=0;
+        ResetPath();
         V travel=Quaternion.Euler(0,p.yaw,0)*V.ClampMagnitude(new V(p.strafe,0,p.move),1);
         V drop=p.p+travel*(p.sprint?3.7f:2);
         if(Visible(AtEyes(p),Heart)){StartRush(FlatDir(drop-bear),Flat(drop-bear));return true;}
@@ -223,20 +188,22 @@ public sealed partial class Contract
     }
     void StartRush(V dir,float distance){
         rushing=true;crouch=.93f;runLeft=(distance+4)/16.4f;
-        nextCharge=14;skirt=0;face=dir;Tell(-1,"","roar");
+        nextCharge=14;ResetPath();face=dir;Tell(-1,"","roar");
     }
     void WriteThreat(BinaryWriter w){
         w.Write(warning);w.Write(dayVisit);w.Write((byte)threat);w.Write(brace);w.Write(impactTime);
         w.Write(waveRadius);if(waveRadius>0)Write(w,waveOrigin);
-        w.Write(crouch);
+        w.Write(crouch);w.Write((byte)huntingMode);w.Write(spotted);w.Write(snarl);if(snarl>0)w.Write(snarlReach);
     }
     void ReadThreat(BinaryReader r){
         warning=r.ReadSingle();dayVisit=r.ReadSingle();threat=(Threat)r.ReadByte();brace=r.ReadSingle();
         impactTime=r.ReadSingle();waveRadius=r.ReadSingle();waveOrigin=waveRadius>0?Read(r):V.zero;
-        crouch=r.ReadSingle();
+        crouch=r.ReadSingle();huntingMode=(HuntingMode)r.ReadByte();spotted=r.ReadBoolean();
+        snarl=r.ReadSingle();snarlReach=snarl>0?r.ReadSingle():0;
         if(!(warning>=0&&warning<=TrailWarning&&dayVisit>=0&&dayVisit<=60&&threat<=Threat.Howl&&
             brace>=0&&brace<=AttackDuration&&impactTime>=0&&impactTime<=.86f&&waveRadius>=0&&
-            waveRadius<=WaveEnd&&waveOrigin.sqrMagnitude<3500000&&crouch>=0&&crouch<=1))
+            waveRadius<=WaveEnd&&waveOrigin.sqrMagnitude<3500000&&crouch>=0&&crouch<=1&&huntingMode<=HuntingMode.Siege&&
+            snarl>=0&&snarl<=SnapDuration&&snarlReach>=0&&snarlReach<=7.7f))
             throw new InvalidDataException("Состояние охоты вне диапазона");
     }
 }

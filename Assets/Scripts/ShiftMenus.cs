@@ -115,9 +115,14 @@ public sealed partial class Shift
             Label(x,y,590,60,net?.Opening==true?"Устанавливаем прямую связь…":"Поиск бригады…",27,Snow);if(Btn(x,y+92,360,57,"Отменить"))Home();return;
         }
         {
-            Label(x,y-8,612,38,"Три смены. Запустите три объекта и погасите долг.",21,Snow);
+            Label(x,y-8,612,38,"Три смены на квоту. Сколько выдержит ваша бригада?",21,Snow);
             y+=61;
-            if(Btn(x,y,412,62,"Начать смену",true,"СОЛО"))StartContract(0);
+            if(soloSlot?.Tier>0){
+                y-=20;
+                if(Btn(x,y,412,54,"Продолжить",true,"КВОТА "+soloSlot.Tier)){StartContract(0,true);return;}
+                y+=64;
+            }
+            if(Btn(x,y,412,62,"Начать смену",!(soloSlot?.Tier>0),"СОЛО")){StartContract(0);return;}
             if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";ResinNet.RefreshAddresses();Show(ScreenMode.Connect);}
             if(Btn(x,y+150,412,62,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
             if(Btn(x,y+225,412,55,"Выход"))ExitGame();
@@ -158,7 +163,7 @@ public sealed partial class Shift
     }
     void PauseMenu()
     {
-        float size=net==null?634:805;
+        float size=net==null?687:846;
         float x=(W-520)/2,y=(H-size)/2;
         Shade(x,y,520,size);
         x+=40;
@@ -174,10 +179,13 @@ public sealed partial class Shift
             else Label(x,y+345,440,48,net.ThroughRelay?"Сервер   /   Ретранслятор":net.Online?"Интернет   /   Прямое соединение":"LAN   /   Прямое соединение",19,LatencyColor(net.Measured?(int)net.Ping:0));
             VoiceButton(x,y+410,440,48);y+=147;
         }
+        if(Btn(x,y+332,440,45,"Скримеры",false,sound.Startles?"ВКЛ":"ВЫКЛ"))
+            sound.Startles=!sound.Startles;
+        y+=47;
         if(Btn(x,y+356,440,58,"Продолжить",true,"ESC")){Save();Show(ScreenMode.Play);}
         if(Btn(x,y+430,440,58,"Инструктаж")){beforeHelp=ScreenMode.Pause;Show(ScreenMode.Guide);}
         if(Btn(x,y+518,440,58,net!=null&&net.IsHost?"Закрыть сервер":"Завершить смену")){Save();Home();}
-        Label(x,y+580,445,34,client?"Смена продолжится без вас.":"При выходе текущий контракт закончится.",16,Dim);
+        Label(x,y+580,445,34,client?"Смена продолжится без вас.":activeSlot!=null?"Продолжить можно с начала квоты "+game.cycle+".":"Первая запись после выполнения квоты.",16,Dim);
     }
     void Guide()
     {
@@ -187,15 +195,15 @@ public sealed partial class Shift
         Label(x,y+73,950,77,"ПАМЯТКА БРИГАДЕ",57,Snow,0,true);
         string[] titles={"01    ВЫЛАЗКА","02    КАССА","03    ОБОРОНА","04    ЭВАКУАЦИЯ"};
         string[] lines={"Карта M поможет найти объекты. На каждом два щита.\nНачните с ключа [6], в лаборатории возьмите пробник [8].",
-            "Для каждого ресурса свой инструмент. Стойте и держите E.\nНа базе откройте TAB. Сдайте груз или погасите долг.",
+            "Для каждого ресурса свой инструмент. Стойте и держите E.\nНа базе откройте TAB. Внесите выручку в квоту.",
             "Ночью смола вдвое дороже. Хозяин ломает ворота и дизель.\nПоставьте ворота [B]. H — бинты. T — вызов после настройки.",
-            "После третьей ночи придёт борт. У южного трапа нажмите E.\nГолосуйте за вылет или новый контракт. Мира ждёт наверху."};
+            "После третьей ночи придёт борт. У южного трапа нажмите E.\nСдали квоту — игра продолжится. Улететь можно по голосованию."};
         for(int i=0;i<4;i++){
             float v=y+165+i*110;
             Label(x,v,602,28,titles[i],19,Gold);
             Label(x,v+32,610,64,lines[i],18,Snow);
         }
-        string[] keys={"WASD","Shift","Пробел","E","ЛКМ","ПКМ","F","X","1–8","R","Q","TAB","Esc"};
+        string[] keys={"WASD","Shift","Пробел","E","ЛКМ","ПКМ","F","X","1–0   Y","R","Q","TAB","Esc"};
         string[] defs={"Движение","Бег","Прыжок","Работа / помощь / торговля","Удар / выстрел","Прицел [4] / вспышка","Налобный фонарь","Быстрая вспышка","Снаряжение","Перезарядка / сеть","Пеленг лагеря","Планшет","Меню"};
         for(int i=0;i<keys.Length;i++){
             float v=y+164+i*38;
@@ -204,9 +212,9 @@ public sealed partial class Shift
             Label(x+733,v,245,30,defs[i],17,Snow);
         }
         Label(x+312,y+612,313,31,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
-        Label(x+312,y+645,313,31,"V  Голос   C  Рация   Z  Сбор",16,Teal);
+        Label(x+312,y+645,313,31,"V  Голос   C  Рация   I  Приборы",16,Teal);
         Label(x+630,y+612,355,31,"Ящик 17    /    E  Нести    G  Поставить",16,Gold);
-        Label(x+630,y+645,355,31,"В лагере    /    E  В счёт долга    R  Вскрыть",16,Teal);
+        Label(x+630,y+645,355,31,"В лагере    /    E  В квоту    R  Вскрыть",16,Teal);
         if(Btn(x,y+621,285,53,"Назад",true,"ESC"))Show(beforeHelp);
     }
     void Outcome()
@@ -216,8 +224,8 @@ public sealed partial class Shift
         bool success=game.state==End.Escaped;
         Brand(x,y+41);
         Label(x,y+87,630,74,success?"КОНТРАКТ ЗАКРЫТ":game.state==End.Wiped?"БРИГАДА ПОГИБЛА":"РЕЙС УШЁЛ",61,success?Gold:Coral,0,true);
-        Label(x,y+172,630,85,success?"Вся бригада вернулась домой.\nСтоимость обратного билета удержана из зарплаты.":game.state==End.Wiped?"Лес забрал последнего рабочего.\nПопробуйте поставить прожектор и взять дробовик.":"Время посадки истекло. Закройте долг, запустите объекты\nи проголосуйте за рейс у трапа.",21,Snow);
-        Label(x,y+272,630,46,"Смена "+game.ShiftNumber+"    /    Погашено "+game.paid+" из "+game.target+"    /    Трофеи "+(game.previousKills+game.kills),21,Gold);
+        Label(x,y+172,630,85,success?"Вся бригада вернулась домой.\nСтоимость обратного билета удержана из зарплаты.":game.state==End.Wiped?"Лес забрал последнего рабочего.\nПопробуйте поставить прожектор и взять дробовик.":"До квоты не хватило "+game.Shortfall+" кр.\nВ следующий раз сдайте груз через TAB до отлёта.",21,Snow);
+        Label(x,y+272,630,46,"Смена "+game.ShiftNumber+"    /    Квота "+game.cycle+"    /    Сдано "+game.paid+" из "+game.target+"    /    Трофеи "+(game.previousKills+game.kills),21,Gold);
         if(net==null&&Btn(x,y+355,294,57,"Новый контракт",true))StartContract(0);
         if(Btn(x+319,y+355,296,57,"В меню"))Home();
     }

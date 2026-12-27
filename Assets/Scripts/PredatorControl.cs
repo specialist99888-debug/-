@@ -66,7 +66,7 @@ public sealed partial class Contract
     public void Attract(V source,int player)
     {
         if((uint)player>=Limit||crew[player]==null||crew[player].Dead||state!=Result.Live||gathering)return;
-        BearNoise(player,10);
+        BearNoise(player,10,source);
         Horror nearest=null;
         float range=49;
         foreach(var h in horrors)if(h.Active&&Flat(h.pos-source)<range){

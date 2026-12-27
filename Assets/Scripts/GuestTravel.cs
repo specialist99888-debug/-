@@ -33,7 +33,7 @@ public sealed class GuestTravel
     }
     public V Position(Contract game,int slot,CharacterController body,uint frame,float now){
         var p=game.crew[slot];
-        if(!game.live||game.gathering||p.Dead||game.Knocked(slot)||game.Dragged(slot)||game.freight.Holds(slot)){
+        if(!game.live||game.gathering||p.Dead||p.panel!=Contract.PanelKind.None||game.Knocked(slot)||game.Dragged(slot)||game.freight.Holds(slot)){
             if(body.enabled)body.enabled=false;
             // While another simulation drives this body, keep the last button
             // state for rate limiting, but discard all movement for replay.
@@ -81,6 +81,7 @@ public sealed class GuestTravel
         V velocity=Contract.OnFoot(p,axis,input.yaw,sprint,scope);
         velocity=Contract.ThroughWater(position,velocity,water);
         if(game.courier==id)velocity*=.67f;
+        velocity=game.PhaseForce(p,position,velocity);
         if(jump&&p.stamina>10&&(body.isGrounded||Mathf.Abs(fall+2)<.01f))fall=5.6f;
         fall=body.isGrounded&&fall<0?-2:fall-19*dt;
         V move=velocity*dt;
@@ -96,7 +97,7 @@ public sealed partial class Contract
     internal static bool CanSprint(bool wants,Crew p,bool scoped,float depth)=>
         wants&&p.stamina>1&&p.cold<=0&&!scoped&&depth<.28f;
     internal static V OnFoot(Crew p,V axis,float yaw,bool running,bool scope)=>
-        Quaternion.Euler(0,yaw,0)*axis*(running?8.7f:5.25f)*(1-.019f*p.cargo)*(scope?.46f:1f);
+        Quaternion.Euler(0,yaw,0)*axis*(running?8.7f:5.25f)*(p.frame?1:1-.019f*p.cargo)*(scope?.46f:1f);
     internal static V ThroughWater(V at,V velocity,float water)=>
         water>.08f?velocity*(District.Marsh(at)?.53f:Mathf.Lerp(.91f,.49f,water)):velocity;
 }

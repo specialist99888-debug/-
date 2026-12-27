@@ -7,7 +7,8 @@ using Op=Contract.ActionId;
 public sealed partial class Contract
 {
     // Equipment numbers 1 through 8 keep their original bindings.
-    public const int Finder=8,Launcher=9,Prod=10;
+    public const int Finder=8,Launcher=9,Prod=10,ToolCount=11;
+    public static string Key(int tool)=>tool==Launcher?"0":tool==Prod?"Y":(tool+1).ToString();
     public readonly struct Offer {
         public readonly Op sku;
         public readonly int cost;
@@ -122,18 +123,22 @@ public sealed partial class Contract
     }
     static void WriteEquipment(BinaryWriter w,Crew p){
         w.Write((byte)((p.frame?1:0)|(p.lens?2:0)|(p.scanner?4:0)|(p.bits?8:0)|(p.dynamo?16:0)|(p.baton?32:0)|(p.launcher?64:0)));
-        w.Write((byte)(p.beacons*16+p.banks));w.Write((byte)(p.armor*16+p.rockets));w.Write((byte)p.coils);
+        w.Write((byte)(p.beacons*16+p.banks));w.Write((byte)(p.armor*16+p.rockets));w.Write((byte)(p.coils|(p.device&&p.tool>=Finder?32:0)));
     }
     static void ReadEquipment(BinaryReader r,Crew p){
         int bits=r.ReadByte(),charges=r.ReadByte(),ammunition=r.ReadByte();
         p.frame=(bits&1)!=0;p.lens=(bits&2)!=0;p.scanner=(bits&4)!=0;p.bits=(bits&8)!=0;
         p.dynamo=(bits&16)!=0;p.baton=(bits&32)!=0;p.launcher=(bits&64)!=0;
         p.beacons=charges>>4;p.banks=charges&15;p.armor=ammunition>>4;p.rockets=ammunition&15;
-        p.coils=r.ReadByte();
+        int cell=r.ReadByte();p.coils=cell&31;p.device=(cell&32)!=0;
+        if(cell>63||p.device&&p.tool<Finder)throw new InvalidDataException("Прибор");
         if(p.beacons>7||p.banks>4||p.armor>5||p.coils>20||bits>127)throw new InvalidDataException("Снаряжение");
     }
     void BeaconTick(float dt){
-        for(int i=0;i<Limit;i++)if(beacons[i]!=null&&(beacons[i].seconds-=dt)<=0)beacons[i]=null;
+        for(int i=0;i<Limit;i++){
+            if(beacons[i]!=null&&(beacons[i].seconds-=dt)<=0)beacons[i]=null;
+            if(stars[i]!=null){stars[i].age+=dt;if(stars[i].Left<=0)stars[i]=null;}
+        }
     }
     void WriteMarks(BinaryWriter w){
         foreach(var m in beacons){

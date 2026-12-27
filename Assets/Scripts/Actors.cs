@@ -445,7 +445,14 @@ public sealed class WorkerArt
         }
         else
         {
-            bool strike=tool==0||tool==6;
+            if(tool==Contract.Launcher){
+                var pos=new V(.259f,.127f+.092f*work,.435f);
+                held.localRotation=Q.Euler(14-34*work,-12,4);
+                held.localPosition=pos-held.localRotation*new V(0,-.106f,-.041f);
+                Reach(arms[1],pos);
+                EquipmentModels.Articulate(moving[tool],tool,Contract.OpenBreech(actor),0);return;
+            }
+            bool strike=tool==0||tool==6||tool==Contract.Prod;
             float tilt=tool switch { 0=>-5,1=>0,5=>14,6=>-6,7=>32,_=>8 };
             held.localPosition=arms[1].localPosition+arms[1].localRotation*grip;
             held.localRotation=Q.Euler(tilt+(strike?72:31)*work,-11-22*work,

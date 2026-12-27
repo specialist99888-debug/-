@@ -22,6 +22,7 @@ public sealed partial class Contract
         return -1;
     }
     bool Occupied(int gate){
+        if(hunting&&GateAt(bear)==gate&&Mathf.Abs(V.Dot(bear-Gate(gate),Gate(gate).normalized))<1.28f)return true;
         foreach(var p in crew)if(p!=null){
             V q=Quaternion.Euler(0,-90*gate,0)*p.p;
             if(Mathf.Abs(q.z-11.74f)<.94f&&Mathf.Abs(q.x)<4.36f)return true;
@@ -142,35 +143,109 @@ public sealed partial class Contract
         return false;
     }
 
-    // Called by the host during pursuit. Hold the same objective until contact or a retreat.
+    // A gate blocks an animal as well as a worker. An animal charging a
+    // newly built wall still hits it if construction finished before contact.
+    int flankingGate=-1,patrolSide=-1;
+    float routeHold,patrolTime,quietTime,nextProbe;
+    void ResetPerimeter(){
+        flankingGate=patrolSide=-1;routeHold=patrolTime=quietTime=nextProbe=0;
+    }
+    bool Sealed(int i)=>gates[i]>0&&!open[i];
+    int NearestWall()=> (Mathf.RoundToInt(Mathf.Atan2(bear.x,bear.z)*Mathf.Rad2Deg/90)+4)%4;
+    static float SquareRange(V p)=>Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z));
+    static V Outside(int i,float extra=4.2f)=>Gate(i)*(1+extra/11.74f);
+
+    // Check an adjoining doorway only after learning the ordinary approach
+    // is defended. Commit to one side long enough to actually get there.
+    bool FlankDefendedGate(ref V destination,float dt,int n){
+        if(flankingGate<0&&nextProbe<=0&&Sealed(n)&&!traps[n]&&gates[n]==3&&
+            (day>1||cycle>1||escapes>1)&&Flat(bear)>17.2f&&breach==0){
+            nextProbe=28;
+            for(int j=0;j<2;j++){
+                int k=(n+4+(j==0?shoulder:-shoulder))%4;
+                // The west workshop only leaves a person-sized opening.
+                if(k==3||Sealed(k))continue;
+                flankingGate=k;routeHold=9;break;
+            }
+        }
+        if(flankingGate<0)return false;
+        int side=flankingGate;
+        routeHold-=dt;
+        if(routeHold<=0||Flat(bear-Outside(side))<2.1f||Sealed(side)||SquareRange(bear)<11){
+            flankingGate=-1;return false;
+        }
+        assault=-1;breach=0;
+        huntingMode=HuntingMode.Circling;
+        destination=Outside(side);return true;
+    }
+
+    // A lost trail leads to a slow inspection of exits, with occasional
+    // silent pauses. Only seeing or hearing a worker can restart pursuit.
+    void Patrol(float dt){
+        if(patrolSide<0){patrolSide=NearestWall();patrolTime=6;}
+        V aim=SquareRange(bear)<11?Gate(patrolSide)*.67f:Outside(patrolSide,5.4f);
+        patrolTime-=dt;
+        if(quietTime>0){
+            quietTime-=dt;
+            huntingMode=HuntingMode.Listening;
+            Turn(-bear,dt*.48f);
+            if(quietTime<=0){
+                patrolSide=(patrolSide+4+shoulder)%4;patrolTime=7;
+            }
+            return;
+        }
+        if(Flat(aim-bear)<1.9f||patrolTime<=0||stoppedAtCover){
+            quietTime=1.6f+.42f*((patrolSide+day)%4);
+            ResetPath();return;
+        }
+        huntingMode=HuntingMode.Circling;
+        WalkTo(aim,6.6f,dt);
+    }
+
+    // The host chooses between raiding the diesel and pursuing exposed prey.
+    // The approach is different from the object struck: no aiming for a point
+    // inside a building and no striking the motor through the back wall.
     bool Siege(ref V destination,float dt)
     {
-        if(!night||time<Dusk+2||raidDelay>0||Flat(destination)>18||Flat(bear)>46||windup>0){
-            assault=-1;breach=0;return false;
+        if(!night||time<Dusk+2||raidDelay>0||Flat(destination)>18||Flat(bear)>46||windup>0||
+            spotted&&breach<=0&&(!InCamp(crew[prey])||Flat(destination-bear)<9.2f&&CanStrike(crew[prey]))){
+            assault=-1;breach=0;flankingGate=-1;return false;
         }
-        // The crew can close a gate while the bear is heading for the generator.
         if(assault<0||assault==4){
-            int n=(Mathf.RoundToInt(Mathf.Atan2(bear.x,bear.z)*Mathf.Rad2Deg/90)+4)%4;
-            if(Mathf.Max(Mathf.Abs(bear.x),Mathf.Abs(bear.z))>=11.74f&&(traps[n]||gates[n]>0&&!open[n])){
+            int n=NearestWall();
+            if(SquareRange(bear)>=11.74f&&FlankDefendedGate(ref destination,dt,n))return true;
+            if(SquareRange(bear)>=11.74f&&(traps[n]||Sealed(n))){
                 assault=n;breach=0;
             }else if(assault<0){
-                if(broken||Flat(destination-bear)<=6.2f)return false;
+                if(broken||Flat(destination-bear)<=6.2f&&spotted)return false;
                 assault=4;
             }
         }
         int side=assault;
-        destination=side<4?Gate(side):Engine;
-        float range=Flat(bear-destination);
-        // Keep closing on an armed wire until the bear crosses its lane.
-        if(side<4&&traps[side]){breach=0;return true;}
-        if(side<4&&(open[side]||gates[side]==0)){assault=-1;breach=0;return false;}
-        if(range>6.1f){breach=0;return true;}
+        huntingMode=HuntingMode.Siege;
+        V strike=side<4?Gate(side):Engine;
+        if(side<4){
+            destination=Outside(side,3.35f);
+            if(traps[side]){breach=0;return true;}
+            if(!Sealed(side)){assault=-1;breach=0;return false;}
+            V axis=strike.normalized;
+            float lateral=Mathf.Abs(V.Dot(bear,V.Cross(V.up,axis)));
+            if(Flat(bear-strike)>6.1f||lateral>4f){breach=0;return true;}
+        }else{
+            bool south=bear.z< -1.96f&&bear.x>.38f;
+            destination=south?new V(3,0,-3.68f):new V(-.46f,0,2.1f);
+            if(Flat(bear-strike)>6.1f||Flat(bear-destination)>2.1f||AcrossClosedGate(bear,strike)){
+                breach=0;return true;
+            }
+        }
+        destination=strike;
         if(breach<=0){breach=1.94f;Tell(-1,"","roar");return true;}
         breach=Mathf.Max(0,breach-dt);
         if(breach>0)return true;
         if(side<4){
             gates[side]--;ruin[side]=gates[side]==0;
             News(Sides[side]+(ruin[side]?"   /   Прорыв":"   /   Створки трещат"),"crash");
+            if(ruin[side]&&SnapAt(Flat(strike-bear)+.75f))Tell(-1,"","maul");
             raidDelay=ruin[side]?8:1.75f;
         }else{
             broken=true;News("Генератор разбит","poweroff");raidDelay=19;

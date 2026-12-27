@@ -37,15 +37,15 @@ public static class KitTests
         Require(shift.eye.GetUniversalAdditionalCameraData().stopNaN,"Invalid HDR value guard");
         shift.StartContract(0);var c=shift.game;var p=c.crew[0];
         art.root.gameObject.SetActive(true);
-        for(int slot=0;slot<8;slot++){
+        for(int slot=0;slot<Contract.ToolCount;slot++){
             art.Pose(.3f,0,slot,0,false,p);
-            for(int i=0;i<8;i++)Require(art.Showing(i)==(i==slot)&&tools[i].gameObject.activeSelf==(i==slot),"Change slot "+slot);
+            for(int i=0;i<Contract.ToolCount;i++)Require(art.Showing(i)==(i==slot)&&tools[i].gameObject.activeSelf==(i==slot),"Change slot "+slot);
             for(int j=0;j<9;j++){
                 art.Pose(.3f+j*.14f,.8f,slot,j/8f,false,p);
                 Require(hands[slot].parent==tools[slot]&&hands[slot].gameObject.activeInHierarchy&&!palm.gameObject.activeSelf,"Duplicate holding hand");
                 Require(arm.gameObject.activeSelf&&V.Distance(arm.TransformPoint(V.forward),tools[slot].TransformPoint(sockets[slot]))<.00015f,"Separated sleeve socket");
             }
-            if(slot>=1&&slot<=3){
+            if(slot>=1&&slot<=3||slot==Contract.Launcher){
                 for(int k=0;k<8;k++){
                     typeof(HandArt).GetField("swap",Hidden).SetValue(art,0f);
                     art.Pose(.3f+k,.8f,slot,0,false,p);
@@ -81,6 +81,6 @@ public static class KitTests
             }
         }
         shift.StartContract(0);
-        return $"PASS {checks} checks. Protected {meshes.Length} view model renderers, 8 tools, 18 free-hand actions. {hits} contacts within {worst:0.000} degrees.";
+        return $"PASS {checks} checks. Protected {meshes.Length} view model renderers, {Contract.ToolCount} tools, 18 free-hand actions. {hits} contacts within {worst:0.000} degrees.";
     }
 }

@@ -146,7 +146,7 @@ public static class MonsterTests
             game.Lure(worker.p+V.forward*14,0);Tick(100);
             Check(worker.hp==100,"radio distracts charging animal");
             Start(0,"Дозорный");game.FlashHorrors(worker);
-            Check(game.Danger(worker).Contains("оглушила"),"flash stun");
+            Check(game.Danger(worker).Contains("оглушил"),"flash stun");
             worker.yaw=180;Tick(150);
             Check(worker.hp==100&&game.Danger(worker)=="","flash gives escape window");
             Start(0,"Дозорный");

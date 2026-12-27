@@ -86,6 +86,13 @@ public sealed partial class Shift
             RectFill(dx-18,dy-18,36,36,Ink,18);RectFill(dx-14,dy-14,28,28,tint,14);
             Label(dx-15,dy-15,30,30,i==-1?"Б":(i+1).ToString(),17,Ink,1);
         }
+        bool cache=game.cacheKnown&&!game.cacheTaken;
+        if(cache){
+            float dx=x+Chart*.5f+game.Cache.x*Chart/(2*District.Limit);
+            float dy=y+Chart*.5f-game.Cache.z*Chart/(2*District.Limit);
+            RectFill(dx-10,dy-10,20,20,Ink,5);RectFill(dx-7,dy-7,14,14,Teal,3);
+            RectFill(dx-3,dy-3,6,6,Ink,2);
+        }
         var parcel=game.freight;
         if(parcel.Available){
             V at=Contract.Manifest.DropSite(parcel.day);
@@ -98,9 +105,9 @@ public sealed partial class Shift
             Label(x,y+608,603,32,"Сброс   /   "+parcel.Sector+"     "+parcel.Price+" кр. или припасы",17,Coral);
         }else Label(x,y+608,603,32,parcel.status==Contract.Shipment.Credit?"Груз принят компанией":"Пломба вскрыта. Припасы на складе",17,Green);
         Label(x,y+642,630,30,"Б   Лагерь     Q   Пеленг базы     Z   Сбор бригады и поиск груза в 140 м",16,Dim);
-        Label(x,y+671,604,24,me.callDelay>0?"Рация   /   Повтор через "+Mathf.CeilToInt(me.callDelay)+" с":"Сигнал стоит 4% заряда. Напарники видят место вызова 8 секунд.",15,Teal);
+        Label(x,y+671,604,24,cache?CacheReading():me.callDelay>0?"Рация   /   Повтор через "+Mathf.CeilToInt(me.callDelay)+" с":"Сигнал стоит 4% заряда. Напарники видят место вызова 8 секунд.",15,Teal);
         float right=x+632;
-        Label(right,top+18,505,40,"ЗАПУСТИТЬ ОБЪЕКТЫ     "+game.Completed+" / "+game.RequiredSites,23,game.Completed>=game.RequiredSites?Green:Gold);
+        Label(right,top+18,505,40,"ПРЕМИАЛЬНЫЕ ОБЪЕКТЫ     "+game.Completed+" / 6",23,game.Completed==6?Green:Gold);
         Label(right,top+59,519,31,"На каждом два щита. Завершите оба этапа за 200 кр.",17,Snow);
         for(int i=0;i<6;i++){
             int state=game.stations[i];

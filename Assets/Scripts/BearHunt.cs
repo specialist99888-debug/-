@@ -8,10 +8,10 @@ public sealed partial class Contract
     public bool rushing;
     public bool BearVisible=>hunting||departure>0||bearFall>0;
     public V Heart=>bear+V.up*(rushing?3.15f:4.74f)+face*(rushing?2.16f:1.14f);
-    float crouch,runLeft,nextCharge,nextFlank,skirt,stalled;
+    float crouch,runLeft,nextCharge,nextFlank;
     bool onWatch;
     int shoulder,wayOut=-1;
-    V around,anchor,exit;
+    V exit;
     void CancelCharge(){
         crouch=runLeft=windup=breach=0;
         assault=-1;rushing=false;ClearSpecial();
@@ -38,20 +38,18 @@ public sealed partial class Contract
         lastSeen=crew[prey].p;
         bear=FindEntry(crew[prey],scout);
         face=FlatDir(lastSeen-bear);shoulder=(day+visits)%2==1?1:-1;
-        CancelCharge();onWatch=true;
-        stun=scorch=ward=wound=withdraw=skirt=stalled=departure=bearPace=bearFall=waveRadius=trailLost=0;
+        CancelCharge();PickUpTrail();onWatch=true;snarl=nextSnarl=0;
+        stun=scorch=ward=wound=withdraw=departure=bearPace=bearFall=waveRadius=trailLost=0;
         specialDelay=scout?7.4f:10.1f;specials=escapes=0;lastWasHowl=false;decisionTime=3;
-        rest=3;stalk=scout?2.45f:4.4f;nextFlank=24;nextCharge=5.1f;anchor=bear;
+        rest=3;stalk=scout?2.45f:4.4f;nextFlank=24;nextCharge=5.1f;ResetPath();
         News(scout?"Хозяин на следу   /   Ослепите его или спрячьтесь":"Хозяин вышел на охоту   /   Смола ×2","roar");
     }
     bool Expose(){
         if(!CanBlind)return false;
-        CancelCharge();
+        CancelCharge();snarl=0;
         stun=stations[4]==2?3.7f:2.95f;ward=12.8f;wound=0;windup=0;scorch=0;rest=.8f;
         return true;
     }
-    // The Host steps over low rails and pushes through trees but skirts full-height buildings.
-    readonly Collider[] obstacles=new Collider[32];
     // The departure route normally uses an open gate. If all four are shut
     // the bear bounds over the chosen gate, without breaking the crew's work.
     V Footing(V point){
@@ -63,62 +61,11 @@ public sealed partial class Contract
         }
         return floor;
     }
-    bool BearSpace(V at){
-        int n=Physics.OverlapCapsuleNonAlloc(at+V.up*2.52f,at+V.up*5.45f,1.08f,obstacles,
-            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-        for(int i=0;i<n;i++)if(obstacles[i] is BoxCollider)return false;
-        return true;
-    }
-
-    // Pick a clear arc and hold it for several metres. Alternating clockwise and
-    // counterclockwise at each post used to trap the animal at the lookout.
-    bool Sidestep(V desired,float step,bool stuck){
-        for(int i=0;i<12;i++){
-            int side=(i%2==0?1:-1)*shoulder;
-            float angle=(stuck?68:32)+(i/2)*23;
-            V dir=Quaternion.Euler(0,side*angle,0)*desired;
-            if(!BearSpace(Footing(bear+dir*step))||
-               !BearSpace(Footing(bear+dir*1.4f))||
-               !BearSpace(Footing(bear+dir*2.65f)))continue;
-            shoulder=side;around=dir;skirt=stuck?6.6f:3.4f;
-            return true;
-        }
-        return false;
-    }
-
-    void Turn(V dir,float dt){
-        if(dir.sqrMagnitude<.001f)return;
-        float heading=Mathf.MoveTowardsAngle(Heading(face),Heading(dir),dt*185);
-        face=Quaternion.Euler(0,heading,0)*V.forward;
-    }
-    void Stride(V dir,float speed,float dt,bool backing=false)
-    {
-        if(speed<=0||dir.sqrMagnitude<.0001f)return;
-        float step=speed*dt;
-        if(Flat(bear-anchor)>2.7f){stalled=0;anchor=bear;}
-        else stalled+=dt;
-        bool stuck=stalled>1.85f;
-        V steer=skirt>0?around:dir;
-        V next=Footing(bear+steer*step);
-        if(stuck||!BearSpace(next)){
-            if(stuck){stalled=0;shoulder=-shoulder;}
-            if(Sidestep(dir,step,stuck)){
-                steer=around;
-                next=Footing(bear+steer*step);
-            }else if(BearSpace(bear))return;
-            // A streamed building can materialize around an already moving bear.
-            // In that case walk out, without teleporting in view of a player.
-        }
-        skirt=Mathf.Max(0,skirt-step);
-        if(!backing)Turn(steer,dt);
-        bear=next;bearPace=Mathf.Clamp01(speed/8);
-    }
-
     void LeaveForest(int nearest,float dt){
         if(onWatch){
-            onWatch=false;CancelCharge();stun=withdraw=ward=scorch=skirt=0;
+            onWatch=false;CancelCharge();stun=withdraw=ward=scorch=0;
             if(bossHP<=0)return;
-            departure=12;wayOut=-1;stalled=0;anchor=bear;
+            departure=12;wayOut=-1;ResetPath();
             V away=FlatDir(bear-crew[nearest].p);
             if(away.sqrMagnitude<.01f)away=-face;
             if(Mathf.Max(Mathf.Abs(bear.x),Mathf.Abs(bear.z))<11.74f){
@@ -141,7 +88,7 @@ public sealed partial class Contract
             if(V.Dot(bear-gate,normal)>4.4f)wayOut=-1;
             else target=gate+normal*4.9f;
         }
-        Stride(FlatDir(target-bear),10.5f,dt);
+        WalkTo(target,10.5f,dt);
     }
 
     // A view of the high chest over a barricade isn't enough to land a paw.
@@ -149,16 +96,25 @@ public sealed partial class Contract
         V eyes=AtEyes(p);
         return !AcrossClosedGate(p.p,bear)&&Visible(eyes,bear+V.up*1.52f)&&Visible(eyes,Heart);
     }
+    // A real bite, with a target locked at impact, not a camera or UI effect.
+    public const float SnapDuration=.78f;
+    public float snarl,snarlReach;
+    float nextSnarl;
+    bool SnapAt(float distance){
+        if(nextSnarl>0||distance<3.12f||distance>7.7f)return false;
+        nextSnarl=21f;snarl=SnapDuration;snarlReach=distance;
+        return true;
+    }
     void Maul(int id){
         var victim=crew[id];
         Hurt(victim,36+(day-1)*5);victim.panic=.72f;
-        Tell(id,victim.Dead?"Нужна помощь":"Удар Хозяина","hurt");
+        Tell(id,victim.Dead?"Нужна помощь":"Удар Хозяина",SnapAt(Flat(victim.p-bear))?"maul":"hurt");
     }
     void Rush(float dt){
         if(crouch>0){crouch=Mathf.Max(0,crouch-dt);return;}
         runLeft-=dt;
         V next=District.Ground(bear+face*(16.4f*dt));
-        if(!BearSpace(next)||AcrossClosedGate(bear,next)){
+        if(!ClearRun(bear,next,.025f)||AcrossClosedGate(bear,next)){
             runLeft=0;Tell(-1,"","crash");
             // A dodged rush into solid cover can also crack the armour.
             if(Expose()){Tell(-1,"Хозяин врезался   /   Сердце открыто","snap");return;}
@@ -177,10 +133,13 @@ public sealed partial class Contract
 
     void StepHunt(int nearest,float dt){
         bearPace=0;
+        snarl=Mathf.Max(0,snarl-dt);nextSnarl-=dt;
         if(bearFall>0)bearFall=Mathf.Max(0,bearFall-dt);
         DayTrail(dt,nearest);
         AdvanceWave(dt);
         if(!hunting){LeaveForest(nearest,dt);return;}
+        LeaveTracks(dt);
+        nextProbe-=dt;
         if(specialDelay>0)specialDelay-=dt;
         if(ward>0)ward=Mathf.Max(0,ward-dt);
         if(stun>0){
@@ -196,15 +155,18 @@ public sealed partial class Contract
         }
         if(TripSnare())return;
         rest-=dt;stalk-=dt;nextFlank-=dt;nextCharge-=dt;
+        if(snarl>SnapDuration-.34f)return;
         if(withdraw>0){
             withdraw=Mathf.Max(0,withdraw-dt);
-            Stride(-face,6.4f,dt,true);
+            WalkTo(bear-face*Mathf.Min(withdraw*6.4f+.3f,4.7f),6.4f,dt,true);
             return;
         }
-        prey=Track(nearest,dt);
+        Sense(nearest,dt);
+        huntingMode=spotted?HuntingMode.Pursuit:HuntingMode.Tracking;
         var victim=crew[prey];
         V diff=victim.p-bear;diff.y=0;float distance=diff.magnitude;
         float beam=lampOn&&Flat(bear-new V(4,0,6))<27?1.18f:0;
+        beam+=FireLight();
         foreach(var p in crew)if(p!=null&&p.Lamp){
             var ray=Heart-AtEyes(p);
             if(ray.sqrMagnitude<p.BeamRange*p.BeamRange&&V.Dot(p.Aim,ray.normalized)>.84f&&Visible(AtEyes(p),Heart))beam+=p.tool==1?1.3f:.63f;
@@ -213,7 +175,8 @@ public sealed partial class Contract
         if(scorch>=4&&Expose()){Tell(-1,"Свет прожёг панцирь","flash");return;}
 
         if(lureTime>0&&Flat(decoy-bear)<85){
-            if(Flat(decoy-bear)>4)Stride(FlatDir(decoy-bear),8,dt);
+            huntingMode=HuntingMode.Listening;
+            if(Flat(decoy-bear)>4)WalkTo(decoy,8,dt);
             else Turn(FlatDir(decoy-bear),dt);
             return;
         }
@@ -228,33 +191,36 @@ public sealed partial class Contract
             return;
         }
 
-        if(PickThreat(victim,distance,beam))return;
+        if(spotted&&PickThreat(victim,distance,beam))return;
+        if(!spotted)feint=0;
         if(CutAcross(victim,distance,dt))return;
 
         // A retreat and flank are real movement through the fog, audible from
         // their actual direction. The bait, siege and beam can interrupt them.
-        if(distance<5.55f&&rest<=0&&breach<=0&&CanStrike(victim)){
-            face=diff.sqrMagnitude>.001f?diff.normalized:face;
+        if(spotted&&distance<5.55f&&rest<=0&&breach<=0&&CanStrike(victim)){
+            Turn(diff,dt);
+            if(distance>.72f&&V.Dot(diff.normalized,face)<.79f)return;
             windup=1.27f;Tell(-1,"","roar");return;
         }
-        if(rest>2.6f){Turn(diff,dt);return;}
-        V destination=victim.p;
+        if(rest>2.6f){Turn(lastSeen-bear,dt);return;}
+        V destination=enteringCamp?V.zero:lastSeen;
         if(Siege(ref destination,dt)){
             if(breach>0)Turn(destination-bear,dt);
-            else if(stun<=0&&withdraw<=0)Stride(FlatDir(destination-bear),beam>0&&ward<=0?3.7f:7.8f,dt);
+            else if(stun<=0&&withdraw<=0)WalkTo(destination,beam>0&&ward<=0?3.7f:7.8f,dt);
             return;
         }
-        if(SearchTrail(victim,distance,dt))return;
+        if(!spotted){SearchTrail(dt);return;}
         if(nextFlank<=0&&rest<=0&&beam<=0&&distance>7.5f&&distance<29){
             shoulder=-shoulder;stalk=6.9f;nextFlank=27;nextCharge=8;
         }
         if(stalk>0&&distance>12&&beam<=0){
+            huntingMode=HuntingMode.Circling;
             V side=V.Cross(V.up,diff.normalized)*shoulder;
             V dir=FlatDir(side+diff.normalized*(distance>43?.35f:stalk>3?-1.35f:.06f));
-            Stride(dir,nextFlank>18?5f:8.7f,dt);
+            WalkTo(bear+dir*6,nextFlank>18?5f:8.7f,dt);
             return;
         }
-        if(nextCharge<=0&&rest<=0&&distance>=11&&distance<=24&&beam<=0&&Visible(AtEyes(victim),Heart)){
+        if(nextCharge<=0&&rest<=0&&distance>=11&&distance<=24&&beam<=0&&CanStrike(victim)&&ClearRun(bear,bear+diff.normalized*6)){
             if(escapes>0||specials>0||day==3){
                 shoulder=-shoulder;
                 intercept=bear+V.Cross(V.up,diff.normalized)*(7.8f*shoulder);
@@ -263,9 +229,9 @@ public sealed partial class Contract
             StartRush(diff.normalized,distance);return;
         }
         if(distance<=4.65f&&CanStrike(victim)){Turn(diff,dt);return;}
-        float rate=distance>37?11.2f:4.7f+day*.69f;
+        float rate=distance>37?11.2f:distance>16?7.4f+day*.43f:5.7f+day*.55f;
         if(distance<13&&victim.Near(V.zero,10)&&powered)rate*=.69f;
         if(beam>0)rate*=ward>0?.81f:.38f;
-        Stride(diff.normalized,rate,dt);
+        WalkTo(Lead(distance),rate,dt);
     }
 }

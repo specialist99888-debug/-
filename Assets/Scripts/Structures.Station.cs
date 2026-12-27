@@ -10,8 +10,8 @@ public static partial class Structures
     static readonly Transform[] strobes=new Transform[4],quotaMarks=new Transform[3];
     static void WorkBay(Transform parent,bool power)
     {
-        float a=power?1.83f:-5.68f,b=power?7.68f:-1.73f;
-        float front=-1.52f,back=power?3.92f:4.79f,span=back-front;
+        float a=power?1.83f:Contract.Bench.x-2.40f,b=power?7.68f:Contract.Bench.x+2.4f;
+        float front=power?-1.52f:-1.75f,back=power?3.92f:Contract.Lodge.z-4.1f,span=back-front;
         float w=b-a,x=(a+b)*.5f,z=(front+back)*.5f;
         var g=new Geo();
         string paint=power?Ochre:Red;
@@ -19,6 +19,7 @@ public static partial class Structures
         root.SetParent(parent,false);
         // Sheet joints, a rolled edge and lower cross members on load-bearing timbers.
         B(g,x,3.669f,z,w+.59f,.16f,span+.79f,Felt,Rx(-4));
+        Solid(root,V(x,3.66f,z),V(w+.5f,.16f,span+.64f));
         int n=Mathf.CeilToInt(w/.52f);
         for(int j=0;j<n;j++){
             float delta=(w+.56f)/n,sheet=a-.28f+delta*j;
@@ -30,9 +31,8 @@ public static partial class Structures
             B(g,x,h,front+.16f+i*(span-.32f)/3,w+.44f,.241f,.219f,Wood);
         }
         for(int j=0;j<=1;j++){
-            float sx=j==0?a+.16f:power?b-.16f:b+.056f,side=j==0?1:-1;
+            float sx=j==0?a+.16f:b-.16f,side=j==0?1:-1;
             B(g,sx,3.343f,z,.25f,.244f,span+.83f,Dark,Rx(-4));
-            if(!power&&j==1)B(g,sx,.064f,z,.332f,.121f,span,Dark);
             for(int i=0;i<2;i++){
                 float sz=i==0?front+.21f:back-.21f,dir=i==0?1:-1;
                 float high=(i==0?3.27f:3.58f);
@@ -65,7 +65,7 @@ public static partial class Structures
             Bolt(g,x+i*(plate*.5f-.178f),3.028f,front-.575f);
         }
         // Open edge, ribbed deck and a tapered lip. No invisible steel on the mud lane.
-        float l=power?a:-3.638f;
+        float l=a;
         float width=b-l,c=(l+b)*.5f;
         B(g,c,.048f,z,width,.072f,span,Ink);
         for(int i=0;i<16;i++){
@@ -84,22 +84,44 @@ public static partial class Structures
             B(g,l+(j+.53f)*width/10,.127f,front+.103f,width*.046f,.014f,.175f,Gold,Ry(-18));
         Solid(root,V(c,.045f,z),V(width,.15f,span),power?"metal":"wood");
         // A conduit goes all the way from the header to the local switch.
-        Wire(g,V(a+.18f,3.11f,back-.32f),V(b-.18f,3.11f,back-.32f),.41f,.045f);
+        Wire(g,V(a+.18f,3.51f,back-.32f),V(b-.18f,3.51f,back-.32f),.15f,.045f);
         for(int j=0;j<5;j++){
-            B(g,x+(j-2)*.481f,3.236f,1.228f,.43f,.123f,.185f,Iron);
-            B(g,x+(j-2)*.481f,3.154f,1.228f,.409f,.056f,.138f,power?"!ffbe62":"!ffce89");
+            B(g,x+(j-2)*.481f,3.236f,z,.43f,.123f,.185f,Iron);
+            B(g,x+(j-2)*.481f,3.154f,z,.409f,.056f,.138f,power?"!ffbe62":"!ffce89");
         }
-        B(g,x,3.463f,1.228f,.128f,.36f,.134f,Iron);
+        B(g,x,3.463f,z,.128f,.36f,.134f,Iron);
         if(power)DieselBay(root,g);else ShopBay(root,g);
         g.Make(root,"Каркас");
     }
 
     static void ShopBay(Transform root,Geo g)
     {
-        // Set the bench square against the back frame. Both sets of feet land
-        // on the actual deck (the cabin porch is higher than the new apron).
+        // Set the bench square against the back frame. The feet and the
+        // collision volume follow one wooden floor below the tool board.
         var pos=Contract.Bench;
         float x=pos.x,z=pos.z;
+        // Mount the board on two steel rails. Side cubbies fill the recess
+        // between the tool bench and the canopy uprights.
+        for(int side=-1;side<=1;side+=2){
+            float sx=x+side*1.884f;
+            B(g,sx,1.32f,z+.538f,.57f,2.442f,.101f,Dark);
+            B(g,sx,1.288f,z+.434f,.526f,2.308f,.133f,Patina);
+            for(int j=0;j<4;j++){
+                float h=.24f+.596f*j;
+                B(g,sx,h,z+.19f,.587f,.062f,.612f,Wood);
+                B(g,sx,h,z-.112f,.61f,.088f,.061f,Iron);
+                if(j==3&&side<0)Lantern(g,V(sx,h+.29f,z+.154f),.894f);
+                else if(j==1||j==3){
+                    for(int k=-1;k<=1;k+=2){
+                        var pot=V(sx+k*.117f,h+.035f,z+.15f);
+                        g.Rod(pot,pot+Y*.32f,.107f,.105f,k>0?Red:Ochre);
+                        g.Rod(pot+Y*.32f,pot+Y*.364f,.109f,.109f,Zinc);
+                        g.Rod(pot+Y*.121f,pot+Y*.22f,.11f,.11f,White);
+                    }
+                }else Crate(g,V(sx,h+.033f,z+.167f),.446f,0);
+            }
+            Solid(root,V(sx,1.277f,z+.2f),V(.59f,2.315f,.64f));
+        }
         B(g,x,1.149f,z,3.124f,.162f,1.202f,Wood);
         B(g,x,1.242f,z,3.135f,.043f,1.226f,Cut);
         B(g,x,1.886f,z+.518f,3.041f,1.464f,.129f,Felt);
@@ -110,7 +132,7 @@ public static partial class Structures
                 B(g,a,1.448f+k*.172f,z+.397f,.04f,.04f,.014f,Ink);
         }
         for(int side=-1;side<=1;side+=2){
-            float a=x+side*1.35f,foot=side==1?.12f:.245f;
+            float a=x+side*1.35f,foot=pos.y;
             for(int j=-1;j<=1;j+=2){
                 B(g,a,(foot+1.092f)*.5f,z+j*.465f,.167f,1.092f-foot,.169f,Iron);
                 B(g,a,foot+.058f,z+j*.465f,.242f,.116f,.231f,Ink);
@@ -156,7 +178,7 @@ public static partial class Structures
         B(g,x+.758f,1.268f,z-.2f,.739f,.012f,.483f,Patina,Ry(8));
         for(int i=-1;i<=1;i++)B(g,x+.718f,1.278f,z-.221f+i*.079f,.39f,.007f,.013f,White,Ry(8));
         Lantern(g,V(x+1.198f,1.535f,z-.072f));
-        Solid(root,V(x,.706f,z),V(3.128f,1.108f,1.208f));
+        Solid(root,V(x,.692f,z),V(3.128f,1.144f,1.208f));
         Solid(root,V(x,1.898f,z+.517f),V(3.031f,1.443f,.152f));
         for(int i=0;i<3;i++){
             float led=x+(i-1)*.434f;
@@ -241,7 +263,7 @@ public static partial class Structures
         Gauge(surgeGauge,c==null?1:c.powered?1-c.surge/Contract.SurgeDelay:0);
         bool charged=c==null||c.powered&&c.surge<=0&&(c.backup>0?c.backup>=Contract.SurgeBackup:c.fuel>=Contract.SurgeFuel);
         readyLens.gameObject.SetActive(charged);
-        for(int i=0;i<3;i++)quotaMarks[i].gameObject.SetActive(c==null?i<2:i<c.Completed);
+        for(int i=0;i<3;i++)quotaMarks[i].gameObject.SetActive(c==null?i<2:c.target>0&&(long)c.paid*3>=(long)c.target*(i+1));
         if(!siren)return;
         bool danger=c!=null&&(c.Warning||c.hunting&&Contract.Flat(c.bear)<32);
         siren.gameObject.SetActive(danger);

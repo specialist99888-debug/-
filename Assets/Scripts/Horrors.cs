@@ -272,7 +272,7 @@ public sealed partial class Contract
             if(h.mode==Hunt.Blind){h.Set(Hunt.Retreat,2.2f);return;}
             h.Set(Hunt.Chase);
         }
-        if(Investigate(h,dist,dt))return;
+        if(DrawnToFlare(h,dt)||Investigate(h,dist,dt))return;
         if(Repelled(h,p,dt))return;
         if(h.species==Species.Mimic&&h.mode!=Hunt.Brace&&h.mode!=Hunt.Dash){
             // A false distress call. The stationary "worker" waits for a rescuer.
@@ -398,7 +398,7 @@ public sealed partial class Contract
             if(d<best){best=d;near=h;}
         }
         if(near==null)return "";
-        if(near.mode==Hunt.Blind)return "Вспышка оглушила тварь";
+        if(near.mode==Hunt.Blind)return "Свет оглушил тварь";
         return speciesNames[(int)near.species];
     }
 

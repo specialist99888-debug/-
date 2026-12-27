@@ -4,7 +4,7 @@ using V = UnityEngine.Vector3;
 
 public sealed partial class Contract
 {
-    public const float Dusk=360, Length=495;
+    public const float Dusk=14*60, Length=Dusk+4*60;
     public const int Limit=6;
     public static readonly V Dock=new(-3,0,2), Engine=new(3,0,2), Pier=new(0,0,-13);
     public enum Result:byte { Live, Evacuation, Escaped, Wiped, Defaulted }
@@ -12,9 +12,9 @@ public sealed partial class Contract
         Pay100, Pay500, Reserve, Recycle, Stock, GateN,GateE,GateS,GateW, SnareN,SnareE,SnareS,SnareW,
         GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell, ReturnCell, DropCase, BreakSeal, CallCrew, Claim, Insure, Evacuate, Renew,
         Padding, FlareGun, Flares, Baton, Coils, PowerBank, MinerLight, Receiver, Transponder, Trapper, Plate, Bit, Sterile, Converter, SignalKit, Warranty,
-        UseBank, Plant }
+        UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
-    public static readonly string[] Items={"","","","","","","","Внести в счёт долга","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
+    public static readonly string[] Items={"","","","","","","","Сдать в квоту","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
     {
         public string name;
@@ -28,7 +28,7 @@ public sealed partial class Contract
         public float progress,reload,signal,receiver,callDelay;
         public V callPoint;
         public bool Calling=>callDelay>16;
-        public bool cycling;
+        public bool cycling,device;
         public Gesture action;
         public float actionTime;
         public int reloadCount,reloadStart;
@@ -43,6 +43,9 @@ public sealed partial class Contract
         public int banks,armor,beacons,rockets,coils;
         public int BeamRange=>lens?42:27;
         public int oddments;
+        public PanelKind panel;
+        public int dial,fuses;
+        public float phase,pressure,stable;
         public int task=-1,tube,mag,rounds,premiumWood;
         public byte[] load=new byte[5];
         public int Loaded=>tool==3?mag:tube;
@@ -80,7 +83,7 @@ public sealed partial class Contract
         map=field; bodies=actors;
         hits=new byte[map.nodes.Count];
         seal=new System.Random().Next(256);
-        ResetLoot();InitHorrors();freight.Place(1);
+        ResetLoot();InitHorrors();freight.Place(1);ResetSignals();
     }
     void ResetLoot(){for(int i=0;i<hits.Length;i++)hits[i]=(byte)map.nodes[i].Hits;map.SyncHarvest(hits);}
     public static float Flat(V d)=>Mathf.Sqrt(d.x*d.x+d.z*d.z);
@@ -88,19 +91,20 @@ public sealed partial class Contract
     public void Add(int i,string user)
     {
         if(crew[i]!=null)return;
-        crew[i]=new Crew{name=user,p=Spawn(i)};
+        crew[i]=TakeKit(i,user);
         int count=0; foreach(var p in crew)if(p!=null)count++;
         if(state==Result.Live)peak=Mathf.Max(peak,count);
-        target=Quota(cycle)+fines;
+        target=Quota(cycle);
         var body=bodies[i]; body.enabled=false;body.transform.position=crew[i].p;body.enabled=true;
     }
     public void Remove(int i){
-        ballot[i]=Vote.None;ruckus[i]=0;DropCase(i,false);
+        ballot[i]=Vote.None;readyForNight&=~(1<<i);ruckus[i]=0;DropCase(i,false);
+        if(crew[i]!=null)ClearPanel(crew[i],true);
         if(courier==i)courier=-1;
         crew[i]=null;bodies[i].enabled=false;
         if(gathering){
             peak=Array.FindAll(crew,p=>p!=null).Length;
-            target=Quota(cycle)+fines;
+            target=Quota(cycle);
         }
     }
     public void Tell(int id,string message,string clip="click")=>Signal?.Invoke(id,message,clip);
@@ -116,6 +120,7 @@ public sealed partial class Contract
     {
         var p=crew[id];
         if(gathering||!live||p==null||p.Dead||op==ActionId.None)return;
+        if(p.panel!=PanelKind.None){PanelAction(id,p,op);return;}
         if(Knocked(id)&&op!=ActionId.Flash||Dimmed(id)&&op==ActionId.Lamp)return;
         if(OnDeck(p)&&(op==ActionId.Attack||op==ActionId.Flash)){
             Tell(id,"Оружие на борту убрано");return;
@@ -135,6 +140,11 @@ public sealed partial class Contract
         if(courier==id&&op!=ActionId.Jump&&op!=ActionId.Lamp&&op!=ActionId.SignalPing){
             if(op==ActionId.Use&&FieldJob(p)==FirstMachine+7)BeginWork(id,p,FirstMachine+7);
             else Tell(id,"Руки заняты    /    G   Вернуть батарею");
+            return;
+        }
+        if(op==ActionId.RestAtCamp){RestAtCamp(id);return;}
+        if(op>=ActionId.PanelOpen){
+            if(op==ActionId.PanelOpen)OpenPanel(id,p);
             return;
         }
         if(op==ActionId.Evacuate||op==ActionId.Renew){Choose(id,op);return;}
@@ -157,8 +167,8 @@ public sealed partial class Contract
             if(op==ActionId.Ammo&&p.weapon==0){Tell(id,"Сначала купите оружие");return;}
             Spend(cost);
             switch(op){
-                case ActionId.Gun:p.shellGun=true;p.weapon=p.tool=2;p.ammo=12;p.tube=6;p.reload=0;p.cycling=false;break;
-                case ActionId.Rifle:p.longGun=true;p.weapon=p.tool=3;p.rounds=15;p.mag=5;p.reload=0;p.cycling=false;break;
+                case ActionId.Gun:p.shellGun=true;p.weapon=p.tool=2;p.ammo=12;p.tube=6;p.reload=0;p.cycling=p.device=false;break;
+                case ActionId.Rifle:p.longGun=true;p.weapon=p.tool=3;p.rounds=15;p.mag=5;p.reload=0;p.cycling=p.device=false;break;
                 case ActionId.Ammo:if(p.shellGun)p.ammo+=12;if(p.longGun)p.rounds+=8;break;
                 case ActionId.Cells:p.flashes+=3;break;
                 case ActionId.Flood:flood=true;charging=false;break;
@@ -171,7 +181,7 @@ public sealed partial class Contract
         }
         if(op==ActionId.Jump){if(bodies[id].isGrounded&&p.stamina>10){p.fall=5.6f;p.stamina-=10;}return;}
         if(op==ActionId.Lamp){
-            if(p.tool==1){p.beam=false;p.tool=0;}
+            if(p.tool==1){p.beam=false;p.tool=0;p.device=false;}
             else p.beam=!p.beam;
             Tell(id,p.charge<=0?"Нужна зарядка у генератора":"");return;
         }
@@ -182,6 +192,7 @@ public sealed partial class Contract
         if(op==ActionId.Use){
             int who=Rescue(p);
             if(who>=0){PlayHands(p,Gesture.Help);crew[who].hp=50;News(crew[who].name+" снова в строю","upgrade");return;}
+            if(UseSignalSite(id,p))return;
             if(CanReachCase(id)){BeginWork(id,p,FreightTask);return;}
             if(AtSwitch(p)){BeginWork(id,p,SurgeTask);return;}
             if(p.Near(Engine)){
@@ -202,6 +213,7 @@ public sealed partial class Contract
             Tell(id,hit?"Панцирь треснул":cone?"Хозяин привык к свету":"Вспышка","flash");return;
         }
         if(op!=ActionId.Use&&op!=ActionId.Attack)return;
+        if(op==ActionId.Attack&&p.tool>=Finder){ActivateDevice(id,p);return;}
         if(op==ActionId.Use){
             int order=FieldJob(p);
             if(order>=0){BeginWork(id,p,order);return;}
@@ -219,25 +231,27 @@ public sealed partial class Contract
     public void Step(float dt)
     {
         if(!live||gathering)return;
-        if(!Array.Exists(crew,p=>p!=null&&!p.Dead)){state=Result.Wiped;Tell(-1,"","loss");return;}
+        if(!Array.Exists(crew,p=>p!=null&&!p.Dead)){StopPanels();state=Result.Wiped;Tell(-1,"","loss");return;}
         news-=dt;
         bool before=night;
         if(Stopover(dt))return;
         time+=dt;
-        if(!before&&night){
+        UpdateRest(dt);
+        if(!before&&night&&time<Length){
             BeginHunt();
         } else if(state==Result.Live&&time>=Length){
             time=0;NightReset();
-            if(day==3){Claim();state=Result.Evacuation;News("Дирижабль у причала   /   3 мин 30 с до отлёта","horn");}
+            if(day==3){Claim();state=Result.Evacuation;News("Рейс 17   /   Последний расчёт за квоту   /   3 мин 30 с","horn");}
             else Audit();
+            ResetSignals();
             foreach(var p in crew)if(p!=null){p.hp=Mathf.Min(100,p.hp+38);p.charge=100;p.flashes+=2;}
         }
         ShiftSystems(dt);BeaconTick(dt);
         if(powered&&(night||TrailHunt&&lampOn)&&backup<=0){
-            fuel=Mathf.Max(0,fuel-dt*(lampOn?.63f:.34f)*(stations[5]==2?.5f:1));
+            fuel=Mathf.Max(0,fuel-dt*(lampOn?.397f:.248f)*(stations[5]==2?.5f:1));
             if(!powered)News("Генератор заглох   /   Нужны дрова","horn");
         }
-        map.PhysicsNear(crew);
+        map.PhysicsNear(crew,BearVisible?bear:(V?)null);
         int nearest=-1;float best=float.MaxValue;
         for(int i=0;i<Limit;i++){
             var p=crew[i]; if(p==null)continue;
@@ -245,9 +259,9 @@ public sealed partial class Contract
             p.cool-=dt;p.blind-=dt;p.panic-=dt;
             p.callDelay=Mathf.Max(0,p.callDelay-dt);
             p.signal=Mathf.Max(0,p.signal-dt);p.receiver=Mathf.Max(0,p.receiver-dt);
-            if(p.Dead){ballot[i]=Vote.None;p.speed=0;p.task=-1;p.scoped=false;p.reload=0;p.cycling=false;continue;}
+            if(p.Dead){ClearPanel(p,true);p.device=false;ballot[i]=Vote.None;p.speed=0;p.task=-1;p.scoped=false;p.reload=0;p.cycling=false;continue;}
             p.sprint&=!Knocked(i);
-            if(p.cool<=0)p.cycling=false;
+            if(p.cool<=0)p.cycling=p.device=false;
             StepReload(p,dt);
             var body=bodies[i];
             float water=District.Depth(p.p);
@@ -263,12 +277,14 @@ public sealed partial class Contract
             vel=ThroughWater(p.p,vel,water);
             vel=Struggle(i,vel);
             if(courier==i)vel*=.67f;
+            vel=PhaseForce(p,p.p,vel);
             var dst=p.p+vel*dt;
             dst.x=Mathf.Clamp(dst.x,-District.Limit,District.Limit);dst.z=Mathf.Clamp(dst.z,-District.Limit,District.Limit);
             body.Move(dst-p.p+V.up*p.fall*dt);p.p=body.transform.position;
+            TickPanel(i,p,dt);
             Work(i,p,dt);
             bool docked=charger&&p.Near(Engine,7.5f)||stations[1]==2&&p.Near(District.Sites[1],35);
-            p.charge=Mathf.Clamp(p.charge+dt*((docked?16:p.dynamo&&p.speed>.5f&&!p.Lamp?1.32f:0)-(p.Lamp?p.lens?.58f:.89f:0)),0,100);
+            p.charge=Mathf.Clamp(p.charge+dt*((docked?16:p.dynamo&&p.speed>.5f&&!p.Lamp?1.32f:0)-(p.Lamp?p.lens?.33f:.535f:0)),0,100);
             if(p.charge==0||Dimmed(i)){
                 p.beam=false;
                 if(p.tool==1)p.tool=0;

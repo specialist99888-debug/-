@@ -20,6 +20,10 @@ public sealed class PineAudio : IDisposable
     Contract world;
     Contract.Crew listener;
     bool fieldUpdated, stalking;
+    public bool Startles=true;
+    float sniffDelay,pulseDelay,dialDelay;
+    int lastDial,lastFuses,lastPressure;
+    Contract.PanelKind previousPanel;
     int nextVoice;
     V oldBear;
     float wetness, pressure, bearStep, growl, breath, owl=14, thunder=24, roarDelay, urgency;
@@ -113,14 +117,17 @@ public sealed class PineAudio : IDisposable
         "whisper" or "screech" or "lure" => .51f,
         "pant" or "breath" => .19f, "cloth" => .085f, "owl" => .26f,
         "grass" or "mud" or "metal" or "water" or "wood" => .29f,
+        "notice" => .66f, "bellow" => .82f, "maul" => .79f, "tread" => .63f, "sniff" => .53f,
+        "launch" => .77f, "spark" => .63f, "pulse" or "lockon" or "pip" => .36f,
         "stride" => .66f, "snap" => .41f, "thunder" => .32f,
         "chop" => .67f, "pick" or "wrench" => .49f, "tap" or "sample" => .55f,
         _ => .51f
     };
 
     static float Radius(string id) => id switch {
-        "shotgun" or "rifle" => 125, "ricochet" => 172, "roar" => 98, "saw" => 84, "thunder" => 190,
-        "fell" or "growl" or "stride" or "crash" or "owl" or "poweroff" => 58,
+        "shotgun" or "rifle" => 125, "ricochet" => 172, "roar" or "bellow" => 98, "saw" => 84, "thunder" => 190,
+        "notice" or "launch" => 64, "tread" or "fell" or "growl" or "stride" or "crash" or "owl" or "poweroff" => 58,
+        "sniff" => 30, "pulse" or "lockon" => 12,
         "grass" or "mud" or "metal" or "water" or "wood" => 17,
         "chop" or "pick" => 27, _ => 40
     };
@@ -166,13 +173,19 @@ public sealed class PineAudio : IDisposable
     public void Play(string id)
     {
         if(id=="lure"&&Echoing)return;
+        if((id=="notice"||id=="maul")&&world!=null&&world.BearVisible){
+            urgency=id=="maul"?2.45f:1.55f;
+            if(id=="maul"&&!Startles)Emit("hurt",null,.76f);
+            else At(id,world.Heart,Startles?1:.64f);
+            return;
+        }
         if((id=="stride"||id=="growl")&&world!=null&&world.BearVisible){
             At(id,id=="growl"?world.Heart:world.bear,1.08f);return;
         }
         if (id=="roar" && world!=null) {
             if (roarDelay>0 || world.kills>0) return;
             roarDelay=1.5f; growl=Vary(6,10); urgency=2;
-            At(id,world.Heart);
+            At(random.Next(5)==0?"roar":"bellow",world.Heart);
             return;
         }
         if (id=="crash" && world!=null && world.BearVisible && listener!=null && listener.Near(world.bear,65)) {
@@ -236,6 +249,16 @@ public sealed class PineAudio : IDisposable
                         else if(lastTask[i]!=p.task)Emit("cloth",where,.6f);
                     }
                 }
+                if(p.device&&p.cool>cooldown[i]+.14f){
+                    string sound=p.tool==Contract.Prod?"spark":p.tool==Contract.Launcher?"launch":p.phase>0?"lockon":"pulse";
+                    Emit(sound,where,mine?1:.79f);
+                }
+                if(p.device&&p.tool==Contract.Launcher){
+                    float age=Contract.DeviceAge(p),before=Contract.FlareCycle-cooldown[i];
+                    if(before<.58f&&age>=.58f)Emit("release",where,.65f);
+                    if(before<1.23f&&age>=1.23f&&p.rockets>0)Emit("shell",where,.86f);
+                    if(before<1.61f&&age>=1.61f)Emit("latch",where,.79f);
+                }
                 if(p.reload>0&&(p.tool==2||p.tool==3)){
                     float now=p.ReloadAge;
                     float last=reloadAge[i]<=now?reloadAge[i]:-.01f;
@@ -277,12 +300,17 @@ public sealed class PineAudio : IDisposable
         else if (world.bearPace>0 && travel<8 && world.stun<=0) {
             bearStep-=travel;
             if (bearStep<=0) {
-                At("stride",world.bear,world.rushing ? 1.14f : .81f);
+                At(random.Next(4)==0?"stride":"tread",world.bear,world.rushing ? 1.08f : .82f);
                 if (random.Next(4)==0) At("snap",world.bear,.73f);
                 bearStep=world.rushing ? Vary(3.5f,4.2f) : Vary(2.48f,3.46f);
             }
         }
-        if ((growl-=dt)<=0 && world.departure<=0 && world.stun<=0) {
+        sniffDelay-=dt;
+        bool listening=world.huntingMode==Contract.HuntingMode.Listening&&world.hunting;
+        if(listening&&sniffDelay<=0&&world.stun<=0){
+            At("sniff",world.Heart);sniffDelay=Vary(4,7);
+        }
+        if ((growl-=dt)<=0 && world.departure<=0 && world.stun<=0&&!listening) {
             At("growl",world.Heart,world.rushing ? 1 : .79f);
             growl=Vary(6,13);
         }
@@ -291,17 +319,40 @@ public sealed class PineAudio : IDisposable
         return Mathf.Min(nearest,Contract.Flat(oldBear-listener.p));
     }
 
+    void Instruments(float dt){
+        pulseDelay-=dt;dialDelay-=dt;
+        var p=listener;
+        if(!p.Dead&&p.panel==Contract.PanelKind.None&&p.tool==Contract.Finder&&world.LiveField&&!p.device&&p.charge>0){
+            float strength=world.Strength(p);
+            if(pulseDelay<=0&&strength>.07f){
+                Emit("pip",null,.43f+.41f*strength);
+                pulseDelay=Mathf.Lerp(1.74f,.235f,strength);
+            }
+        }
+        if(previousPanel==p.panel&&p.panel!=Contract.PanelKind.None){
+            if(p.panel==Contract.PanelKind.Radio&&p.dial!=lastDial){
+                if(world.Reception(p)>=.999f)Emit("lockon");
+                else if(dialDelay<=0){Emit("dial",null,.62f);dialDelay=.086f;}
+            }else if(p.panel==Contract.PanelKind.Power&&p.fuses!=lastFuses)
+                Emit(p.fuses==7?"lockon":"fuse");
+            else if(p.panel==Contract.PanelKind.Pressure&&Mathf.Abs(lastPressure-p.pressure)>5)
+                Emit("fuse",null,.59f);
+        }
+        lastDial=p.dial;lastFuses=p.fuses;lastPressure=Mathf.RoundToInt(p.pressure);previousPanel=p.panel;
+    }
+
     public void Field(Contract game,int local,float dt)
     {
         if (world!=game) {
             Array.Clear(tracking,0,N); Array.Clear(stride,0,N);
-            Array.Clear(call,0,N); stalking=false; breath=roarDelay=0;
+            Array.Clear(call,0,N); stalking=false; breath=roarDelay=sniffDelay=pulseDelay=0;
+            previousPanel=Contract.PanelKind.None;
         }
         world=game;
         listener=world.crew[local];
         if (!world.live || listener==null) return;
         fieldUpdated=true;
-        Workers(local);
+        Workers(local);Instruments(dt);
         float distance=Predators(dt);
         pressure=Mathf.MoveTowards(pressure,Mathf.Max(urgency>0 ? .98f : 0,Mathf.InverseLerp(30,8,distance)),dt*1.7f);
         bool spent=listener.stamina<22;

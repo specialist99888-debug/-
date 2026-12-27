@@ -39,6 +39,8 @@ public static partial class Structures
     {
         switch(c)
         {
+            case 'Ц':return "06010131313631414140";
+            case 'Х':return "00460640";
             case 'У':return "0623462323101000";
             case 'Ч':return "060303434640";
             case 'А':return "000505161636364545400242";

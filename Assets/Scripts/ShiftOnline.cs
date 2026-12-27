@@ -9,7 +9,11 @@ public sealed partial class Shift
         float x=(W-820)/2,y=(H-724)/2;
         Shade(x,y,820,724);x+=45;
         Brand(x,y+30);
-        Label(x,y+70,710,73,"ИГРАТЬ ВМЕСТЕ",54,Snow,0,true);
+        Label(x,y+70,382,73,"ИГРАТЬ ВМЕСТЕ",54,Snow,0,true);
+        if(connectionTab!=2&&crewSlot?.Tier>0){
+            if(Btn(x+403,y+80,127,49,"Новая",!resumeCrew))resumeCrew=false;
+            if(Btn(x+540,y+80,190,49,"Квота "+crewSlot.Tier,resumeCrew,"Загрузить"))resumeCrew=true;
+        }
         Label(x,y+144,710,29,"ПОЗЫВНОЙ  /  ДО ШЕСТИ ИГРОКОВ",16,Gold);
         alias=GUI.TextField(new Rect(x,y+178,730,50),alias,20,inputStyle);
         void Tab(int id,float dx,float width,string title){
@@ -27,7 +31,7 @@ public sealed partial class Shift
             Label(x,y+414,730,38,"2    Друзья выберут «По приглашению» и вставят код.",21,Snow);
             Label(x,y+465,730,32,"PeerServer Cloud связывает игроков. Мир работает на ПК ведущего.",17,Dim);
             Label(x,y+498,730,32,"Прямой UDP     Участники видят сетевые адреса друг друга.",17,Dim);
-            if(Btn(x,y+580,465,60,"Создать комнату",true,"ПО КОДУ")){StartContract(4);return;}
+            if(Btn(x,y+580,465,60,"Создать комнату",true,"ПО КОДУ")){StartContract(4,resumeCrew);return;}
             if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
             Label(x,y+660,730,29,"Если не получается войти, выберите LAN / Radmin или свой сервер.",16,Dim);
             return;
@@ -67,7 +71,7 @@ public sealed partial class Shift
             guest?"Ожидается код BR17 или адрес с кодом бригады":proxy?"Например   relay.example.org:37118":"Укажите IPv4 или имя узла и порт.";
         if(error!=""&&!valid)hint=error;
         Label(x,y+519,730,33,hint,17,valid?Teal:Dim);
-        if(Btn(x,y+580,465,60,guest?"Подключиться":"Создать бригаду",valid,"",valid)){StartContract(guest?2:proxy?3:1);return;}
+        if(Btn(x,y+580,465,60,guest?"Подключиться":"Создать бригаду",valid,"",valid)){StartContract(guest?2:proxy?3:1,!guest&&resumeCrew);return;}
         if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
         Label(x,y+660,730,29,"Доступ по приглашению     FishNet    /    "+Application.version+"     Все участники на одной версии",16,Dim);
     }
@@ -111,7 +115,7 @@ public sealed partial class Shift
         if(voice!=null&&voice.Problem!="")Label(x,y+567,662,43,voice.Problem,18,Coral);
         else if(voice?.Starting==true)Label(x,y+567,662,43,"Подключаю микрофон…",20,Gold);
         else if(voice?.Capturing==true)Label(x,y+567,662,43,"Говорю   /   слышит вся бригада",20,Teal);
-        else Label(x,y+567,662,43,"Общий долг   "+game.target+" кр.     /     3 смены",21,Snow);
+        else Label(x,y+567,662,43,"Квота бригады   "+game.target+" кр.     /     3 смены",21,Snow);
         VoiceButton(x,y+627,662,47);
         if(net.IsHost){
             bool ready=net.Ready&&(net.RelayReady||net.Reconnecting&&net.HasGuests);
