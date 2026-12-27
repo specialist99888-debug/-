@@ -48,7 +48,7 @@ public static partial class Outposts
     {
         public readonly Transform root;
         public readonly Transform[] lights=new Transform[2], switches=new Transform[2];
-        public Transform powered, motion;
+        public Transform powered, motion, firstCircuit, trace;
         public int active=-1;
         public Site(Transform parent){root=parent;}
         public void Block(V p,V size){
@@ -88,6 +88,8 @@ public static partial class Outposts
                 s.switches[i].localRotation=Rx(completed>i?151:18);
             }
             s.powered.gameObject.SetActive(completed>=2);
+            if(s.firstCircuit)s.firstCircuit.gameObject.SetActive(completed>=1);
+            if(s.trace)s.trace.gameObject.SetActive(completed>=2);
             s.active=completed;
         }
         if(completed<2)s.switches[completed].localRotation=Rx(18+133*progress);
@@ -99,7 +101,9 @@ public static partial class Outposts
                 s.motion.localRotation=Ry(-23)*Rz(Mathf.Sin(t*1.26f)*1.17f);break;
             case 2:s.motion.localPosition=P(2.24f,.13f+(completed==2?2.45f:0),20);break;
             case 3:s.motion.localRotation=Ry(completed==2?Mathf.Sin(t*.53f)*87:-37);break;
-            case 4:s.motion.localRotation=Ry(t*(completed==2?38:9));break;
+            case 4:s.motion.localRotation=Ry(t*(completed==2?38:9));
+                if(completed==2)s.trace.localPosition=P(-1.5f+Mathf.Repeat(t*1.72f,3),3.315f,16.762f);
+                break;
             case 5:s.motion.gameObject.SetActive(completed==2);
                 s.motion.localPosition=-Y*Mathf.Repeat(t*6,1.25f);break;
         }

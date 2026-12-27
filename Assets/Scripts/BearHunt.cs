@@ -3,6 +3,8 @@ using V=UnityEngine.Vector3;
 
 public sealed partial class Contract
 {
+    public const float AssistedExposure=3.7f,BaseExposure=2.95f;
+    public float ExposureTime=>stations[4]==2?AssistedExposure:BaseExposure;
     public float ward,wound,withdraw,stalk;
     public float bearPace,departure,bearFall;
     public bool rushing;
@@ -48,7 +50,7 @@ public sealed partial class Contract
     bool Expose(){
         if(!CanBlind)return false;
         CancelCharge();snarl=0;escapeStep=V.zero;
-        stun=stations[4]==2?3.7f:2.95f;ward=12.8f;wound=0;windup=0;scorch=0;rest=.8f;
+        stun=ExposureTime;ward=12.8f;wound=0;windup=0;scorch=0;rest=.8f;
         return true;
     }
     // The departure route normally uses an open gate. If all four are shut

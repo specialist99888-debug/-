@@ -33,7 +33,7 @@ public sealed partial class Shift
                 progress=1-game.windup/1.27f;
             }else if(game.WeakSpot){
                 ink=Gold;label="СЕРДЦЕ ОТКРЫТО   /   "+Mathf.CeilToInt(game.bossHP)+" ОЗ";
-                progress=Mathf.Min(game.stun/(game.stations[4]==2?3.7f:2.95f),1-game.wound/game.WoundLimit);
+                progress=Mathf.Min(game.stun/game.ExposureTime,1-game.wound/game.WoundLimit);
             }else if(game.ward>0&&me.Near(game.bear,25)){
                 ink=Dim;label="ПАНЦИРЬ   /   Ещё "+Mathf.CeilToInt(game.ward)+" с";
                 progress=game.ward/12.8f;

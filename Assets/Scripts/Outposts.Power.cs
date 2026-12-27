@@ -89,6 +89,7 @@ public static partial class Outposts
             Footing.Register(s.root,P(0,.03f,z),P(4.321f,.059f,.808f),"metal");
             for(int i=-4;i<=4;i++)B(g,.445f*i,.067f,z,.09f,.016f,.547f,Coal);
         }
+        CleanRoom(s,g,lit);
         // Open containment ring. Reflections along thin strips leave the specimen visible.
         V center=Z*5;
         s.Block(center+Y*2.405f,P(4.02f,4.81f,4.02f));
@@ -136,14 +137,7 @@ public static partial class Outposts
                 Column(g,a+Y*.51f,.083f,.147f,Coal,7);
             }
         }
-        B(g,0,3.613f,17.42f,11.33f,3.876f,.398f,Coal);
-        for(int j=0;j<3;j++)B(g,(j-1)*3.613f,3.61f,17.205f,3.334f,3.462f,.101f,"16313b");
-        for(int j=0;j<11;j++){
-            float x=-1.342f+.278f*j;
-            B(lit,x,2.392f+.059f*j,17.126f,.113f,.46f+.118f*j,.096f,Mint);
-            B(g,3.329f,2.351f+.213f*j,17.127f,1.32f+.346f*(j%3),.067f,.077f,j%3==0?Amber:"46817f");
-        }
-        Sign(g,P(-3.62f,3.583f,16.914f),"СМОЛА",3.016f,.977f,Metal,Mint);
+        Bioscope(s,g,lit);
         Crate(s,g,-2.62f,0,11.38f,1.35f,19);Crate(s,g,-4.915f,0,10.274f,1.32f,8);
     }
 

@@ -60,8 +60,8 @@ public static class Views {
                 }else typeof(Shift).GetMethod("Show",Hidden).Invoke(shift,new object[]{Shift.ScreenMode.Play});
                 vol.enabled=F(10)==0;
                 c.keyring=(int)Opt("archive");
-                c.stations[0]=2;c.sawTime=F(11);p.tar=(int)F(12);c.bossHP=c.bossMax=4800;
-                c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*16);
+                c.stations[0]=2;c.stations[4]=(byte)Opt("lab");c.sawTime=F(11);p.tar=(int)F(12);c.bossHP=c.bossMax=4800;
+                c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*Opt("beyond",16));
                 c.face=Quaternion.Euler(0,p.yaw,0)*V.back;
                 c.bearFall=0;c.InitHorrors();
                 c.snarl=Opt("snarl");c.snarlReach=Opt("dist",5);

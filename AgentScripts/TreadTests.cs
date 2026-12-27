@@ -32,6 +32,10 @@ public static class TreadTests
         Step(4,2.24f,.05f,-11.4f,"mud");
         Step(4,0,.05f,-14,"mud");
         Step(4,0,.05f,-8.8f,"mud");
+        Step(4,0,.063f,-7.21f,"metal");
+        Step(4,-5.43f,.05f,2.64f,"metal");
+        Step(4,7.27f,.054f,11.67f,"metal");
+        Step(4,14.95f,.05f,6.11f,"mud");
         Step(5,-7.811f,.044f,-15.733f,"metal");
         Step(5,-5.22f,.054f,-15.733f,"mud");
         Step(5,-4,.054f,-14,"mud");
