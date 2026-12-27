@@ -44,6 +44,7 @@ public static class Views {
             try {
                 cam.targetTexture=rt;cam.aspect=width/(float)height;
                 var point=District.Ground(new V(F(1),0,F(2)))+V.up*F(9,.04f);
+                point.y=Opt("feet",point.y);
                 body.enabled=false;p.p=point;body.transform.position=p.p;body.enabled=true;
                 c.map.PhysicsNear(c.crew);Physics.SyncTransforms();
                 Set(shift,"yaw",p.yaw=F(3));Set(shift,"pitch",p.pitch=F(4));
@@ -58,6 +59,7 @@ public static class Views {
                     showTablet.Invoke(shift,new[]{Enum.ToObject(showTablet.GetParameters()[0].ParameterType,page),(object)(int)Opt("shelf")});
                 }else typeof(Shift).GetMethod("Show",Hidden).Invoke(shift,new object[]{Shift.ScreenMode.Play});
                 vol.enabled=F(10)==0;
+                c.keyring=(int)Opt("archive");
                 c.stations[0]=2;c.sawTime=F(11);p.tar=(int)F(12);c.bossHP=c.bossMax=4800;
                 c.bear=District.Ground(p.p+Quaternion.Euler(0,p.yaw,0)*V.forward*16);
                 c.face=Quaternion.Euler(0,p.yaw,0)*V.back;

@@ -15,7 +15,7 @@ public static partial class Outposts
     };
     static readonly V[,] supply = {
         {new(-11,0,-4), new(8,0,-6), new(-6,0,12)},
-        {new(-14,.27f,5), new(0,.27f,19), new(18,.27f,-3)},
+        {new(-15.81f,.275f,5.91f), new(0,.275f,19), new(18.22f,.27f,-2.36f)},
         {new(-3.1f,0,9), new(-2,0,23), new(17,0,16)},
         {new(-12,0,-2), new(1,0,5), new(10,0,15)},
         {new(-9,0,-3), new(7,0,2), new(-6,0,13)},
@@ -28,6 +28,7 @@ public static partial class Outposts
     public static V Station(int id,int stage)=>panels[id,stage];
     public static V Approach(int id,int stage)=>Station(id,stage)-1.65f*Z;
     public static V Loot(int id,int index)=>supply[id,index];
+    public static V PierLight(float x,float z)=>P(x+(x>0?.96f:-.96f),2.104f,z+2.127f);
     public static V Accent(int id)=>accents[id];
 
     static readonly V X=V.right,Y=V.up,Z=V.forward;
@@ -94,8 +95,8 @@ public static partial class Outposts
         float t=Application.isPlaying?Time.time:0;
         switch(id){
             case 0:s.motion.localRotation=Rz(completed==2?t*314:0);break;
-            case 1:s.motion.localPosition=P(-6.3f,.23f+Mathf.Sin(t*1.6f)*.07f,-6.2f);
-                s.motion.localRotation=Ry(-23)*Rz(3+Mathf.Sin(t*1.26f)*3);break;
+            case 1:s.motion.localPosition=Berth+Y*(Mathf.Sin(t*1.6f)*.022f);
+                s.motion.localRotation=Ry(-23)*Rz(Mathf.Sin(t*1.26f)*1.17f);break;
             case 2:s.motion.localPosition=P(2.24f,.13f+(completed==2?2.45f:0),20);break;
             case 3:s.motion.localRotation=Ry(completed==2?Mathf.Sin(t*.53f)*87:-37);break;
             case 4:s.motion.localRotation=Ry(t*(completed==2?38:9));break;
@@ -231,7 +232,6 @@ public static partial class Structures
         V p=center-X*u*(text.Length-1)*3;
         foreach(char ch in text){
             string strokes=ch switch {
-                '2'=>"05060646464545000040",
                 '3'=>"06464643431343404000",
                 '4'=>"060303464640",
                 '5'=>"46060603034343404000",

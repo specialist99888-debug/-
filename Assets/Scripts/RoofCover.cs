@@ -16,6 +16,7 @@ public sealed partial class Shift
             float edge=Mathf.Min(width*.5f-Mathf.Abs(eyePos.x-x),depth*.5f-Mathf.Abs(eyePos.z-z));
             if(eyePos.y<top)shelter=Mathf.Max(shelter,Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.25f,1.3f,edge)));
         }
+        if(site>=0)Cover(Contract.ArchiveOffset.x,Contract.ArchiveOffset.z,6.8f,6.97f,3.54f);
         switch(site){
             case 0:
                 Cover(-7.71f,1.84f,13.37f,8.4f,6.51f);

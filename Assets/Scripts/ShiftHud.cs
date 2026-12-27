@@ -142,7 +142,7 @@ public sealed partial class Shift
                 Label(xr+15,150,270,28,"TAB   "+parcel.Sector+"     Z   сигнал",15,Snow);
             }
         }
-        if(post>=0&&game.stations[post]<2&&!me.Near(game.ConsolePos(post),3.3f)){
+        if(quiet&&post>=0&&game.stations[post]<2&&game.NearbyJob(me)<0){
             var spot=game.ConsolePos(post);
             if(me.Near(spot,24))TagAt(spot+up*2.45f,"ЩИТ   "+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
         }
@@ -280,7 +280,7 @@ public sealed partial class Shift
             Label(bx+13,161,339,26,extra,15,Snow);
             hint="";
         }
-        if(inCombat&&me.task<0&&!carrying&&!me.Dead&&hint!=""){
+        if(quiet&&inCombat&&me.task<0&&!carrying&&!me.Dead&&hint!=""){
             EdgePrompt(hint,Gold,234);hint="";
         }
         if(!me.Dead&&quiet&&rifle&&!carrying&&me.task<0&&(me.reload>0||me.Loaded==0)){

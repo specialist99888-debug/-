@@ -24,13 +24,14 @@ public sealed partial class Contract
         "Выделить сыворотку","Повернуть левый вентиль","Повернуть правый вентиль","Вставить аккумулятор","Забрать доски"
     };
     public static int Area(int j)=>j<6?j:j==6?5:j==7?1:j==8?0:(j-9)%6;
+    public static readonly V ArchiveOffset=new(24.6f,0,-20);
     public static V Machine(int j){
         V origin=District.Sites[Area(j)];
         return origin+(j switch{
             0=>new V(-10,0,.99f),1=>new V(0,.27f,21.4f),2=>new V(-3,0,3.8f),
             3=>new V(-7,0,-3.3f),4=>new V(-10.5f,0,1.4f),
             5=>new V(-13,0,4),6=>new V(13,0,4),7=>new V(14,.27f,12),
-            8=>new V(-3,0,.9f),_=>new V(24.6f,0,j<15?-23.1f:-17.9f)
+            8=>new V(-3,0,.9f),_=>ArchiveOffset+V.forward*(j<15?-3.1f:2.1f)
         });
     }
     public int Extra(int site,Crew p){
@@ -49,14 +50,24 @@ public sealed partial class Contract
         int site=District.Site(p.p);
         if(site<0)return -1;
         bool Near(int j)=>(Machine(j)-p.p).sqrMagnitude<2.8f*2.8f;
-        if(!Unlocked(site)&&Near(9+site))return FirstMachine+9+site;
+        if(!Unlocked(site)&&Near(9+site)){
+            V door=Machine(9+site);
+            if(p.p.z<door.z&&Facing(p,door)&&Touch(p,door+new V(.76f,1.37f,-.31f)))return FirstMachine+9+site;
+        }
         if(Unlocked(site)&&!Emptied(site)&&Near(15+site)){
-            V offset=p.p-Machine(15+site);
-            if(offset.z<.92f&&Mathf.Abs(offset.x)<2.95f)return FirstMachine+15+site;
+            V safe=Machine(15+site),offset=p.p-safe;
+            if(offset.z<.76f&&Mathf.Abs(offset.x)<2.31f&&Facing(p,safe)&&
+               Touch(p,safe+new V(0,1.137f,-.583f)))return FirstMachine+15+site;
         }
         int index=Extra(site,p);
-        if(index>=0&&Near(index))return FirstMachine+index;
+        if(index>=0&&Near(index)&&ReachMachine(p,index))return FirstMachine+index;
         return -1;
+    }
+    // Receiver alignment needs the full compass even when the player turns
+    // away from the radio. A wall still cuts off the signal panel.
+    bool ReachMachine(Crew p,int index){
+        V m=Machine(index);
+        return (index==3||Facing(p,m))&&Touch(p,m+V.up*(index==5||index==6?1.34f:1.04f),.27f);
     }
     public int FieldTool(int work){
         if(work<FirstMachine)return Trails.Tool[Trails.Type(work-FirstTrail)];

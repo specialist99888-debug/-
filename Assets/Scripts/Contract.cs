@@ -115,7 +115,7 @@ public sealed partial class Contract
     }
     public void Tell(int id,string message,string clip="click")=>Signal?.Invoke(id,message,clip);
     void News(string s,string clip){bulletin=s;news=4.2f;Tell(-1,"",clip);}
-    public int Find(Crew p)=>map.Nearby(p,hits);
+    public int Find(Crew p)=>map.Nearby(p,hits,this);
     public int Price(int kind)=>(ResinField.Prices[kind]+(kind==0&&stations[0]==2?30:kind==3&&stations[2]==2?75:0))*((kind==1||kind==3)&&night?2:1);
     public bool Own(Crew p,ActionId op)=>op switch{
         ActionId.Gun=>p.shellGun, ActionId.Rifle=>p.longGun, ActionId.Flood=>flood, ActionId.Servo=>boosted,

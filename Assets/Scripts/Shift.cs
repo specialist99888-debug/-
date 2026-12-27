@@ -501,8 +501,39 @@ public sealed partial class Shift : MonoBehaviour
             int post=District.Site(me.p,72);
             if(post>=0){
                 V site=District.Sites[post];
+                bool on=game.stations[post]==2;
+                V store=site+Contract.ArchiveOffset;
+                if(me.Near(store,14)){
+                    Lamp(store.x,store.y+3.04f,store.z-3.68f,4.91f);
+                    if(game.Unlocked(post))Lamp(store.x,store.y+2.931f,store.z+.23f,6.21f);
+                }
+                if(post==1){
+                    void PierLamp(float x,float z){
+                        V a=site+Outposts.PierLight(x,z);
+                        if(me.Near(a,14))Lamp(a.x,a.y,a.z,on?7.3f:5.74f);
+                    }
+                    PierLamp(-14,5.48f);PierLamp(14,12);PierLamp(0,19);
+                }
+                // Limited shader budget. Pick only nearby practicals in the galleries
+                // and use the panel indicators as the two other pools of light.
+                if(post==2){
+                    for(int i=0;i<7;i++){
+                        V lamp=site+new V(-3.466f,2.339f,-7.56f+5.23f*i);
+                        if(me.Near(lamp,10.38f))Lamp(lamp.x,lamp.y,lamp.z,on?7.34f:5.48f);
+                    }
+                    if(me.p.x>site.x+1&&me.p.z>site.z+7)
+                        for(int i=0;i<4;i+=2)Lamp(site.x+5.94f+i*4.123f,site.y+4.697f,site.z+17.236f,on?9.32f:7.82f);
+                }
+                if(post==4){
+                    Lamp(site.x,site.y+3.42f,site.z-10.63f,on?-9.63f:-6.72f);
+                    Lamp(site.x,site.y+2.55f,site.z+15.99f,on?-8.65f:-6.031f);
+                    for(int i=-1;i<=1;i+=2){
+                        Lamp(site.x+i*10.367f,site.y+2.717f,site.z+1.6f,on?-8.69f:-6.36f);
+                        if(me.p.z<site.z-5)Lamp(site.x+i*3.54f,site.y+3.36f,site.z-22,5.86f);
+                    }
+                }
                 V lit=site+Outposts.Accent(post);
-                Lamp(lit.x,lit.y,lit.z,(game.stations[post]==2?13:7)*(post==4?-1:1));
+                Lamp(lit.x,lit.y,lit.z,post==4?(on?-15:-10.51f):on?13:7);
                 for(int i=0;i<2;i++){
                     var a=site+Outposts.Station(post,i);Lamp(a.x,a.y+2,a.z-.44f,game.stations[post]>i?-4.3f:4.7f);
                 }

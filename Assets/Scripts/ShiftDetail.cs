@@ -151,39 +151,7 @@ public sealed partial class Shift
             }
             projects[n]=g.Make(scene,"Оснастка");projects[n].position=Contract.Machine(n)+(n==5||n==6?up*1.34f:V.zero);
         }
-        for(int site=0;site<6;site++){
-            var house=Piece("Архив",scene);house.position=District.Sites[site]+Pt(24.6f,0,-20);
-            var g=new Geo();
-            void Wall(float x,float z,float w,float d){
-                Box(g,x,1.67f,z,w,3.45f,d,"48444a");
-                Solid(house,Pt(x,1.67f,z),Pt(w,3.45f,d));
-            }
-            Wall(0,3.16f,6.3f,.21f);
-            for(int j=-1;j<=1;j+=2){
-                Wall(3.1f*j,0,.21f,6.34f);Wall(2.12f*j,-3.1f,2.15f,.21f);
-                for(int k=0;k<6;k++){
-                    Box(g,3.205f*j,1.4f,k-2.5f,.09f,3.37f,.136f,tin);
-                    Box(g,j*2.12f,.24f+k*.51f,-3.22f,2.06f,.46f,.083f,k==3?"b97930":"626364");
-                }
-                for(int n=0;n<4;n++){
-                    Box(g,j*2.58f,.25f+n*.66f,1.2f,.74f,.088f,3.4f,tin);
-                    for(int k=0;k<4;k++)Box(g,j*2.58f,.52f+n*.66f,.08f+k*.74f,.52f,.446f,.58f,(k+n)%2==0?wood:"69513d");
-                }
-            }
-            Box(g,0,3.42f,0,6.8f,.226f,6.97f,tin);Box(g,0,2.98f,-3.1f,2.14f,.8f,.23f,darkMetal);
-            Striped(g,Pt(0,2.67f,-3.29f),2.36f);
-            Box(g,0,3.05f,-3.29f,1.34f,.12f,.21f,bulb);
-            Box(g,0,3.17f,0,1.85f,.077f,.42f,bulb);
-            Box(g,0,.52f,2,1.72f,1.04f,.876f,darkMetal);g.Make(house,"Склад");
-            var door=new Geo();
-            for(int j=0;j<10;j++)Box(door,0,.126f+j*.263f,-3.1f,2.115f,.245f,.222f,j==4?paint:tin);
-            Box(door,.76f,1.3f,-3.29f,.34f,.466f,.195f,darkMetal);
-            Box(door,.76f,1.37f,-3.391f,.16f,.06f,.068f,"!ee3437");
-            shedDoors[site]=door.Make(house,"Замок");Solid(shedDoors[site],Pt(0,1.31f,-3.1f),Pt(2.15f,2.62f,.22f));
-            var safe=new Geo();Box(safe,0,1.07f,2,1.76f,.19f,.94f,paint);
-            Box(safe,0,.94f,1.52f,.66f,.09f,.082f,"!a5e55b");
-            vault[site]=safe.Make(house,"Тайник");
-        }
+        for(int site=0;site<6;site++)Archive(scene,site);
     }
     void UpdateDetail(bool title,float dt){
         for(int i=0;i<4;i++){

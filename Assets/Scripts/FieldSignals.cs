@@ -95,7 +95,7 @@ public sealed partial class Contract
     public PanelKind PanelAt(Crew p){
         if(p==null||p.Dead||state!=Result.Live)return PanelKind.None;
         if(!panelUsed&&(broken||fuel<=0)&&AtEngine(p))return PanelKind.Power;
-        if(!cacheKnown&&(AtDesk(p)||(Machine(3)-p.p).sqrMagnitude<2.8f*2.8f))return PanelKind.Radio;
+        if(!cacheKnown&&(AtDesk(p)||(Machine(3)-p.p).sqrMagnitude<2.8f*2.8f&&ReachMachine(p,3)))return PanelKind.Radio;
         if(p.phase>0&&AtCapsule(p))return PanelKind.Pressure;
         return PanelKind.None;
     }

@@ -28,6 +28,7 @@ public sealed partial class ResinField
             if(i<440)p=new V(R(-13,13),0,R(-12,32));
             if(District.Road(p)<0||District.Clearing(p)){
                 p=District.Ground(p);
+                if(Mathf.Abs(p.x)<.97f&&Mathf.Abs(Mathf.Abs(p.z)-6.75f)<.9f)p.x+=2.05f;
                 float s=R(.034f,.19f);
                 if(R()<.32f)Twig(g,p,District.Ground(p+Dir(R(0,6.28f))*s*4),Pick(bark));
                 else g.Ball(p,new V(s,s*.32f,s*.8f),Pick(rock),5,3);
@@ -203,6 +204,62 @@ public sealed partial class ResinField
         for(int j=0;j<4;j++)g.Frond(At(.81f),At(1.014f)+Dir(j*1.57f)*.104f,Dir(j*.786f)*.64f,"384f43");
         string PickColor(int i,int j,int sign)=>(spire?firBough:conifer)[(i+j+sign+6)%6];
     }
+    static void SporeLog(Geo g){
+        V x=Dir(.24f),z=Dir(.24f+Mathf.PI*.5f);
+        V a=-x*.61f+up*.114f,b=x*.574f+up*.158f;
+        g.Rod(a,b,.184f,.149f,"45312c",9);
+        g.Rod(a-x*.012f,a,.135f,.14f,"97664b",9);
+        g.Rod(b,b+x*.014f,.113f,.102f,"a58251",8);
+        for(int i=0;i<11;i++){
+            float t=(i+1)*.52f;
+            V d=up*Mathf.Cos(t)+z*Mathf.Sin(t);
+            g.Rod(a+d*.17f+x*(.122f*Mathf.Sin(i)),b+d*.14f-x*(.09f+.049f*Mathf.Sin(i*7)),.032f,.018f,i%2==0?"68432e":"342928",5);
+        }
+        for(int i=0;i<16;i++){
+            V d=Dir(i*2.39f);
+            V root=new V(d.x*.41f,.033f,d.z*.183f);
+            float k=.86f+.29f*Mathf.Cos(39*i);
+            g.Ball(root,new V(.25f,.111f,.15f)*k,i%3==0?"48542c":"293b27",6,4);
+            V e=Dir(i*2.39f+1.57f);
+            V tip=root+d*.235f*k+up*(.15f+.082f*Mathf.Sin(i*27));
+            V m=(root+tip)*.5f+up*.04f;
+            g.Tri(root,m-e*.063f,tip,"637536");
+            g.Tri(root,tip,m+e*.058f,"8b9345");
+        }
+        void Cap(float at,float side,float height,float size,int seed){
+            V foot=x*at+z*side+up*(Mathf.Abs(side)>.125f?.072f:.197f);
+            V lean=Dir(seed*3.4f)*.10f+z*side*.4f;
+            V neck=foot+up*height+lean;
+            V bend=foot+up*height*.42f+lean*.73f;
+            g.Rod(foot,bend,.056f*size,.036f*size,"8b7752",7);
+            g.Rod(bend,neck,.036f*size,.027f*size,"ddbd82",7);
+            g.Rod(neck-up*.082f*size,neck-up*.066f*size,.064f*size,.035f*size,"9d995e",7);
+            V axis=(up+lean*1.72f).normalized;
+            Quaternion tilt=Quaternion.FromToRotation(up,axis);
+            V U=axis*size;
+            V Ring(int i,float r,float y){
+                float angle=i*2*Mathf.PI/10;
+                return neck+tilt*Dir(angle)*(r*size*(1+.06f*Mathf.Sin(3*angle+seed)))+U*y;
+            }
+            for(int j=0;j<10;j++){
+                V lip=Ring(j,.184f,0),next=Ring(j+1,.184f,0);
+                V ridge=Ring(j,.132f,.091f),other=Ring(j+1,.132f,.091f);
+                g.Tri(neck+U*.021f,lip,next,j%2==0?"!99d77a":"!6eac66");
+                g.Quad(next,lip,lip+U*.021f,next+U*.021f,"!c5ed83");
+                g.Quad(next+U*.021f,lip+U*.021f,ridge,other,(j+seed)%3==0?"668547":"78984f");
+                g.Tri(neck+U*.132f,other,ridge,j%3==0?"a6c76a":"92ad52");
+                if((j+seed)%3==0){
+                    V dot=V.Lerp(ridge,neck+U*.132f,.17f);
+                    g.Ball(dot,new V(.022f,.011f,.023f)*size,"!e4f59a",5,3,tilt);
+                }
+            }
+        }
+        Cap(-.385f,.02f,.27f,.83f,1);
+        Cap(.015f,.02f,.49f,1.14f,2);
+        Cap(.385f,-.044f,.30f,.93f,3);
+        Cap(-.133f,-.19f,.204f,.71f,4);
+        Cap(.141f,.18f,.183f,.67f,5);
+    }
     Geo Resource(int kind)
     {
         var g=new Geo();
@@ -262,14 +319,9 @@ public sealed partial class ResinField
         }else if(kind==3){
             Outposts.Mineral(g,V.zero,1);
         }else if(kind==4){
-            for(int j=0;j<8;j++){
-                V a=Dir(j*2.39f)*R(.13f,.61f);
-                V b=a+up*R(.25f,.89f);
-                g.Rod(a,b,.055f,.036f,"50704d",6);
-                g.Ball(b,new V(.134f,.133f,.115f),"acba38",7,4);
-                g.Rod(b,b+up*.20f,.119f,.045f,"!aaff44",6);
-                for(int n=0;n<3;n++)g.Tri(a, a+up*.24f+Dir(j+n)*.23f,b,"5d8436");
-            }
+            // A colony grows out of a waterlogged branch, even on flooded
+            // floorboards. Keep the stalks in the sampler's reach envelope.
+            SporeLog(g);
         }else{
             // A seized drive assembly. Bolts match the wrench in the kit.
             g.Box(up*.11f,new V(1.13f,.238f,.71f),"392f35");

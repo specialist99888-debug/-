@@ -24,9 +24,17 @@ public static partial class Structures
                 if(j%4==0||j%4==1)B(g,x+i*.163f,.042f,z,.068f,.007f,.412f,Gold);
             }
             Solid(root,V(x,0,-.061f),V(.607f,.076f,12.25f),"wood");
-            for(int j=0;j<4;j++){
-                B(g,i*.304f,.033f,j<2?-6.818f+j*.457f:6.183f+(j-2)*.457f,.719f,.017f,.115f,Ochre,Ry(i*(j<2?32:-32)));
-            }
+        }
+        // Paint both halves against one shared mitre, flush to the dirt.
+        for(int end=-1;end<=1;end+=2)
+        for(int j=0;j<2;j++){
+            float z=end*(6.47f+j*.52f);
+            V3 apex=V(0,.009f,z-end*.211f),notch=apex+Z*(end*.147f);
+            V3 left=apex-X*.635f+Z*(end*.36f),right=apex+X*.635f+Z*(end*.36f);
+            V3 l=left+X*.067f+Z*(end*.109f),r=right-X*.067f+Z*(end*.109f);
+            if(end<0){(left,right)=(right,left);(l,r)=(r,l);}
+            g.Quad(apex,left,l,notch,Ochre);
+            g.Quad(apex,notch,r,right,Ochre);
         }
         // An elevated overhead crane sits entirely out of the players' collision path.
         for(int i=-1;i<=1;i+=2){

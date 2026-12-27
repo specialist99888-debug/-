@@ -87,7 +87,7 @@ public sealed partial class Contract
         int j=w-FirstMachine;
         return Machine(j)+(j switch { 1 or 7=>Vector3.up*BatteryHeight,
             8=>new Vector3(-1.185f,1.696f,.99f),5 or 6=>new Vector3(0,1.34f,-.22f),
-            >=9 and <15=>new Vector3(.76f,1.37f,-.31f),_=>Vector3.up });
+            >=9 and <15=>new Vector3(.76f,1.37f,-.31f),>=15=>new Vector3(0,1.137f,-.583f),_=>Vector3.up });
     }
     public static float LeverPhase(float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(.31f,.68f,t));
     // Shared contact instant for the sound, splinters and animated tool.

@@ -58,32 +58,22 @@ public static partial class Outposts
         Wall(16.32f,24.121f,21.64f,7.823f);
         Wall(23.54f,17.243f,7.21f,10.1f);
         Wall(0,26.83f,11.38f,2.29f);
-        for(int i=0;i<20;i++){
-            V a=P(-16+9*(i%5),10+Mathf.Sin(i)*.42f,Mathf.Floor(i/5f)*8.55f-3);
-            float h=6+Mathf.Abs(2-i%5)*1.3f+Mathf.Cos(i*57)*3.11f+i/3f;
-            g.Rod(a,a+Y*h+P(1.436f,0,-1.84f),7,1.43f,Zinc(i),7);
-            g.Rod(a+Y*(h-.52f)+P(1.436f,0,-1.84f),a+Y*(h+.32f)+P(1.436f,0,-1.84f),1.914f,1.26f,"4b523b",7);
-        }
-        for(int j=0;j<2;j++)
-        for(int k=-1;k<=1;k+=2){
-            float x=k*(10.55f+j*7.9f);
-            V p=P(x,.03f,-7.23f);
-            g.Rod(p,p+P(0,14.4f,1),5.08f,3.52f,Zinc(j*k),7);
-            s.Block(p+Y*6,P(8.94f,12,8.94f));
-            for(int i=0;i<6;i++)g.Ball(p+P(.47f*k*i,i*.47f,-5.24f),P(2.42f,3.07f,2.5f),Zinc(i*3),6,4);
-        }
+        Escarpment(s,g);
+        var seam=new Geo();
         for(int i=0;i<52;i++){
             float z=-7.64f+i*.643f;
             for(int k=-1;k<=1;k+=2){
                 if(k==1&&z>12&&z<22.5f)continue;
                 V a=P(5.93f*k,0,z);
-                g.Rod(a,a+Y*6.79f+X*(.72f*k*Mathf.Sin(29.3f*i)),1.44f+.245f*Mathf.Sin(9*i),1.114f,Zinc(i*13),5);
+                seam.Rod(a,a+Y*6.79f+X*(.72f*k*Mathf.Sin(29.3f*i)),1.44f+.245f*Mathf.Sin(9*i),1.114f,Zinc(i*13),5);
             }
             if(i%3==0){
                 V top=P(Mathf.Sin(i*23.4f)*3.2f,6.52f,z);
                 g.Rod(top,top+P(.216f,-1.03f,0),.52f,0,Zinc(i),4);
             }
         }
+        seam.Collider(s.root,"Выработка");
+        g.Stamp(seam,V.zero,1,UnityEngine.Quaternion.identity);
         for(int j=0;j<7;j++){
             float z=-7.56f+5.23f*j;
             for(int k=-1;k<=1;k+=2){
@@ -133,10 +123,6 @@ public static partial class Outposts
         Crate(s,g,-3.725f,0,-14.5f,1.568f,8);Crate(s,g,-1.62f,0,-14.3f,.952f,-3);
         Crate(s,g,12.455f,0,14.127f,1.439f,3);
         StoneBed(g,P(-3,0,3.8f),1);
-
-
-
-
 
         var cart=new Geo();
         B(cart,0,.536f,0,1.953f,.229f,2.473f,Coal);

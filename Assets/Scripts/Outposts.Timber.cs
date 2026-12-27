@@ -120,6 +120,86 @@ public static partial class Outposts
         }
     }
 
+    // Raised boards, flood stains and equipment survive when a sample
+    // has been cut. Keep the centre clear for the battery and a second worker.
+    static void WaterHouse(Geo g,float x,float z,bool bell){
+        void Part(float a,float b,float c,float w,float h,float d,string tint,Quaternion q=default)
+            =>g.Box(P(x+a,b,z+c),P(w,h,d),tint,q);
+        for(int i=0;i<17;i++){
+            float a=-3.52f+i*.44f;
+            Part(a,.269f,0,.427f,.012f,7.53f,i%5==1?"72493a":i%3==0?"684337":"7c523e");
+            Part(a,2.1f,3.748f,.427f,3.87f,.074f,Timber(i*17+2));
+            Part(a,.74f,3.703f,.429f,.969f+.134f*Mathf.Sin(3.21f*i),.027f,i%2==0?"46373a":"423335");
+        }
+        for(int side=-1;side<=1;side+=2){
+            for(int j=0;j<13;j++)
+                Part(side*3.674f,.373f+j*.296f,0,.066f,.285f,7.59f,j<3?"48333a":Timber(j*7+side));
+            for(int j=-1;j<=1;j++){
+                Part(side*3.551f,2.13f,j*3.52f,.176f,4.26f,.194f,Creosote);
+                Part(side*3.56f,.598f,j*3.52f,.214f,.636f,.244f,Zinc(3));
+            }
+            Part(side*2.15f,3.685f,3.471f,2.75f,.192f,.22f,Creosote);
+            g.Bar(P(x+side*3.48f,2.49f,z+3.475f),P(x+side*2.16f,3.68f,z+3.475f),.164f,.19f,Wood);
+            // Slatted daylight through the windows and two storm battens.
+            float u=side*3.611f;
+            Part(u,2.04f,-.41f,.092f,1.79f,2.067f,Coal);
+            for(int j=-1;j<=1;j+=2){
+                for(int k=-1;k<=1;k+=2)
+                    Part(u-side*.071f,2.036f+j*.398f,-.41f+k*.478f,.059f,.698f,.825f,j<0?"445158":"57767b");
+                Part(u-side*.11f,2.04f+j*.895f,-.41f,.216f,.141f,2.271f,Creosote);
+                g.Bar(P(x+u-side*.183f,1.575f+.258f*j,z-1.534f),P(x+u-side*.183f,2.14f+.286f*j,z+.766f),.065f,.215f,Timber(j+17));
+            }
+        }
+        Part(0,3.944f,1.68f,7.412f,.264f,.247f,Creosote);
+        Part(0,3.944f,-1.89f,7.412f,.264f,.247f,Creosote);
+        Part(0,.37f,3.55f,7.107f,.19f,.15f,Creosote);
+        Part(0,2.094f,3.544f,1.438f,1.586f,.05f,Creosote);
+        Part(0,2.094f,3.51f,1.351f,1.484f,.04f,"433336");
+        // Dock clock, an old map or the quarantine roster.
+        if(bell){
+            V middle=P(x,2.044f,z+3.41f);
+            g.Rod(middle,middle-Z*.07f,.65f,.651f,Gold,16);
+            g.Rod(middle-Z*.07f,middle-Z*.096f,.585f,.585f,Bone,16);
+            V pivot=middle-Z*.111f;
+            for(int j=0;j<12;j++)g.Bar(pivot+Rz(j*30)*Y*.415f,pivot+Rz(j*30)*Y*.53f,.026f,.024f,Tar);
+            g.Bar(pivot,pivot+P(-.17f,.36f,0),.044f,.054f,Tar);
+            g.Bar(pivot,pivot+P(.21f,.09f,0),.053f,.061f,Tar);
+        }else{
+            for(int i=0;i<4;i++){
+                float a=(i%2-.5f)*.585f,h=2.06f+i/2*.634f-.324f;
+                Part(a,h,3.478f,.497f,.573f,.017f,i==0?"c89c6e":"cbbb96",Rz(i*5-7));
+                Part(a,h+.22f,3.453f,.056f,.048f,.031f,Rust);
+                for(int j=0;j<4;j++)Part(a-.038f,h+.094f-j*.081f,3.462f,.308f+i*.026f,.022f,.008f,Creosote);
+            }
+        }
+        // Counter props touch the existing table tops at 1.10 m.
+        float shelf=x>0?1:-1;
+        Part(2.26f*shelf,1.368f,2.94f,1.12f,.539f,.511f,Metal);
+        Part(2.26f*shelf,1.667f,2.94f,1.16f,.076f,.558f,Zinc(4));
+        for(int i=-1;i<=1;i+=2)Part(2.26f*shelf+.364f*i,1.528f,2.676f,.096f,.194f,.04f,Gold);
+        Part(-2.234f*shelf,1.115f,2.708f,.68f,.024f,.431f,Bone,Ry(14));
+        for(int j=0;j<4;j++)Part(-2.23f*shelf,1.139f,2.614f+j*.053f,.41f,.008f,.009f,Board,Ry(14));
+        for(int j=0;j<3;j++){
+            V foot=P(x-(1.85f+.216f*j)*shelf,1.101f,z+3.103f);
+            Column(g,foot,.268f,.098f,j%2==0?"485c4c":"9b5137",8);
+            Column(g,foot+Y*.133f,.077f,.102f,Bone);
+            Column(g,foot+Y*.26f,.115f,.047f,Tar);
+        }
+        V ring=P(x-2.21f*shelf,2.604f,z+3.49f);
+        for(int j=0;j<20;j++){
+            V a=ring+Rz(j*18)*X*.5f,b=ring+Rz((j+1)*18)*X*.5f;
+            g.Rod(a,b,.119f,.119f,j%5<=1?Bone:"ca4c26",7);
+        }
+        Part(2.204f*shelf,2.14f,3.335f,1.814f,.109f,.552f,Wood);
+        for(int i=-1;i<=1;i+=2)Part(2.204f*shelf+i*.65f,1.965f,3.429f,.085f,.304f,.294f,Creosote);
+        for(int j=0;j<4;j++){
+            V foot=P(x+(1.576f+j*.371f)*shelf,2.195f,z+3.344f);
+            Column(g,foot,.338f,.132f,j%2==0?Rust:Metal);
+            Column(g,foot+Y*.218f,.059f,.135f,Gold);
+            Column(g,foot+Y*.325f,.05f,.148f,Tar);
+        }
+    }
+
     static void Cottage(Site s,Geo g,Geo lit,float x,float z,bool bell=false)
     {
         float eave=bell?6.83f:4.22f;
@@ -157,8 +237,11 @@ public static partial class Outposts
         B(g,x,(eave+3.07f)*.5f,z-3.902f,2.58f,eave-3.07f,.23f,Board);
         B(g,x,3.06f,z-4.041f,2.72f,.24f,.27f,Creosote);
         B(g,x,3.35f,z+3.68f,3.4f,.12f,.19f,Wood);
-        g.Bar(P(x,3.4f,z+3.68f),P(x,2.33f,z+3.68f),.047f,.045f,Coal);
-        Lamp(g,P(x,2.104f,z+3.68f),.76f);
+        var hook=PierLight(x,z);
+        g.Bar(hook+Y*1.296f,hook+Y*.226f,.047f,.045f,Coal);
+        Lamp(g,hook,.76f);
+        B(g,hook.x,3.407f,z+2.804f,.128f,.131f,1.774f,Wood);
+        WaterHouse(g,x,z,bell);
         if(!bell){
             B(g,x+2.88f,5.84f,z+1.84f,.79f,5,.85f,Rust);
             B(g,x+2.88f,8.27f,z+1.84f,.94f,.252f,.969f,Metal);
@@ -215,6 +298,7 @@ public static partial class Outposts
         }
     }
 
+    static readonly V Berth=P(-6.3f,.23f,-6.2f);
     static void Village(Site s,Geo g,Geo lit)
     {
         Boardwalk(s,g,P(0,0,-32),P(0,0,14.89f),4.15f);
@@ -226,6 +310,16 @@ public static partial class Outposts
         SwitchBay(s,g,1,P(-2.287f,4.65f,1.38f));
         Cottage(s,g,lit,-14,5.48f);Cottage(s,g,lit,14,12);
         Cottage(s,g,lit,0,19,true);
+        // Fungal beds stay visibly damp after the fruiting bodies have been cut.
+        for(int i=0;i<3;i+=2){
+            V rot=Loot(1,i);
+            g.Ball(rot,P(.958f,.017f,.528f),"3c3129",9,4);
+            for(int j=0;j<12;j++){
+                V a=rot+P(.774f*Mathf.Sin(j*12.23f),.009f,.35f*Mathf.Cos(j*12.23f));
+                g.Ball(a,P(.174f,.037f,.11f),j%3==0?"434520":"393625",6,4,Ry(j*14));
+                g.Bar(a,a+P(.148f*Mathf.Sin(j),.067f+.077f*Mathf.Cos(j*24),.135f),.065f,.042f,j%4==0?Board:"4b572b");
+            }
+        }
         for(int i=0;i<5;i++){
             float x=i==2?2.287f:-2.287f,z=-24+i*8.46f;
             Column(g,P(x,0,z),4.715f,.129f,Creosote);
@@ -243,12 +337,26 @@ public static partial class Outposts
             }
             // Half-submerged attics and chimneys protrude beyond the jetty.
             for(int j=0;j<3;j++){
-                V a=P(k*(j==1?24:15),.137f,(j-1)*18);
-                for(int i=-1;i<=1;i+=2)
-                    g.Box(a+X*i*2.053f+Y*1.23f,P(5.47f,.201f,9.683f),Zinc(j*2+i),Rz(-32*i));
-                g.Tri(a-4.5f*X-4.69f*Z,a+4.5f*X-4.69f*Z,a+2.711f*Y-4.69f*Z,Board);
-                g.Box(a+P(2.36f,2.027f,2.03f),P(.76f,4.1f,.768f),Rust);
-                s.Block(a+1.08f*Y,P(8.21f,2.4f,9.31f));
+                // The north roofs must clear the back wall AND the far bench in the eastern house.
+                V a=P(k*(j==1?29:15),.137f,j==2?25.36f:j==1?.69f:-18);
+                var wreck=new Geo();
+                for(int i=-1;i<=1;i+=2){
+                    V pitch=a+X*i*2.053f+Y*1.23f;
+                    wreck.Box(pitch,P(5.47f,.201f,9.683f),Zinc(j*2+i),Rz(-32*i));
+                    for(int n=0;n<10;n++)
+                        g.Box(pitch+Z*(n*1.047f-4.7f)+Y*.125f,P(5.451f,.096f,.089f),n%3==0?Rust:Metal,Rz(-32*i));
+                    var ridge=a+4.69f*Z*i;
+                    wreck.Tri(ridge-4.195f*X*i,ridge+4.195f*X*i,ridge+2.54f*Y,Board);
+                    g.Box(ridge+Y*.993f+Z*i*.037f,P(1.37f,1.536f,.138f),Creosote);
+                    for(int n=0;n<4;n++)
+                        g.Box(ridge+P(n%2==0?-.293f:.293f,n<2?.654f:1.324f,i*.119f),P(.505f,.585f,.042f),"293440");
+                    g.Box(ridge+Y*1.131f+Z*i*.175f,P(1.86f,.213f,.087f),Wood,Rz(21));
+                }
+                g.Box(a+Y*2.589f,P(.43f,.253f,9.85f),Creosote);
+                wreck.Box(a+P(2.36f,2.027f,2.03f),P(.76f,4.1f,.768f),Rust);
+                g.Box(a+P(2.36f,3.98f,2.03f),P(.975f,.243f,.992f),Metal);
+                wreck.Collider(s.root,"Затонувшая крыша");
+                wreck.Make(s.root,"Затонувшая крыша");
             }
         }
         var boat=new Geo();
@@ -260,7 +368,37 @@ public static partial class Outposts
             B(boat,0,.219f,k*.855f,1.86f,.13f,.375f,Board);
         }
         B(boat,0,0,-1.82f,1.93f,.75f,.15f,Board);B(boat,0,-.165f,-.11f,1.9f,.12f,3.4f,Board);
-        boat.Bar(P(.131f,.43f,1.435f),P(-1.85f,.28f,-1.25f),.099f,.096f,Gold);
+        // A flat bow and short angled plank seal the gap under the front seat.
+        boat.Tri(P(-.94f,-.161f,1.424f),P(0,-.157f,2.659f),P(.94f,-.161f,1.424f),Wood);
+        for(int j=0;j<10;j++)B(boat,0,-.08f,-1.56f+j*.296f,1.754f,.069f,.277f,Timber(j*13));
+        for(int k=-1;k<=1;k+=2){
+            for(int j=0;j<3;j++){
+                B(boat,k*.833f,.061f,-1.408f+j*1.226f,.11f,.634f,.106f,Creosote);
+                B(boat,k*.845f,.374f,-1.408f+j*1.226f,.215f,.062f,.172f,Metal);
+            }
+            B(boat,k*1.014f,.22f,-.19f,.032f,.072f,3.22f,Gold);
+        }
+        // The oar lies across both seats, inside the gunwales.
+        boat.Rod(P(.462f,.341f,1.363f),P(-.236f,.341f,-.865f),.046f,.054f,Gold,8);
+        boat.Bar(P(-.227f,.345f,-.82f),P(-.422f,.345f,-1.447f),.216f,.093f,Wood);
+        boat.Bar(P(-.323f,.345f,-1.102f),P(-.388f,.345f,-1.31f),.222f,.098f,Gold);
+        boat.Rod(P(.434f,.341f,1.271f),P(.516f,.341f,1.519f),.06f,.06f,Creosote,7);
+        var hull=new GameObject("Швартовка").transform;
+        hull.SetParent(s.root,false);hull.localPosition=Berth;hull.localRotation=Ry(-23);
+        void Hull(V at,V size){
+            var box=hull.gameObject.AddComponent<BoxCollider>();box.center=at;box.size=size;
+            Footing.Register(hull,at,size,"wood");
+        }
+        Hull(P(0,-.059f,-.143f),P(1.94f,.217f,3.32f));
+        Hull(P(0,.122f,1.559f),P(1.41f,.531f,.984f));
+        for(int k=-1;k<=1;k+=2){
+            Hull(P(.94f*k,.14f,-.19f),P(.198f,.598f,3.267f));
+            Hull(P(0,.128f,k*.855f),P(1.81f,.325f,.374f));
+        }
+        Hull(P(0,.042f,-1.82f),P(1.947f,.703f,.16f));
+        V tie=P(-7.59f,.57f,-4.732f);
+        Column(g,tie-Y*1.53f,1.883f,.083f,Wood,8);
+        Cable(g,tie+Y*.23f,Berth+Ry(-23)*P(0,.415f,2.666f),.125f,.033f);
         s.motion=boat.Make(s.root,"Лодка на привязи");
         Sign(g,P(0,3.16f,-23.948f),"ПРИСТАНЬ",5.68f,1.018f,Board);
         for(int k=-1;k<=1;k+=2)Column(g,P(2.724f*k,0,-23.948f),3.467f,.15f,Creosote);

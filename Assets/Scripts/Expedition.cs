@@ -23,8 +23,10 @@ public sealed partial class Contract
     public int NearbyJob(Crew p){
         int site=District.Site(p.p);
         if(site<0||stations[site]>=2)return -1;
-        V d=ConsolePos(site)-p.p;
-        return d.sqrMagnitude<3.3f*3.3f&&Mathf.Abs(d.y)<1.9f?site:-1;
+        V panel=ConsolePos(site),d=panel-p.p;
+        if(d.sqrMagnitude>3.1f*3.1f||Mathf.Abs(d.y)>=1.9f||d.z<.24f||!Facing(p,panel))return -1;
+        V lever=panel+new V(.28f,1.3f,-.557f);
+        return Touch(p,lever)?site:-1;
     }
     public bool CanUse(Crew p,int tool)=>p!=null&&tool>=0&&tool<ToolCount&&(tool switch {
         2=>p.shellGun,3=>p.longGun,Launcher=>p.launcher,Prod=>p.baton,_=>true});
@@ -34,7 +36,9 @@ public sealed partial class Contract
     public bool Opened(int i)=>(looted & (1<<i))!=0;
     public int Locker(Crew p){
         int i=District.CampAt(p.p,2.95f);
-        return i>=0&&!Opened(i)&&Mathf.Abs(District.Camps[i].y-p.p.y)<1.9f?i:-1;
+        if(i<0||Opened(i))return -1;
+        V a=District.Camps[i];
+        return Mathf.Abs(a.y-p.p.y)<1.9f&&Facing(p,a)&&Touch(p,a+V.up*.918f,.32f)?i:-1;
     }
     public static readonly string[] logs={
         "У них наши голоса. На зов из леса не отвечать.",

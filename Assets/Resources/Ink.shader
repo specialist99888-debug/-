@@ -83,12 +83,15 @@ Shader "Pine/Ink" {
    float glow=search;
    float beam=pow(saturate(dot(_Aim,dir)),24.)*smoothstep(.72,7.,z);
    glow+=_Torch*beam*.032;
+   float surfaceDepth=length(world-_WorldSpaceCameraPos);
    [loop] for(int j=0;j<_Count;j++){
      float3 L=_Lamps[j].xyz-_WorldSpaceCameraPos;
      float along=dot(L,dir);
      float d=length(L-dir*along);
-     if(along>0 && along<length(world-_WorldSpaceCameraPos)+.58 && _Lamps[j].w>0)
-         glow+=.45*exp2(-d*3.4)*(.32+.68*_Night)*smoothstep(.45,1.1,z);
+     if(along>.52 && along<surfaceDepth+.32 && _Lamps[j].w>0){
+         float visible=smoothstep(-.32,.04,surfaceDepth-along)*smoothstep(.52,1.92,along);
+         glow+=.36*exp2(-d*3.85)*(.32+.68*_Night)*visible;
+     }
    }
    glow=clamp(glow,0.,.77)*smoothstep(.66,1.67,z);
    float a=saturate(ink+(1.-ink)*glow);

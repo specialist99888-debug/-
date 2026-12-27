@@ -51,14 +51,18 @@ public sealed partial class Contract
         return (Flat(delta)<1.07f||V.Dot(p.Aim,ray.normalized)>.34f)&&ClearReach(p.p+V.up*.93f,freight.centre);
     }
     readonly RaycastHit[] handleHits=new RaycastHit[16];
-    bool ClearReach(V start,V end){
+    bool ClearReach(V start,V end,float skin=.03f){
         V d=end-start;
-        if(d.sqrMagnitude<.01f)return true;
-        int n=Physics.RaycastNonAlloc(start,d.normalized,handleHits,d.magnitude-.03f,
+        float length=d.magnitude;
+        if(length<=skin+.017f)return true;
+        int n=Physics.RaycastNonAlloc(start,d/length,handleHits,length-skin,
             Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         for(int i=0;i<n;i++)if(!(handleHits[i].collider is CharacterController))return false;
         return true;
     }
+    // Only trim the last centimetres occupied by the target itself. Using the
+    // contact point, instead of the centre of its collider, keeps walls solid.
+    internal bool Touch(Crew p,V contact,float skin=.052f)=>ClearReach(AtEyes(p),contact,skin);
     void TakeCase(int id){
         if(!CanReachCase(id))return;
         var p=crew[id];

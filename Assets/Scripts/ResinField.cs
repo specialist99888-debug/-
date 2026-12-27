@@ -145,7 +145,7 @@ public sealed partial class ResinField
         foreach(var c in root.GetComponentsInChildren<MeshCollider>(true))Drop(c.sharedMesh);
         Drop(root.gameObject);
     }
-    public int Nearby(Contract.Crew p,byte[] hits)
+    public int Nearby(Contract.Crew p,byte[] hits,Contract shift)
     {
         float best=3.55f;int found=-1;
         V direction=Quaternion.Euler(0,p.yaw,0)*V.forward;
@@ -161,7 +161,9 @@ public sealed partial class ResinField
                 float dot=V.Dot(direction,d.normalized);
                 if(dot<.24f&&dist>1.3f)continue;
                 float score=dist+.56f*(1-dot);
-                if(score<best){best=score;found=i;}
+                if(score<best&&shift.Touch(p,HarvestPoint(i,p.p),nodes[i].kind<=1?.231f:.083f)){
+                    best=score;found=i;
+                }
             }
         }
         return found;

@@ -280,17 +280,19 @@ public static partial class Structures
                         g.Quad(a,b,b+.021f*X,a+.021f*X,"514853");
                     }
                 }
-                if(n==3 || (n==0&&i==1)) continue;
+                // The east rack and the south-west wood store occupy two
+                // stretches of fence. Keep the braces out of stacked timber.
+                if(n==3||n==0&&i==1||n==1||n==2&&i==1)continue;
                 float pos=i*(5.72f+.47f*n);
                 for(int j=0;j<4;j++)
                 {
-                    B(g,pos+.085f*Mathf.Cos(j),.191f+j*.237f,11.548f,2.667f,.223f,.129f,Plank(j+n),Rz(Mathf.Cos(j*n+2)*5));
+                    B(g,pos,.191f+j*.237f,11.548f,2.667f,.218f,.129f,Plank(j+n));
                     for(int k=-1;k<=1;k+=2) B(g,pos+k*.993f,.191f+j*.24f,11.475f,.041f,.043f,.025f,Ink);
                 }
                 for(int j=-1;j<=1;j+=2)
-                    B(g,pos+j*1.02f,.596f,11.706f,.16f,1.361f,.179f,Wood,Rx(11));
-                g.Bar(V(pos-.777f,.079f,10.837f),V(pos-.777f,.943f,11.433f),.122f,.16f,Cut);
-                g.Bar(V(pos+.777f,.079f,10.837f),V(pos+.777f,.943f,11.433f),.122f,.16f,Cut);
+                    B(g,pos+j*1.02f,.596f,11.696f,.16f,1.361f,.179f,Wood);
+                g.Bar(V(pos-.777f,.079f,10.837f),V(pos-.777f,.943f,11.475f),.122f,.16f,Cut);
+                g.Bar(V(pos+.777f,.079f,10.837f),V(pos+.777f,.943f,11.475f),.122f,.16f,Cut);
             }
             Transform fence=Place(g,parent,"Периметр "+(n+1),Vector3.zero,n*90);
             for(int i=-1;i<=1;i+=2)
@@ -319,19 +321,19 @@ public static partial class Structures
         Crate(yard,V(6.41f,0,4.746f),1.128f,9);
         Crate(yard,V(5.217f,0,4.958f),.866f,-17);
         Crate(yard,V(6.446f,1.016f,4.72f),.742f,-7);
-        LogStack(yard,V(9.706f,.02f,-7.327f),5,.264f,4.919f,true);
-        LogStack(yard,V(-8.06f,.02f,-9.641f),4,.23f,4.86f,true);
+        LogStack(yard,V(9.15f,.005f,-7.327f),5,.264f,4.47f,true);
+        LogStack(yard,V(-8.06f,.005f,-9.641f),4,.23f,4.86f,true);
         for(int k=-1;k<=1;k+=2){
             float a=-8.06f+1.482f*k;
             B(yard,a,.22f,-8.634f,.162f,.48f,.212f,Dark);
             B(yard,a,.374f,-8.634f,.188f,.105f,.232f,Gold);
         }
         for(int i=-1;i<=1;i+=2)
-            B(yard,9.662f,.483f,-7.327f+i*1.397f,4.829f,1.058f,.167f,Dark);
+            B(yard,9.15f,.483f,-7.327f+i*1.397f,4.57f,1.058f,.167f,Dark);
         var t=Place(yard,parent,"Кабели и склад",Vector3.zero);
         for(int i=-1;i<=1;i+=2) Solid(t,V(i<0?-3.12f:6.17f,2.746f,i<0?8.66f:6.933f),V(.282f,5.59f,.282f));
         Solid(t,V(5.808f,.82f,4.856f),V(2.26f,1.776f,1.277f));
-        Solid(t,V(9.527f,1.011f,-7.327f),V(5.016f,2.091f,2.949f));
+        Solid(t,V(9.15f,1.105f,-7.327f),V(4.642f,2.257f,2.949f));
         Solid(t,V(-8.06f,.716f,-9.641f),V(4.94f,1.425f,1.853f));
     }
 }
