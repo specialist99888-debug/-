@@ -50,7 +50,7 @@ public sealed partial class Shift
             pitch=fall*5*Mathf.Sin(7*fall);
         }
         var q=Q.Euler(pitch,m.bearing,roll);
-        if(!reset&&(freightRoot.position-centre).sqrMagnitude<10){
+        if(!reset&&(freightRoot.position-centre).sqrMagnitude<(m.Holds(local)?.287f:10)){
             float a=1-Mathf.Exp(-dt*(m.lead<0?23:client?26:41));
             centre=V.Lerp(freightRoot.position,centre,a);
             q=Q.Slerp(freightRoot.rotation,q,1-Mathf.Exp(-dt*20));
@@ -91,7 +91,7 @@ public sealed partial class HandArt
     V CasePalm(V world,float grip,V rest){
         var offset=root.parent.InverseTransformPoint(world);
         if(offset.z<=.015f)return rest;
-        float z=Mathf.Clamp(offset.magnitude,.57f,.86f);
+        float z=Mathf.Clamp(offset.magnitude,.57f,.975f);
         V aimed=offset.normalized*z;
         return V.Lerp(rest,aimed,grip);
     }

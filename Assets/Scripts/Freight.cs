@@ -134,9 +134,56 @@ public sealed partial class Contract
         return true;
     }
     static V Drive(Crew p)=>Q.Euler(0,p.yaw,0)*V.ClampMagnitude(new V(p.strafe,0,p.move),1);
-    V PorterMotion(int id){
+    static readonly V caseHalf=new(.589f,.342f,.383f);
+    readonly Collider[] caseTouch=new Collider[16];
+    // Sweep the actual width of the box. This lets a porter slide along a
+    // fence while stopping the far corner before it enters the timber.
+    V CaseSlide(V velocity,float dt){
         var m=freight;
-        if(!m.Tandem)return Drive(crew[id])*2.68f;
+        float speed=velocity.magnitude;
+        if(speed<.01f||m.lift<.9f)return velocity;
+        int n=Physics.BoxCastNonAlloc(m.centre,caseHalf,velocity/speed,handleHits,
+            Q.Euler(0,m.bearing,0),speed*dt+.049f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        for(int i=0;i<n;i++){
+            var hit=handleHits[i];
+            if(hit.collider is CharacterController||hit.distance<.0001f||hit.normal.y>.65f)continue;
+            V normal=new V(hit.normal.x,0,hit.normal.z);normal.Normalize();
+            float into=V.Dot(velocity,normal);
+            if(into<0)velocity-=normal*into;
+        }
+        return velocity;
+    }
+    bool FitsCase(Crew p,float yaw,out V point){
+        var q=Q.Euler(0,yaw,0);
+        V along=q*V.forward;
+        float drop=Mathf.SmoothStep(0,.166f,Mathf.InverseLerp(2,26,p.pitch));
+        point=p.p+along*(1.008f-drop*.39f)+V.up*(.912f-drop);
+        point.y=Mathf.Max(point.y,OnSurface(point)+.438f);
+        if(point.y>p.p.y+1.072f||!ClearReach(p.p+V.up*.935f,point))return false;
+        int n=Physics.OverlapBoxNonAlloc(point,caseHalf,caseTouch,q,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        for(int i=0;i<n;i++){
+            if(caseTouch[i] is CharacterController)continue;
+            if(map.IsTerrain(caseTouch[i]))continue;
+            return false;
+        }
+        return n<caseTouch.Length;
+    }
+    bool GuideCase(Crew p,float dt,out V spot){
+        var m=freight;
+        float aim=Mathf.DeltaAngle(0,Mathf.MoveTowardsAngle(m.bearing,p.yaw,dt*335));
+        if(FitsCase(p,aim,out spot)){m.bearing=aim;return true;}
+        if(FitsCase(p,m.bearing,out spot))return true;
+        // A turn requested at arm's length from a post: keep the load beside
+        // the post. Never pop it into the camera or rotate the camera for it.
+        for(int j=1;j<=6;j++)for(int k=-1;k<=1;k+=2){
+            float slip=Mathf.DeltaAngle(0,aim+k*14*j);
+            if(FitsCase(p,slip,out spot)){m.bearing=slip;return true;}
+        }
+        return false;
+    }
+    V PorterMotion(int id,float dt){
+        var m=freight;
+        if(!m.Tandem)return CaseSlide(Drive(crew[id])*2.68f,dt);
         // A shared push lets one worker guide at walking speed. Equal and opposite
         // inputs cancel. No steering is ever applied to either player's camera.
         V together=(Drive(crew[m.lead])+Drive(crew[m.mate]))*2.91f;
@@ -166,10 +213,12 @@ public sealed partial class Contract
             var rear=crew[m.mate];V side=rear.p-front.p;
             m.bearing=Heading(side)-90;
             spot=(rear.p+front.p)*.5f+V.up*.974f;
-        }else{
-            m.bearing=Mathf.DeltaAngle(0,Mathf.MoveTowardsAngle(m.bearing,front.yaw,dt*305));
-            spot=front.p+m.Forward*1.04f+V.up*.986f;
-            if(!ClearReach(front.p+V.up*.91f,spot))spot=front.p+m.Forward*.375f+V.up*.813f;
+        }else if(!GuideCase(front,dt,out spot)){
+            // Move back through a narrow gap without leaving the load inside a wall.
+            if(Flat(front.p-m.centre)<1.64f&&ClearReach(front.p+V.up*.93f,m.centre))return;
+            int id=m.lead;DropCase(id,false);
+            Tell(id,"Груз остался у преграды   /   Подойдите с другой стороны","release");
+            return;
         }
         if((spot-m.centre).sqrMagnitude<16f&&m.lift<1)
             spot=V.Lerp(m.centre,spot,1-Mathf.Exp(-dt*12));

@@ -155,7 +155,9 @@ public static class Views {
                 int lift=(int)Opt("haul");
                 if(lift>0){
                     c.freight.lead=0;c.freight.lift=1;c.freight.bearing=Opt("turn",p.yaw);
-                    c.freight.centre=p.p+V.up*.986f+c.freight.Forward*1.04f;
+                    c.freight.centre=p.p+V.up*.912f+c.freight.Forward*1.008f;
+                    c.freight.noise=7;
+                    if(lift==1)typeof(Contract).GetMethod("FreightTick",Hidden).Invoke(c,new object[]{.001f});
                     if(lift==2){
                         c.Add(1,"Сосна");c.freight.mate=1;
                         c.crew[1].p=p.p+c.freight.Across*1.72f;

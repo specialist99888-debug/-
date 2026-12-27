@@ -10,7 +10,7 @@ internal static class FreightArt
     const string Red="ad241d",RedEdge="e74621",Shadow="581e23",Steel="51505b",Rubber="211d26",Edge="988c7d";
     static readonly V X=V.right,Y=V.up,Z=V.forward;
     internal static V Grip(bool tandem,int side,int hand){
-        if(!tandem)return new V(hand*.335f,.238f,-.476f);
+        if(!tandem)return new V(hand*.335f,.316f,-.457f);
         return new V(side*.669f,.149f,side*hand*.172f);
     }
     internal static Transform Build(Transform parent,out Transform light){

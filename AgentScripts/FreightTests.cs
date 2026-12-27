@@ -79,6 +79,19 @@ public static class FreightTests
         V before=p.p;Cmd(0,Op.None,1);Frame(30);Cmd(0);Frame(3);
         float solo=Contract.Flat(p.p-before)/.6f;
         Require(solo>2.4f&&solo<2.9f&&p.callPoint==marker,"solo pace and fixed signal");
+        var obstacle=new GameObject("Gate stanchion");
+        var wall=obstacle.AddComponent<BoxCollider>();wall.size=new V(6,3,.18f);
+        wall.center=p.p+V.up+V.forward*2.15f;
+        try{
+            Physics.SyncTransforms();Cmd(0,Op.None,1);Frame(46);Cmd(0);
+            Require(m.lead==0&&m.centre.z<wall.center.z-.46f&&Contract.Flat(m.centre-p.p)>.79f,"front stops before wall");
+            var nearWall=p.p;
+            Cmd(0,Op.None,-1);Frame(15);Cmd(0);Frame(5);
+            Require(p.p.z<nearWall.z-.57f&&m.lead==0,"can reverse from obstacle");
+            Require(m.centre.y-p.p.y<.8f&&m.centre.y-p.p.y>.54f,"lower grip on downward glance");
+        }finally{
+            wall.enabled=false;UnityEngine.Object.Destroy(obstacle);
+        }
         Place(1,p.p+V.right*1.72f);Place(2,p.p+V.forward*2);
         Frame(2);Face(1,Op.Use);Face(2,Op.Use);Frame(38);
         Require(m.lead==0&&m.mate==1&&!m.Holds(2),"two handles only");

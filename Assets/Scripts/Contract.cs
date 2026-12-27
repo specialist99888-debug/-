@@ -275,7 +275,7 @@ public sealed partial class Contract
             bool hauling=freight.Holds(i);
             bool running=!hauling&&CanSprint(p.sprint,p,p.scoped,water);
             Vector3 axis=V.ClampMagnitude(new V(p.strafe,0,p.move),1);
-            V loadDrive=hauling?PorterMotion(i):V.zero;
+            V loadDrive=hauling?PorterMotion(i,dt):V.zero;
             p.speed=hauling?loadDrive.magnitude*.121f:axis.magnitude*(running?1:.66f);
             p.stamina=Mathf.Clamp(p.stamina+dt*(running&&p.speed>0?-8:11),0,100);
             if(p.stamina<2)p.cold=1.6f;else p.cold-=dt;
