@@ -47,6 +47,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Awake()
     {
+        RestoreDisplay();
         QualitySettings.vSyncCount=0; Application.targetFrameRate=100; Application.runInBackground=true;
         alias=PlayerPrefs.GetString("Worker","Лесоруб");publicEndpoint=PlayerPrefs.GetString("DirectHost","");relayHost=PlayerPrefs.GetString("RelayHost","");
         sensitivity=PlayerPrefs.GetFloat("Mouse",2.3f);volume=PlayerPrefs.GetFloat("Mix",.72f);
@@ -239,6 +240,7 @@ public sealed partial class Shift : MonoBehaviour
     {
         if(Application.isBatchMode)return;
         if(!Application.isFocused){if(running&&game.live&&!game.gathering)Submit();return;}
+        if(Input.GetKeyDown(KeyCode.F11))ToggleDisplay();
         if(voiceMenu){if(Input.GetKeyDown(KeyCode.Escape))voiceMenu=false;if(running&&!game.gathering)Submit();return;}
         if(running&&mode==ScreenMode.Tablet&&game.live){TabletInput();return;}
         if(running&&locked&&game.live&&me.panel!=Contract.PanelKind.None){PanelControls();return;}

@@ -50,11 +50,22 @@ public static class MenuTests
             Check("ВЕДУЩИЙ",139,16,41);
             Check("Скопировать для Radmin",230,20,50);
             Check("Подключены через ретранслятор",440,19,48);
-            Check("В лагере    /    E  В счёт долга    R  Вскрыть",355,16,31);
+            Check("В лагере    /    E  В квоту    R  Вскрыть",355,16,31);
             Check("Прямой UDP недоступен. Попробуйте Radmin или ретранслятор.",780,20,54);
             Check("Код BR17 открывает интернет-комнату. Для LAN нужен адрес с кодом.",730,18,32);
             Check("Доступ по приглашению     FishNet    /    "+Application.version+"     Все участники на одной версии",730,16,29);
-            if(n<26)throw new Exception("Menu schema changed");
+            Check("На весь экран",141,20,45);
+            Check("Скримеры",121,20,45);
+            Check("Перезарядка / сеть базы",245,17,30);
+            Check("Пеленг / зов бригады",245,17,30);
+            foreach(var screen in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080),new Vector2Int(3440,1440)}){
+                var fitSize=Shift.WindowSize(5000,3500,screen.x,screen.y);
+                if(fitSize.x>screen.x-30||fitSize.y>screen.y-80||fitSize.x<960||fitSize.y<540)
+                    throw new Exception("Restored window does not fit "+screen);
+            }
+            if(Shift.WindowSize(1600,900,1920,1080)!=new Vector2Int(1600,900))
+                throw new Exception("Window restore changed saved size");
+            if(n<30)throw new Exception("Menu schema changed");
             return $"PASS {n} text boxes, {count} tabs, smallest tested font {min}px, player {Application.version}";
         }finally{
             UnityEngine.Object.DestroyImmediate(font);

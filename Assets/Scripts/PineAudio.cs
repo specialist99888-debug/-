@@ -9,7 +9,24 @@ public sealed class PineAudio : IDisposable
 {
     const int N = Contract.Limit;
     readonly System.Random random = new();
-    readonly Dictionary<string,List<AudioClip>> clips = new();
+    // Every recording in a bank is used before the next shuffle. Slot 0
+    // contains the previous round's last recording when the bank runs out.
+    sealed class Takes
+    {
+        public readonly List<AudioClip> bank=new();
+        int remaining=-1;
+        public AudioClip Next(System.Random dice){
+            bool repeat=remaining==0&&bank.Count>1;
+            if(remaining<=0)remaining=bank.Count;
+            int k=dice.Next(repeat?1:0,remaining);
+            int i=--remaining;
+            (bank[i],bank[k])=(bank[k],bank[i]);
+            return bank[i];
+        }
+    }
+    readonly Dictionary<string,Takes> clips = new();
+    readonly float[] blastLevel=new float[20];
+    readonly bool[] leftSole=new bool[N];
     readonly AudioSource[] voices = new AudioSource[20];
     readonly Transform group;
     readonly AudioSource day, nightForest, rain, engine, blade, rip, station, falls, creek, radio;
@@ -36,8 +53,8 @@ public sealed class PineAudio : IDisposable
         foreach (var clip in Resources.LoadAll<AudioClip>("FieldAudio")) {
             int split = clip.name.LastIndexOf('_');
             string id = split>0 ? clip.name.Substring(0,split) : clip.name;
-            if (!clips.TryGetValue(id,out var bank)) clips.Add(id,bank=new List<AudioClip>());
-            bank.Add(clip);
+            if(!clips.TryGetValue(id,out var takes))clips.Add(id,takes=new Takes());
+            takes.bank.Add(clip);
         }
         for (int i=0;i<voices.Length;i++) voices[i]=Source("Emitter "+i);
         day=Loop("day"); nightForest=Loop("night"); rain=Loop("rain");
@@ -61,18 +78,7 @@ public sealed class PineAudio : IDisposable
         return source;
     }
 
-    // Shuffle without putting the last take straight back into circulation.
-    AudioClip Next(string id)
-    {
-        if (!clips.TryGetValue(id,out var bank)) return null;
-        int n=bank.Count-1;
-        if (n==0) return bank[0];
-        int i=random.Next(n);
-        var clip=bank[i];
-        bank[i]=bank[n];
-        bank[n]=clip;
-        return clip;
-    }
+    AudioClip Next(string id)=>clips.TryGetValue(id,out var takes)?takes.Next(random):null;
 
     AudioSource Loop(string id,float range=0,V point=default)
     {
@@ -110,13 +116,13 @@ public sealed class PineAudio : IDisposable
     }
 
     static float Level(string id) => id switch {
-        "shotgun" or "rifle" => .88f, "roar" => .94f, "crash" or "hurt" => .78f,
+        "shotgun" => .77f, "rifle" => .835f, "roar" => .94f, "crash" or "hurt" => .78f,
         "saw" or "poweroff" or "flash" => .7f,
         "click" => .18f, "loot" or "sale" or "upgrade" => .36f,
         "bell" or "dawn" or "win" or "loss" or "horn" => .33f,
         "whisper" or "screech" or "lure" => .51f,
         "pant" or "breath" => .19f, "cloth" => .085f, "owl" => .26f,
-        "grass" or "mud" or "metal" or "water" or "wood" => .29f,
+        "grass" => .236f, "mud" => .26f, "metal" => .275f, "water" => .394f, "wood" => .217f,
         "notice" => .66f, "bellow" => .82f, "maul" => .79f, "tread" => .63f, "sniff" => .53f,
         "launch" => .77f, "spark" => .63f, "pulse" or "lockon" or "pip" => .36f,
         "stride" => .66f, "snap" => .41f, "thunder" => .32f,
@@ -132,7 +138,7 @@ public sealed class PineAudio : IDisposable
         "chop" or "pick" => 27, _ => 40
     };
 
-    void Emit(string id, V? origin=null, float gain=1)
+    void Emit(string id, V? origin=null, float gain=1,float balance=0)
     {
         if (id=="knock") id="snap";
         if (Silent || !group || string.IsNullOrEmpty(id) || gain<=0) return;
@@ -153,8 +159,11 @@ public sealed class PineAudio : IDisposable
         nextVoice=(slot+1)%voices.Length;
         a.Stop();
         a.clip=clip; a.volume=level;
+        bool shot=id is "shotgun" or "rifle";
+        blastLevel[slot]=shot?level:0;
+        a.panStereo=balance;
         a.pitch=(id=="lure" || id=="dawn" || id=="sale" || id=="win") ? 1 :
-            (id=="shotgun" || id=="rifle") ? Vary(.98f,1.02f) : Vary(.924f,1.066f);
+            shot?Vary(.967f,1.029f):id is "growl" or "bellow" or "tread" or "maul" ? Vary(.836f,.963f) : Vary(.924f,1.066f);
         a.spatialBlend=origin.HasValue ? 1 : 0;
         if (origin.HasValue) {
             a.minDistance=3; a.maxDistance=range;
@@ -234,11 +243,14 @@ public sealed class PineAudio : IDisposable
                 float moved=Contract.Flat(p.p-previous[i]);
                 if (moved<4 && p.speed>.12f && p.fall<=0 && p.fall>=-3.1f)
                     stride[i]+=moved;
-                if (stride[i]>(p.speed>.76f ? 2.64f : 2.09f)) {
-                    stride[i]=Vary(0,.27f);
+                bool running=p.speed>.76f;
+                if (stride[i]>(running?2.65f:2.12f)) {
+                    stride[i]=Vary(.025f,.314f);
+                    leftSole[i]=!leftSole[i];
                     if (mine || p.Near(listener.p,17)) {
-                        Emit(Ground(p.p),mine ? null : p.p,mine ? (p.speed>.76f ? 1f : .76f) : .59f);
-                        if (mine && random.Next(3)==0) Emit("cloth");
+                        float weight=(mine?(running?1f:.79f):.61f)*Vary(.91f,1.061f);
+                        Emit(Ground(p.p),mine?null:p.p,weight,!mine?0:leftSole[i]?-.086f:.086f);
+                        if(mine&&random.Next(running?4:6)==0)Emit("cloth",null,running?.86f:.59f);
                     }
                 }
                 if (!mine) {
@@ -363,6 +375,7 @@ public sealed class PineAudio : IDisposable
         }
     }
 
+    public static float ShotEnvelope(float age)=>Mathf.SmoothStep(1f,.33f,Mathf.InverseLerp(.163f,.823f,age));
     public void Weather(float dt,float wet,float wading) => wetness=Mathf.Clamp01(wet);
 
     public void Tick(float dt,float night,float speed,float bearDistance,float generatorDistance,bool powered)
@@ -377,6 +390,14 @@ public sealed class PineAudio : IDisposable
             pressure=Mathf.MoveTowards(pressure,0,dt);
         }
         fieldUpdated=false;
+        // The recordings include more than two seconds of reverberation.
+        // Taper their tails so a follow-up shot never hides the pump or a growl.
+        if(!Silent)for(int j=0;j<voices.Length;j++){
+            if(blastLevel[j]<=0)continue;
+            var a=voices[j];
+            if(!a.isPlaying){blastLevel[j]=0;continue;}
+            a.volume=blastLevel[j]*ShotEnvelope(a.time);
+        }
         // Leave space for the attack cue. Never try to mask a nearby saw or a running motor.
         float bed=(listener==null ? .51f : 1)*(1-.83f*pressure);
         Fade(day,.121f*(1-night)*bed*(1-.64f*wetness),dt,.16f);

@@ -19,7 +19,7 @@ public sealed partial class Shift
                 progress=game.waveRadius/Mathf.Max(.1f,range);
             }else if(game.ChargingUp&&me.Near(game.bear,25)){
                 label=game.threat==Contract.Threat.Howl?
-                   (game.TrackingLamp&&ready?"РЁВ   /   X   Спасти прожектор":ready?"РЁВ   /   X   Вспышка или укрытие":"РЁВ   /   За укрытие"):
+                   (game.InSearchlight&&ready?"РЁВ   /   X   Спасти прожектор":ready?"РЁВ   /   X   Вспышка или укрытие":"РЁВ   /   За укрытие"):
                    (handsFull?"ТОПОТ   /   G   Освободите руки":"ТОПОТ   /   Прыгните перед волной");
                 progress=1-game.brace/game.AttackDuration;
             }else if(game.rushing){

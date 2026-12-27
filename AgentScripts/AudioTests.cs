@@ -37,6 +37,24 @@ public static class AudioTests
             Check(ids.ContainsKey(id),"missing "+id);
         foreach (string id in "grass wood metal mud water stride roar growl maul bellow sniff notice tread chop pick wrench tap sample shotgun rifle shell wet brass dirt".Split(' '))
             Check(ids[id]>=3,"too few variations for "+id);
+        var container=typeof(PineAudio).GetNestedType("Takes",System.Reflection.BindingFlags.NonPublic);
+        var bag=Activator.CreateInstance(container,true);
+        var takes=(List<AudioClip>)container.GetField("bank").GetValue(bag);
+        var choose=container.GetMethod("Next");
+        var random=new System.Random(348);
+        AudioClip previous=null;
+        foreach(var clip in clips)if(clip.name.StartsWith("mud_"))takes.Add(clip);
+        Check(takes.Count>=5,"mud bank");
+        for(int turn=0;turn<30;turn++){
+            var seen=new HashSet<AudioClip>();
+            for(int j=0;j<takes.Count;j++){
+                var chosen=(AudioClip)choose.Invoke(bag,new object[]{random});
+                Check(chosen!=previous&&seen.Add(chosen),"repeating step");
+                previous=chosen;
+            }
+        }
+        Check(PineAudio.ShotEnvelope(.1f)==1&&PineAudio.ShotEnvelope(.9f)<.37f&&
+            PineAudio.ShotEnvelope(.35f)>PineAudio.ShotEnvelope(.7f),"shot decay");
         var tools=new HashSet<string>();
         foreach (int i in new[]{0,4,5,6,7}) {
             string key=PineAudio.ToolCue(i);
