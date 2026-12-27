@@ -9,6 +9,8 @@
 - В Assets/Scripts также есть HandActions.cs, HandsWork.cs и HandProps.cs (захват, передача вещей и положения кистей), GunTiming.cs, AmmoArt.cs, Ballistics.cs и FireFX.cs (оружие), LastBreath.cs и Spatters.cs (гибель), Footing.cs (поверхность шага) и Felling.cs (валка).
 - Интернет по коду реализован в InternetRoom.cs и BuildTools/Online с Pion WebRTC. В сборку входит Assets/StreamingAssets/ResinOnline.exe. После правок Go собери через PowerShell 7 и `./Checks/BuildOnline.ps1` с Go для Windows x64, затем обнови импорт Unity. Лицензии собирает тот же скрипт. Передача голосовых данных и правила игры остаются в FishNet.
 - Протокол 6 использует MovementWire.cs, GuestTravel.cs, CrewLatency.cs и TriggerFeedback в GunTiming.cs. Груз и сигналы находятся в Freight.cs, FreightArt.cs и FreightView.cs.
+- Логику охоты ищи в BearSenses.cs, BearRoute.cs и BearTrail.cs, блокировку проходов в Fort.cs. Переход квот находится в Ledger.cs, Daybreak.cs и Voyage.cs. QuotaFile.cs сохраняет только начало следующей квоты. Файлы PineSolo.dat и PineCrew.dat находятся в Application.persistentDataPath. Проверяй их только в отдельном тестовом каталоге Logs, как в QuotaTests. В пакетном режиме загрузка и запись игровых слотов отключены.
+- Планшет и выбор рейса находятся в ShiftTablet.cs, TabletScreen.cs и TabletPages.cs. Приборы находятся в FieldSignals.cs, SignalTools.cs, SignalLight.cs, FieldInstruments.cs и PanelDisplay.cs. Исходные данные Миры подключены через Mira.Crew.cs. Инструменты конвертации описаны в BuildTools/Pilot.
 - В Assets/Resources находятся Woodcut.shader, Ink.shader и сетевая заготовка Brigade.prefab. В Assets/Settings лежит конфигурация URP.
 - Проверки вне Assets находятся в AgentScripts и Checks. Выходные файлы в Builds, логи в Logs. В Git хранить исходники с .meta и документацию.
 
@@ -72,6 +74,8 @@ Get-Content Logs/ProbeBuild.txt
 Не выводи звук тестов на наушники или динамики. Проверяй голос в памяти с имитатором. Системную громкость не трогай. Не открывай настоящий микрофон повторно без явного согласия пользователя. В NetProbe все варианты используют вымышленный голос. Режим -Online обращается к публичному PeerServer и STUN с одноразовой комнатой. Другие сетевые прогоны используют локальную сеть или loopback. Для искусственной задержки нужен Python 3. Проверка главного меню выполняется в фоновом редакторе измерением шрифтов.
 
 Совместимость по сети требует одинакового детерминированного порядка ресурсов и одинаковой версии протокола. Не меняй порядок данных без обновления чтения и тестовых снимков. Перед релизом проверь путь к смоле, продажу, питание, обе покупки оружия, ослепление Хозяина, помощь упавшему игроку, поражение и посадку. Прогони подключение с отдельного ПК при наличии второго устройства. Не публикуй артефакты и не меняй настройки сети Windows без запроса пользователя.
+
+В скрытом Play Mode дополнительно выполни сценарии AgentScripts через команду `unity command script run --file AgentScripts/QuotaTests.cs --entry QuotaTests.Run`, подставляя имена QuotaTests, FreightTests, MovementTests, KitTests, TransferTests, CutterTests, TreadTests, CameraTests, FieldSession, FrontierTests, YardTests, TabletTests, PilotTests, SignalTests и HuntTests. После проверок верни редактор в Edit Mode. Команда `python BuildTools/Audio/hunt.py --check` анализирует новые эффекты без звукового выхода.
 
 ## Документация
 
