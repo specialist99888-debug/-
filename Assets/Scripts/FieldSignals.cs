@@ -94,7 +94,7 @@ public sealed partial class Contract
     bool AtCapsule(Crew p)=>LiveField&&p.Near(Anomaly,2.85f)&&Mathf.Abs(p.p.y-Anomaly.y)<2;
     public PanelKind PanelAt(Crew p){
         if(p==null||p.Dead||state!=Result.Live)return PanelKind.None;
-        if(!panelUsed&&(broken||fuel<=0)&&p.Near(Engine)&&Mathf.Abs(p.p.y-Engine.y)<2)return PanelKind.Power;
+        if(!panelUsed&&(broken||fuel<=0)&&AtEngine(p))return PanelKind.Power;
         if(!cacheKnown&&(AtDesk(p)||(Machine(3)-p.p).sqrMagnitude<2.8f*2.8f))return PanelKind.Radio;
         if(p.phase>0&&AtCapsule(p))return PanelKind.Pressure;
         return PanelKind.None;
@@ -184,6 +184,11 @@ public sealed partial class Contract
     void PanelAction(int id,Crew p,Op op){
         if(op==Op.PanelExit||p.panel!=PanelAt(p)||Knocked(id)||Dragged(id)){
             ClearPanel(p);return;
+        }
+        if(op==Op.Flash){
+            // A panic flash closes the instrument and forfeits the hold.
+            // Never strand an operator in a modal screen during an attack.
+            ClearPanel(p);UseFlash(id,p);return;
         }
         int turn=op==Op.PanelLeft?-1:op==Op.PanelRight?1:0;
         if(p.panel==PanelKind.Radio){

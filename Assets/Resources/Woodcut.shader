@@ -42,7 +42,8 @@ Shader "Pine/Woodcut"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
    struct Input { float4 vertex:POSITION; float3 normal:NORMAL; float4 tint:COLOR; float4 data:TEXCOORD0; float2 lane:TEXCOORD1; };
    struct Inter { float4 vertex:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 tint:COLOR; float4 data:TEXCOORD2; float3 meta:TEXCOORD3; float3 obj:TEXCOORD4; };
-   float _Night, _Twilight, _Grid, _Throw, _Torch, _Burst, _Rain, _Haze, _Optics, _Powered;
+   #include "SearchBeam.hlsl"
+   float _Night, _Twilight, _Throw, _Torch, _Burst, _Rain, _Haze, _Optics, _Powered;
    float3 _Mist, _Aim, _Eye, _Enemy;
    float4 _Lamps[12];
    int _Count;
@@ -233,7 +234,7 @@ Shader "Pine/Woodcut"
          extra+=att*(_Lamps[j].w<0?float3(.12,1.12,.97):float3(1.64,.89,.28));
       }
       float v=spot(p-_Eye,_Aim,.084,max(29.,_Throw))*_Torch;
-      v+=_Grid*spot(p-float3(4,2,6),normalize(_Enemy-float3(4,2,6)),.064,38.);
+      v+=PineSpot(p-_SearchOrigin)*.76;
       extra+=(v*1.35+_Burst*saturate(1.-dist/24.))*float3(1.12,.84,.49);
       float3 col=raw*(lighting+extra)+extra*.059;
       float fres=pow(saturate(1.-dot(n,view)),4.);

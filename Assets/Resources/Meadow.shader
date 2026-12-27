@@ -16,7 +16,8 @@ Shader "Pine/Meadow"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-   float _Night,_Twilight,_Torch,_Throw,_Burst,_Grid,_Rain,_Optics,_FallClock,_Haze,_BendBear;
+   #include "SearchBeam.hlsl"
+   float _Night,_Twilight,_Torch,_Throw,_Burst,_Rain,_Optics,_FallClock,_Haze,_BendBear;
    float3 _Mist,_Eye,_Aim,_Enemy;
    float4 _Lamps[12];
    int _Count;
@@ -65,8 +66,7 @@ Shader "Pine/Meadow"
          extra+=a*a*(lamp.w<0?float3(.12,1.12,.97):float3(1.64,.89,.28));
       }
       float spot=_Torch*beam(ray,_Aim,.084,max(29.,_Throw));
-      float3 origin=float3(4.,2.,6.);
-      spot+=_Grid*beam(i.w-origin,normalize(_Enemy-origin),.064,38.);
+      spot+=PineSpot(i.w-_SearchOrigin)*.76;
       extra+=(spot*1.35+_Burst*saturate(1.-d/24.))*float3(1.12,.84,.49);
       float3 rgb=i.pigment.rgb*((ambient+shade*sun)*i.pigment.a+extra)+extra*.045;
       float density=lerp(.0192,.035,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);

@@ -165,7 +165,7 @@ public sealed partial class Contract
         huntingMode=spotted?HuntingMode.Pursuit:HuntingMode.Tracking;
         var victim=crew[prey];
         V diff=victim.p-bear;diff.y=0;float distance=diff.magnitude;
-        float beam=lampOn&&Flat(bear-new V(4,0,6))<27?1.18f:0;
+        float beam=InSearchlight?1.18f:0;
         beam+=FireLight();
         foreach(var p in crew)if(p!=null&&p.Lamp){
             var ray=Heart-AtEyes(p);

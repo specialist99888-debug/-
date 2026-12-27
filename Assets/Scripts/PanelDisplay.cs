@@ -12,6 +12,7 @@ public sealed partial class Shift
             Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?-1:0;
         float wheel=Input.mouseScrollDelta.y;
         if(Input.GetKeyDown(KeyCode.Escape)||Input.GetKeyDown(KeyCode.Q))op=Op.PanelExit;
+        else if(Input.GetKeyDown(KeyCode.X))op=Op.Flash;
         else if(Input.GetKeyDown(KeyCode.E)||Input.GetKeyDown(KeyCode.Return))op=Op.PanelConfirm;
         else if(me.panel==PanelKind.Power){
             if(Input.GetKeyDown(KeyCode.Alpha1))op=Op.Fuse1;
@@ -81,13 +82,14 @@ public sealed partial class Shift
             instruction="A и D   или   колесо мыши     /     Менять частоту";
             command=reception>=1?"E   Записать координаты":"Поймайте самый сильный сигнал";
         }else if(pressure){
-            bool stable=me.pressure>=38&&me.pressure<=64;
+            bool stable=me.pressure>=Contract.MinPressure&&me.pressure<=Contract.MaxPressure;
             Label(x+35,y+58,213,50,"P   "+Mathf.RoundToInt(me.pressure),28,stable?Green:Coral,0,true);
             Label(x+224,y+58,242,50,"В ЗОНЕ    "+me.stable.ToString("F1")+"  /  4 с",18,Teal,2);
             Gauge(x+39,y+116,426,me.pressure*.01f,.38f,.64f);
             Meter(x+39,y+148,426,10,me.stable*.25f,Teal);
             instruction="A   Сбросить давление        D   Подкачать";
-            command="Держите стрелку в зелёной зоне 4 секунды";
+            command="4 с в зелёной зоне    /    Защита "+me.phase.ToString("F1")+" с";
+            if(me.phase<Contract.HoldPressure-me.stable)command="Защита истекает    /    Q   Выйти и дать импульс";
         }else{
             for(int i=0;i<3;i++){
                 bool on=(me.fuses&(1<<i))!=0;
@@ -104,7 +106,15 @@ public sealed partial class Shift
         Label(x+12,y+180,480,34,instruction,17,Snow,1);
         Label(x+12,y+211,480,34,command,18,Gold,1);
         if(notice>0){RectFill(x,y-52,504,41,Ink,6);Label(x,y-52,504,41,toast,17,dangerToast?Coral:Teal,1);}
-        Meter(43,H-63,215,13,me.hp*.01f,Coral);
+        RectFill(26,H-133,293,108,Ink,7);
+        Label(42,H-126,262,32,"Здоровье   "+Mathf.CeilToInt(me.hp)+"%",18,Snow);
+        Meter(43,H-90,255,10,me.hp*.01f,Coral);
+        Label(42,H-75,260,37,me.flashes==0?"X   Выйти    /    Нет вспышек":me.blind>0?"X   Выйти    /    Вспышка "+Clock(me.blind):
+            "X   Вспышка и выход    ×"+me.flashes,16,me.blind<=0&&me.flashes>0?Gold:Dim);
+        if(pressure){
+            bool urgent=me.phase<Contract.HoldPressure-me.stable+1;
+            Meter(x+21,y+247,462,4,me.phase/(me.scanner?16:12),urgent?Coral:Teal);
+        }
         if(me.panic>0)RectFill(0,0,W,H,new Color(.96f,.03f,.02f,me.panic*.34f));
         BearAlert(W*.5f);
     }

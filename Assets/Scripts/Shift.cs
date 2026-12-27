@@ -253,7 +253,7 @@ public sealed partial class Shift : MonoBehaviour
         }
         if(!running||!game.live||game.gathering)return;
         if(mode==ScreenMode.Workshop&&(Input.GetKeyDown(KeyCode.B)||me.Dead||!Contract.InCamp(me))){Show(ScreenMode.Play);return;}
-        if(locked&&Input.GetKeyDown(KeyCode.Tab)){OpenTablet(Page.Debt);return;}
+        if(locked&&!me.Dead&&Input.GetKeyDown(KeyCode.Tab)){OpenTablet(Page.Debt);return;}
         if(!locked||Input.GetKey(KeyCode.M)||Input.GetKey(KeyCode.J)){Submit();return;}
         if(Time.frameCount>ignoreClick&&Cursor.lockState==CursorLockMode.Locked&&Application.isFocused){
             float gain=me.scoped?sensitivity*.32f:sensitivity;
@@ -306,7 +306,8 @@ public sealed partial class Shift : MonoBehaviour
         else if(Input.GetKeyDown(KeyCode.T))op=Op.Radio;
         else if(Input.GetKeyDown(KeyCode.Space))op=Op.Jump;
         else if(Input.GetKeyDown(KeyCode.Q))op=Op.SignalPing;
-        else if(Input.GetKeyDown(KeyCode.R))op=game.freight.Holds(local)?Op.BreakSeal:me.Near(Contract.Engine)?Op.Power:Op.Reload;
+        else if(Input.GetKeyDown(KeyCode.R))op=game.freight.Holds(local)?Op.BreakSeal:Op.Reload;
+        else if(Input.GetKeyDown(KeyCode.N)&&Contract.AtEngine(me))op=Op.Power;
         else if(Input.GetKeyDown(KeyCode.F))op=Op.Lamp;
         else if(Input.GetKeyDown(KeyCode.X)||me.tool!=3&&Input.GetMouseButtonDown(1))op=Op.Flash;
         else if(Time.frameCount>ignoreClick&&(Input.GetMouseButtonDown(0)||me.tool==0&&me.task<0&&Input.GetMouseButton(0)&&me.cool<=0))op=Op.Attack;
@@ -450,7 +451,9 @@ public sealed partial class Shift : MonoBehaviour
         Shader.SetGlobalFloat("_Burst",flare*1.65f);
         Shader.SetGlobalFloat("_Throw",!title&&me.lens?42:29);
         Shader.SetGlobalFloat("_Torch",!title&&me.Lamp&&!game.Dimmed(local)?1:0);
-        Shader.SetGlobalFloat("_Grid",title||game.lampOn&&(game.night||game.TrailHunt)?1:0);
+        V titleAim=(new V(4.5f,4.85f,11.8f)-Contract.LampOrigin).normalized;
+        Shader.SetGlobalVector("_SearchOrigin",Contract.LampOrigin);
+        Shader.SetGlobalVector("_SearchBeam",title?new Vector4(titleAim.x,titleAim.y,titleAim.z,8):game.SearchCone(out _));
         Shader.SetGlobalVector("_Enemy",beast.root.position+up*4.85f);
         Shader.SetGlobalFloat("_BendBear",beast.root.gameObject.activeSelf?1:0);
         int count=0;

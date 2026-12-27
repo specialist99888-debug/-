@@ -131,13 +131,19 @@ internal sealed partial class TabletScreen
             var choice=i==0?Contract.Vote.Extract:Contract.Vote.Renew;
             var op=i==0?Op.Evacuate:Op.Renew;
             bool voted=c.ballot[slot]==choice;
-            string label=confirm==op&&Time.unscaledTime<confirmUntil?"ПОДТВЕРДИТЬ":i==0?"УЛЕТЕТЬ":"ПРОДЛИТЬ";
-            Chip(18+255*i,428,244,61,label+"    "+c.Votes(choice)+"/"+c.Majority,Act(op),voted,c.ReadyToVote&&(i==0||c.cycle<Contract.FinalTier),23);
+            bool pending=confirm==op&&Time.unscaledTime<confirmUntil;
+            string label=i==0?(pending?"ДА, ЗАВЕРШИТЬ":"УЛЕТЕТЬ ДОМОЙ"):(pending?"ДА, ПРОДОЛЖИТЬ":"НОВАЯ КВОТА");
+            Chip(18+255*i,428,244,61,label+"    "+c.Votes(choice)+"/"+c.Majority,Act(op),voted||pending,c.ReadyToVote&&(i==0||c.cycle<Contract.FinalTier),20);
         }
         string call=!c.Landed?"Рейс после ночи "+(3*c.cycle)+"     Трап к югу от базы":!c.CanBoard?
             "Сдайте квоту на базе до отлёта":!c.Signed?"Один из голосующих должен быть у трапа":"Без большинства за вылет игра продолжится.";
-        Label(18,496,500,32,call,16,Hot,1);
-        Label(18,526,500,30,"При продлении оставленный в лесу груз пропадёт.",15,Muted,1);
+        bool ending=confirm==Op.Evacuate&&Time.unscaledTime<confirmUntil;
+        bool extending=confirm==Op.Renew&&Time.unscaledTime<confirmUntil;
+        if(ending)call="Вылет завершит игру для всей бригады";
+        if(extending)call="Продолжить ещё 3 смены с новой квотой?";
+        Label(18,496,500,32,call,16,ending?C(0xff9876):Hot,1);
+        Label(18,526,500,30,ending?"Нажмите слева ещё раз, чтобы проголосовать за вылет.":
+            "При продлении оставленный в лесу груз пропадёт.",15,Muted,1);
     }
     void Journal(Texture map){
         Chip(18,566,116,43,"ОБЪЕКТЫ",2,page==Page.Log);

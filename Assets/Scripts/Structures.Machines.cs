@@ -17,10 +17,10 @@ public static partial class Structures
         if(!fuelGauge||!yoke||!head||!liveLens)return;
         StationStatus(contract);
         Gauge(fuelGauge,contract==null ? 1 : contract.fuel*.01f);
-        bool live=contract==null || (contract.lampOn && (contract.night||contract.TrailHunt));
+        bool live=contract==null || contract.TrackingLamp;
         if(liveLens.gameObject.activeSelf!=live)liveLens.gameObject.SetActive(live);
         var aim = live
-            ? (contract==null ? V(4.5f,0,11.8f) : contract.bear)+4.85f*Y-head.position
+            ? (contract==null ? V(4.5f,4.85f,11.8f) : contract.Heart)-head.position
             : Z+Y*.037f;
         float yaw=Mathf.Atan2(aim.x,aim.z)*Mathf.Rad2Deg;
         float pitch=Mathf.Atan2(aim.y,Mathf.Sqrt(aim.x*aim.x+aim.z*aim.z))*Mathf.Rad2Deg;

@@ -190,7 +190,7 @@ public sealed partial class Contract
             else p.beam=!p.beam;
             Tell(id,p.charge<=0?"Нужна зарядка у генератора":"");return;
         }
-        if(op==ActionId.Power&&p.Near(Engine)){
+        if(op==ActionId.Power&&AtEngine(p)){
             if(!flood||boosted){Tell(id,boosted?"Обе линии уже запитаны":"Купите прожектор в планшете");return;}
             PlayHands(p,Gesture.Press);charging=!charging;News(charging?"Сеть   /   Зарядка":"Сеть   /   Прожектор","click");return;
         }
@@ -199,7 +199,7 @@ public sealed partial class Contract
             if(UseSignalSite(id,p))return;
             if(CanReachCase(id)){BeginWork(id,p,FreightTask);return;}
             if(AtSwitch(p)){BeginWork(id,p,SurgeTask);return;}
-            if(p.Near(Engine)){
+            if(AtEngine(p)){
                 if(broken){CampOrder(id,ActionId.Repair);return;}
                 if(fuel>=99){Tell(id,"Бак заполнен");return;}
                 if(p.timber==0){Tell(id,"Нужны дрова или топливо из магазина");return;}

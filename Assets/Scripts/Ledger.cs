@@ -13,8 +13,16 @@ public sealed partial class Contract
     public static readonly V Lodge=new(-8.40f,0,6.12f);
     public static readonly V Office=Lodge+new V(-1.66f,.25f,0);
     public static readonly V Bench=Lodge+new V(0,.12f,-4.674f);
-    public static bool AtDesk(Crew p)=>p!=null&&p.Near(Office,2.38f)&&Mathf.Abs(p.p.y-Office.y)<1.9f;
-    public static bool AtBench(Crew p)=>p!=null&&p.Near(Bench,2.42f)&&p.p.z<Bench.z-.33f&&Mathf.Abs(p.p.y-Bench.y)<1.45f;
+    // The switches and screens have an actual working side. The player
+    // can look down at the keys without losing focus, or turn away to fight.
+    static bool Facing(Crew p,V place){
+        V d=place-p.p;d.y=0;
+        return d.sqrMagnitude<.16f||V.Dot(d.normalized,Quaternion.Euler(0,p.yaw,0)*V.forward)>.32f;
+    }
+    public static bool AtDesk(Crew p)=>p!=null&&p.Near(Office,2.38f)&&p.p.x>Office.x+.29f&&
+        Mathf.Abs(p.p.y-Office.y)<1.9f&&Facing(p,Office);
+    public static bool AtEngine(Crew p)=>p!=null&&p.Near(Engine,2.8f)&&Mathf.Abs(p.p.y-Engine.y)<1.85f&&Facing(p,Engine);
+    public static bool AtBench(Crew p)=>p!=null&&p.Near(Bench,2.42f)&&p.p.z<Bench.z-.33f&&Mathf.Abs(p.p.y-Bench.y)<1.45f&&Facing(p,Bench);
     public int BaseQuota=>1900+Math.Max(0,peak-1)*650;
     // The target stays fixed throughout the rotation. A larger roster can
     // raise it, a missed intermediate delivery never does. After tier 21

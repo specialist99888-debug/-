@@ -62,6 +62,10 @@ public sealed partial class Shift
         x=Mathf.Clamp(x,width*.5f+22,W-width*.5f-22);y=Mathf.Clamp(y,H*.21f,H*.76f);
         RectFill(x-width*.5f,y-17,width,34,Panel,5);Label(x-width*.5f,y-17,width,34,text,17,color,1);
     }
+    void EdgePrompt(string text,Color color,float y){
+        RectFill(W-322,y,300,36,Panel,6);
+        Label(W-313,y+1,282,33,text,17,color,1);
+    }
     bool dangerToast;
     float lowered;
     static readonly string[] directions={"С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"};
@@ -174,6 +178,9 @@ public sealed partial class Shift
             RectFill(mx-372,111,744,47,Ink,5);Label(mx-368,111,736,47,game.bulletin,17,Gold,1);
         }
         string hint="",extra="";
+        bool rifle=me.tool==2||me.tool==3;
+        bool inCombat=me.panic>0||me.ShotAge>=0||me.reload>0||
+            (rifle||me.tool==Contract.Launcher||me.tool==Contract.Prod)&&game.hunting&&me.Near(game.bear,30);
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
         int bagIndex=game.FindPack(me);
         if(me.Dead){if(quiet)RescuePanel(mx,my);}
@@ -225,16 +232,19 @@ public sealed partial class Shift
             extra=game.SurgeLock();
             if(extra=="")extra="Зажмите E     "+game.SurgeCost+"     29 м";
         }
-        else if(me.Near(Contract.Engine)){
-            hint=game.broken?"E    Ремонт   /   Деталь или 45 кр.":"E   Заправить дровами   /   R   Режим сети";
-            extra=me.timber+" ед. дров     "+(game.charger?"Идёт зарядка фонаря":"Зарядка отключена");
+        else if(Contract.AtEngine(me)){
+            hint=game.broken?"E    Ремонт   /   Деталь или 45 кр.":game.fuel>=99?"Генератор   /   Полный бак":
+                me.timber>0?"E   Заправить дровами   /   В наличии "+me.timber:"Для заправки принесите дрова";
+            extra=game.flood&&!game.boosted?"N   Переключить на "+(game.charging?"прожектор":"зарядку"):
+                game.charger?"Идёт зарядка фонаря":"Зарядка отключена";
         } else if(game.FieldJob(me)>=0){
             int task=game.FieldJob(me),need=game.WorkTool(task);
             hint=game.FieldName(task);extra=game.Condition(me,task);
             if(extra=="")extra=need<0?"Удерживайте E   /   Свободные руки":me.tool==need?"Удерживайте E":"["+(need+1)+"]    "+ResinField.Gear[need];
-        } else if(item<0&&Contract.GateAt(me.p)>=0&&game.gates[Contract.GateAt(me.p)]>0){
-            int side=Contract.GateAt(me.p);
-            hint=(game.open[side]?"G    Закрыть":"G    Открыть")+"    /    "+game.gates[side]+" из 3";
+            if(task==game.FirstMachine+3){
+                hint="Антенна   /   Курс "+game.Bearing+"°";
+                if(game.Condition(me,task)=="")extra="Удерживайте E    /    Откроется ложный вызов [T]";
+            }
         } else if(game.Locker(me)>=0){
             hint="Ящик пропавшей бригады";
             extra=me.tool==5?"Удерживайте E   /   Вскрыть ящик":"[6]    Ключ     /     удерживайте E";
@@ -243,20 +253,23 @@ public sealed partial class Shift
             int need=job>=0?Contract.JobTool(job,game.stations[job]):ResinField.Tool[k];
             hint=job>=0?Contract.Jobs[job,game.stations[job]]:ResinField.Names[k]+"    "+game.Price(k)+" кр.";
             extra=need<0||me.tool==need?"Удерживайте E стоя на месте":"["+ (need+1)+"]    "+ResinField.Gear[need]+"     /     удерживайте E";
-        } else if(me.reload>0)hint=me.tool==2?
-            (me.reloadStart==0&&me.tube>=me.reloadCount?"Досылание патрона":
-                "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел")):
-            (me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона");
-        else if((me.tool==2||me.tool==3)&&me.Loaded==0)hint=me.Stock==0?"Патроны закончились":"R    Перезарядить";
+        }
         if(hint==""&&bagIndex>=0&&me.cargo>=me.Capacity){
             hint="Рюкзак полон";extra="Освободите место    /    "+Clock(game.lost[bagIndex].seconds);
         }
         if(quiet&&!me.Dead&&!carrying&&who<0&&bagIndex<0){
             var device=game.PanelAt(me);
-            if(device==Contract.PanelKind.Power)extra="I     Восстановить питание вручную";
-            if(device==Contract.PanelKind.Radio){
-                if(hint=="")hint="Приёмник   /   Волна пропавшей смены";
-                extra="I     Настроить частоту тайника";
+            // The receiver and the bearing antenna have separate actions.
+            // A secondary action must never replace a requirement for E.
+            if(me.task<0&&(device==Contract.PanelKind.Power||device==Contract.PanelKind.Radio)){
+                string secondary=device==Contract.PanelKind.Power?"I    Щит аварийного питания":"I    Радиопоиск тайника";
+                if(hint=="")hint=secondary;
+                else EdgePrompt(secondary,Teal,191);
+            }
+            int side=Contract.GateAt(me.p);
+            if(side>=0&&game.gates[side]>0&&game.courier!=local){
+                string gate="G   "+(game.open[side]?"Закрыть":"Открыть")+" ворота    "+game.gates[side]+"/3";
+                EdgePrompt(gate,Gold,191);
             }
             if(me.tool==Contract.Finder||me.phase>0)DetectorHud();
         }
@@ -267,11 +280,21 @@ public sealed partial class Shift
             Label(bx+13,161,339,26,extra,15,Snow);
             hint="";
         }
+        if(inCombat&&me.task<0&&!carrying&&!me.Dead&&hint!=""){
+            EdgePrompt(hint,Gold,234);hint="";
+        }
+        if(!me.Dead&&quiet&&rifle&&!carrying&&me.task<0&&(me.reload>0||me.Loaded==0)){
+            string status=me.reload<=0?(me.Stock==0?"Патроны закончились":"R    Перезарядить"):
+                me.tool==3?(me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона"):
+                me.reloadStart==0&&me.tube>=me.reloadCount?"Досылание патрона":
+                "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел");
+            EdgePrompt(status,me.Stock==0?Coral:Gold,H-194);
+        }
         if(hint!=""&&quiet){
             RectFill(mx-242,my+86,484,extra==""?46:84,Ink,7);
             Label(mx-234,my+86,468,42,hint,21,Gold,1);
             if(extra!="")Label(mx-232,my+122,464,31,extra,17,Snow,1);
-            if(me.task>=0)Meter(mx-207,my+155,414,6,me.progress/game.Duration(me.task),Gold);
+            if(me.task>=0)Meter(mx-207,my+(extra==""?39:155),414,6,me.progress/game.Duration(me.task),Gold);
         }
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}
         if(quiet){

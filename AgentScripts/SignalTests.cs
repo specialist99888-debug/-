@@ -47,6 +47,9 @@ public static class SignalTests
         Verify(c.LiveField&&!c.cacheKnown&&!c.panelUsed,"fresh session");
         Replica();Do(Op.PanelOpen);Verify(p.panel==Panel.None,"outside panel");
         Put(0,Contract.Office+V.right);Put(1,Contract.Office+V.right+V.forward*1.04f);
+        p.yaw=90;Do(Op.PanelOpen);
+        Verify(!Contract.AtDesk(p)&&p.panel==Panel.None,"office screen behind the player");
+        p.yaw=-90;q.yaw=-135;
         Do(Op.PanelOpen);Send(Op.PanelOpen);
         Verify(p.panel==Panel.Radio&&q.panel==Panel.Radio,"independent radio tuning");Replica();
         Do(Op.PanelConfirm);Verify(!c.cacheKnown&&p.panel==Panel.Radio,"wrong radio frequency");
@@ -64,11 +67,15 @@ public static class SignalTests
         Verify(c.cacheTaken&&p.cargo==1&&p.haul==Contract.CachePrice&&p.oddments==1&&q.cargo==0&&c.meds==value+1,"one cache payment");Replica();
         Tick(29);
         c.broken=true;
-        Put(1,Contract.Engine-V.forward);Put(0,Contract.Engine-V.right);
+        Put(1,Contract.Engine-V.forward);Put(0,Contract.Engine-V.right);p.yaw=90;
         Send(Op.PanelOpen);Do(Op.PanelOpen);Send(Op.PanelConfirm);
         Verify(q.panel==Panel.Power&&p.panel==Panel.None&&c.broken,"exclusive breaker");Replica();
         Send(Op.PanelExit);Verify(q.panel==Panel.None,"exit device");
         Send(Op.PanelOpen);
+        int charges=q.flashes;
+        Send(Op.Flash);
+        Verify(q.flashes==charges-1&&q.panel==Panel.None&&q.blind>0&&c.broken,"panic flash leaves panel without granting repair");
+        Tick(86);Send(Op.PanelOpen);
         int mask=q.fuses;
         for(int m=0;m<8;m++){
             if((mask^((m&1)!=0?3:0)^((m&2)!=0?7:0)^((m&4)!=0?6:0))!=7)continue;

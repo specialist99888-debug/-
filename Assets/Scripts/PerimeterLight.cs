@@ -11,7 +11,7 @@ public sealed partial class Contract
     public float SurgeLight=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(SurgeDelay-1.6f,SurgeDelay-.2f,surge));
     public int SurgeTask=>FreightTask+1;
     public bool AtSwitch(Crew p)=>p!=null&&p.Near(Switchboard,2.44f)&&p.p.z<Switchboard.z-.13f&&
-        Mathf.Abs(p.p.y-Switchboard.y)<1.76f&&Flat(p.p-Switchboard)<Flat(p.p-Engine);
+        Mathf.Abs(p.p.y-Switchboard.y)<1.76f&&Flat(p.p-Switchboard)<Flat(p.p-Engine)&&Facing(p,Switchboard);
     public float SwitchPose{
         get{
             if(surge>SurgeDelay-1.08f)return Mathf.SmoothStep(0,1,Mathf.InverseLerp(SurgeDelay-1.08f,SurgeDelay-.37f,surge));

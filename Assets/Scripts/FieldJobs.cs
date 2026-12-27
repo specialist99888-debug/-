@@ -20,7 +20,7 @@ public sealed partial class Contract
     public bool Emptied(int i)=>(keyring&(1<<(i+6)))!=0;
     public static readonly string[] Rewards={"Склад досок","Резервная батарея","Усиленный боёк","Ложный вызов","Сыворотка","Резерв на 105 с"};
     public static readonly string[] MachineNames={
-        "Распилить бревно","Забрать аккумулятор","Вскрыть рудную жилу","Настроить частоту",
+        "Распилить бревно","Забрать аккумулятор","Вскрыть рудную жилу","Направить антенну",
         "Выделить сыворотку","Повернуть левый вентиль","Повернуть правый вентиль","Вставить аккумулятор","Забрать доски"
     };
     public static int Area(int j)=>j<6?j:j==6?5:j==7?1:j==8?0:(j-9)%6;
@@ -89,7 +89,7 @@ public sealed partial class Contract
             if(sawLoad==0&&p.timber<1)return "Принесите дрова с жёлтой меткой";
         }
         if(j==3&&Mathf.Abs(Mathf.DeltaAngle(p.yaw,Bearing))>9)
-            return "Повернитесь на "+Bearing+"°   /   сигнал "+Mathf.RoundToInt((1-Mathf.Abs(Mathf.DeltaAngle(p.yaw,Bearing))/180)*100)+"%";
+            return (Mathf.DeltaAngle(p.yaw,Bearing)>0?"Вправо":"Влево")+" до "+Bearing+"°   /   сигнал "+Mathf.RoundToInt((1-Mathf.Abs(Mathf.DeltaAngle(p.yaw,Bearing))/180)*100)+"%";
         if(j==4&&p.Lamp)return "Проба разрушается на свету";
         if(j==4&&p.load[4]==0)return "Нужна биопроба с грибов";
         return "";

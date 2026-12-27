@@ -10,10 +10,11 @@ Shader "Pine/Ink" {
  #pragma fragment frag
  #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
  #include "Shelter.hlsl"
+ #include "SearchBeam.hlsl"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
- float _Night,_Twilight,_Grid,_Torch,_Burst,_Rain,_Optics;
+ float _Night,_Twilight,_Torch,_Burst,_Rain,_Optics;
  float3 _Enemy,_Mist,_Aim;
  float4 _Lamps[12];
  int _Count;
@@ -39,6 +40,7 @@ Shader "Pine/Ink" {
    ink*=1.-.33*smoothstep(2.,7.,front);
    float3 world=ComputeWorldSpacePosition(uv,SampleSceneDepth(uv),UNITY_MATRIX_I_VP);
    float3 dir=normalize(world-_WorldSpaceCameraPos);
+   float search=PineMist(_WorldSpaceCameraPos,dir,length(world-_WorldSpaceCameraPos));
    // Rain is rendered as depth-tested falling geometry by Downpour.
    if(z>195){
      float3 sky=lerp(float3(.112,.263,.439),float3(.017,.028,.08),_Night);
@@ -66,7 +68,7 @@ Shader "Pine/Ink" {
      float ridge=grain(dir.xz*.84).r*.22+grain(dir.xz*4.3).r*.034-.045;
      col=lerp(col,_Mist*.94,1.-smoothstep(ridge-.005,ridge+.013,dir.y));
      col=lerp(col,_Mist,1.-smoothstep(.004,.057,dir.y));
-     return float4(col*col*(1.-ink*.88),1);
+     return float4(lerp(col*col,float3(1.05,.53,.18),search)*(1.-ink*.88),1);
    }
    float occlusion=0;
    if(z<17.5){
@@ -78,20 +80,9 @@ Shader "Pine/Ink" {
      occlusion=saturate(occlusion*.156)*(1.-smoothstep(8.,17.5,z));
    }
    ink=1.-(1.-ink)*(1.-occlusion);
-   float glow=0;
-   if(_Grid>0&&z>.5){
-     float3 origin=float3(4,2,6);
-     float3 axis=normalize(_Enemy-origin);
-     float3 rel=_WorldSpaceCameraPos-origin;
-     float f=dot(axis,dir), s=dot(rel,axis);
-     float rayT=clamp((s*f-dot(rel,dir))/max(.001,1.-f*f),0.,length(world-_WorldSpaceCameraPos));
-     float3 nearest=rel+dir*rayT;
-     float along=dot(nearest,axis);
-     float across=length(nearest-axis*along);
-     glow=_Grid*(1.-smoothstep(.03,.25,across/(max(0.,along)+1.)))*saturate(1.-along/29.)*step(0.,along)*.43;
-   }
+   float glow=search;
    float beam=pow(saturate(dot(_Aim,dir)),24.)*smoothstep(.72,7.,z);
-   glow+=_Torch*beam*.104;
+   glow+=_Torch*beam*.032;
    [loop] for(int j=0;j<_Count;j++){
      float3 L=_Lamps[j].xyz-_WorldSpaceCameraPos;
      float along=dot(L,dir);
