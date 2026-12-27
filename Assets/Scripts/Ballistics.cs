@@ -126,7 +126,7 @@ public sealed partial class Contract
                 &&Visible(eye,Heart)){
                 focus=-1;
                 float offset=V.Cross(Heart-eye,dir).magnitude;
-                bool fragile=stun>0&&offset<=1.82f;
+                bool fragile=WeakSpot&&offset<=1.82f;
                 if(fragile){
                     float damage=shell?Mathf.Lerp(58,9,Mathf.InverseLerp(6,31,V.Dot(Heart-eye,dir)))/9:
                         (p.scoped&&offset<1.12f?108:66)+(calibrated?18:0);
@@ -144,7 +144,7 @@ public sealed partial class Contract
         Shot?.Invoke(volley);
         for(int k=0;k<Limit;k++)if(trauma[k]>0)Wound(p,id,horrors[k],trauma[k]);
         if(bossLoss>0)BreakHeart(id,bossLoss);
-        else if(plate)Tell(id,stun>0?"Броня":"Рикошет","");
+        else if(plate)Tell(id,WeakSpot?"Броня":"Рикошет","");
         return hitAny||bossLoss>0||plate;
     }
 }

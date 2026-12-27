@@ -148,9 +148,9 @@ public sealed partial class Contract
             if(p.task>=0||p.reload>0||p.cool>0||p.actionTime>0)return true;
             if(p.cargo>=p.Capacity){Tell(id,"Освободите место в рюкзаке");return true;}
             cacheTaken=true;p.cargo++;p.haul+=CachePrice;p.oddments++;
-            p.flashes++;meds++;
+            bool flash=FlashRoom(p)>0;Refill(p,0,0,1);meds++;
             PlayHands(p,Gesture.Search);
-            News("Тайник   /   Груз "+CachePrice+" кр., вспышка и бинт","loot");return true;
+            News("Тайник   /   Груз "+CachePrice+(flash?" кр., вспышка и бинт":" кр. и бинт"),"loot");return true;
         }
         if(!AtCapsule(p))return false;
         if(p.phase<=0)Tell(id,"Нужна защита   /   Детектор [9]");

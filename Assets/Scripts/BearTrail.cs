@@ -16,7 +16,8 @@ public sealed partial class Contract
     public bool Warning=>warning>0&&state==Result.Live&&!night;
     public bool TrailHunt=>dayVisit>0&&!night&&state==Result.Live;
     public bool ChargingUp=>brace>0&&threat!=Threat.None;
-    public bool WeakSpot=>hunting&&stun>0;
+    public float WoundLimit=>200+70*(peak-1);
+    public bool WeakSpot=>hunting&&stun>0&&wound<WoundLimit-.001f;
     public bool CanBlind=>hunting&&stun<=0&&(ward<=0||threat==Threat.Howl&&brace>0);
     readonly float[] ruckus=new float[Limit];
     float scent,nextVisit,specialDelay,decisionTime,feint,trailLost;
@@ -101,7 +102,7 @@ public sealed partial class Contract
         threat=Threat.None;brace=impactTime=feint=0;
     }
     void NightReset(){
-        visits=0;nextVisit=scent=warning=dayVisit=waveRadius=0;
+        lampTrip=0;visits=0;nextVisit=scent=warning=dayVisit=waveRadius=0;
         System.Array.Clear(ruckus,0,Limit);ClearSpecial();
     }
     // Each wave front can cross a worker once. The hit test follows the floor,
@@ -128,6 +129,12 @@ public sealed partial class Contract
         if(waveRadius>=WaveEnd)waveRadius=0;
     }
     void Howl(){
+        // Roaring straight into an active beam trips the shared photocell.
+        // Manual perimeter discharge and player-held flares remain available.
+        if(InSearchlight){
+            lampTrip=7;
+            News("Рёв погасил прожектор и дугу на 7 с","poweroff");
+        }
         for(int i=0;i<Limit;i++){
             var p=crew[i];
             if(p==null||p.Dead||!p.Near(bear,24)||AcrossClosedGate(p.p,bear)||!Visible(AtEyes(p),Heart))continue;
@@ -181,9 +188,12 @@ public sealed partial class Contract
             Turn(p.p-bear,dt);return true;
         }
         ResetPath();
-        V travel=Quaternion.Euler(0,p.yaw,0)*V.ClampMagnitude(new V(p.strafe,0,p.move),1);
-        V drop=p.p+travel*(p.sprint?3.7f:2);
-        if(Visible(AtEyes(p),Heart)){StartRush(FlatDir(drop-bear),Flat(drop-bear));return true;}
+        // Predict from the last observed stride. A key press behind cover
+        // cannot redirect the attack. The final crouch still locks the line.
+        V drop=lastSeen+V.ClampMagnitude(velocity*.86f,5.25f);
+        if(CanStrike(p)&&ClearRun(bear,bear+FlatDir(drop-bear)*3.1f)){
+            StartRush(FlatDir(drop-bear),Flat(drop-bear));return true;
+        }
         return false;
     }
     void StartRush(V dir,float distance){
@@ -191,16 +201,16 @@ public sealed partial class Contract
         nextCharge=14;ResetPath();face=dir;Tell(-1,"","roar");
     }
     void WriteThreat(BinaryWriter w){
-        w.Write(warning);w.Write(dayVisit);w.Write((byte)threat);w.Write(brace);w.Write(impactTime);
+        w.Write(lampTrip);w.Write(warning);w.Write(dayVisit);w.Write((byte)threat);w.Write(brace);w.Write(impactTime);
         w.Write(waveRadius);if(waveRadius>0)Write(w,waveOrigin);
         w.Write(crouch);w.Write((byte)huntingMode);w.Write(spotted);w.Write(snarl);if(snarl>0)w.Write(snarlReach);
     }
     void ReadThreat(BinaryReader r){
-        warning=r.ReadSingle();dayVisit=r.ReadSingle();threat=(Threat)r.ReadByte();brace=r.ReadSingle();
+        lampTrip=r.ReadSingle();warning=r.ReadSingle();dayVisit=r.ReadSingle();threat=(Threat)r.ReadByte();brace=r.ReadSingle();
         impactTime=r.ReadSingle();waveRadius=r.ReadSingle();waveOrigin=waveRadius>0?Read(r):V.zero;
         crouch=r.ReadSingle();huntingMode=(HuntingMode)r.ReadByte();spotted=r.ReadBoolean();
         snarl=r.ReadSingle();snarlReach=snarl>0?r.ReadSingle():0;
-        if(!(warning>=0&&warning<=TrailWarning&&dayVisit>=0&&dayVisit<=60&&threat<=Threat.Howl&&
+        if(!(lampTrip>=0&&lampTrip<=7&&warning>=0&&warning<=TrailWarning&&dayVisit>=0&&dayVisit<=60&&threat<=Threat.Howl&&
             brace>=0&&brace<=AttackDuration&&impactTime>=0&&impactTime<=.86f&&waveRadius>=0&&
             waveRadius<=WaveEnd&&waveOrigin.sqrMagnitude<3500000&&crouch>=0&&crouch<=1&&huntingMode<=HuntingMode.Siege&&
             snarl>=0&&snarl<=SnapDuration&&snarlReach>=0&&snarlReach<=7.7f))

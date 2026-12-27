@@ -24,8 +24,9 @@ public sealed partial class Shift
         Label(x,y+431,943,35,"ЭЛЕКТРОСЕТЬ И СНАРЯЖЕНИЕ",17,Gold);
         Choice(Op.Repair,0,476,"Ремонт дизеля",game.broken?"1 дет. или 45 кр.":"Исправен",game.broken);
         Choice(Op.Battery,484,476,"Резервная батарея",game.cell?"Готово":"1 дет. + 55 кр.",!game.cell);
-        Choice(Op.Shells,0,535,"Снарядить патроны","1 дет.",me.shellGun||me.longGun);
-        Choice(Op.FlarePack,484,535,"Собрать 3 вспышки","1 доска + 1 дет.");
+        bool fit=Contract.CanCraftAmmo(me);
+        Choice(Op.Shells,0,535,"Снарядить патроны",fit?"1 дет.":me.shellGun||me.longGun?"Нет места":"Нет оружия",fit);
+        Choice(Op.FlarePack,484,535,"Собрать 3 вспышки",Contract.FlashRoom(me)<3?"Нет места":"1 доска + 1 дет.",Contract.FlashRoom(me)>=3);
         Choice(Op.Rig,0,594,"Дуговая лампа",game.rig?"Готово":"2 д. + 2 дет. + 70 кр.",!game.rig);
         Label(x+485,y+594,463,49,"Лампа срабатывает сама при приближении Хозяина.",16,Dim);
         Label(x,y+660,947,42,"Батарея включается при аварии на "+(game.relay?"105":"65")+" с. Растяжка одноразовая. Смена продолжается.",18,Snow);

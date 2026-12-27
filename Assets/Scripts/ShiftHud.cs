@@ -98,7 +98,7 @@ public sealed partial class Shift
             Label(181,20,81,47,Clock(left),25,left<18?Coral:phase,2,true);
             if(camp||game.broken||game.fuel<18||game.backup>0){
                 RectFill(22,72,256,33,Panel,5);
-                string energy=game.backup>0?"Резерв   "+Clock(game.backup):game.broken?"Дизель разбит":!game.powered?"Бак пуст":
+                string energy=game.lampTrip>0?"Сбой прожектора   "+Clock(game.lampTrip):game.backup>0?"Резерв   "+Clock(game.backup):game.broken?"Дизель разбит":!game.powered?"Бак пуст":
                     "Бак  "+Mathf.CeilToInt(game.fuel)+"%    /    "+(game.boosted?"8 кВт":game.lampOn?"Прожектор":"Зарядка");
                 Label(36,72,229,33,energy,16,game.broken?Coral:Snow);
             }

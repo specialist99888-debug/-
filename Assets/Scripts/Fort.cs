@@ -48,7 +48,8 @@ public sealed partial class Contract
             Lure(position,id);News("Ложный вызов в эфире","lure");return;
         }
         if(op==Op.Bandage){
-            if(meds<1||p.hp>=100)return;meds--;p.hp=Mathf.Min(100,p.hp+42);PlayHands(p,Gesture.Wrap);Tell(id,"Перевязка","repair");return;
+            if(meds<1||p.hp>=100||p.actionTime>0||p.task>=0||p.reload>0||p.cycling)return;
+            meds--;p.hp=Mathf.Min(100,p.hp+42);PlayHands(p,Gesture.Wrap);Tell(id,"Перевязка","repair");return;
         }
         if(op==Op.GateLever){
             int i=GateAt(p.p);if(i<0||gates[i]==0)return;
@@ -90,9 +91,13 @@ public sealed partial class Contract
             case Op.Battery: if(cell||!Pay(0,1,55))return;cell=true;break;
             case Op.Shells:
                 if(!p.shellGun&&!p.longGun){Tell(id,"Нужно оружие");return;}
+                if(!CanCraftAmmo(p)){Tell(id,"В подсумке нет места для партии");return;}
                 if(!Pay(0,1))return;
-                if(p.shellGun)p.ammo+=8;if(p.longGun)p.rounds+=5;break;
-            case Op.FlarePack: if(!Pay(1,1))return;p.flashes+=3;break;
+                Refill(p,8,5,0);break;
+            case Op.FlarePack:
+                if(FlashRoom(p)<3){Tell(id,"Нужны три свободных места для вспышек");return;}
+                if(!Pay(1,1))return;
+                Refill(p,0,0,3);break;
             case Op.Rig: if(rig||!Pay(2,2,70))return;rig=true;break;
             default:return;
         }
@@ -108,7 +113,9 @@ public sealed partial class Contract
         if(backup<=0&&cell&&(broken||fuel<=0)){
             cell=false;backup=relay?105:65;News("Включён резервный аккумулятор","bell");
         }
-        if(rig&&powered&&chargeDelay<=0&&hunting&&Flat(bear)<20&&ward<=0&&stun<=0){
+        lampTrip=Mathf.Max(0,lampTrip-dt);
+        if(rig&&powered&&lampTrip<=0&&chargeDelay<=0&&hunting&&Flat(bear)<20&&ward<=0&&stun<=0&&
+            ClearReach(LampOrigin+V.up*.57f,Heart)){
             if(Expose()){chargeDelay=36;News("Сработала дуговая лампа","flash");}
         }
         FieldTick(dt);
@@ -208,6 +215,7 @@ public sealed partial class Contract
     bool Siege(ref V destination,float dt)
     {
         if(!night||time<Dusk+2||raidDelay>0||Flat(destination)>18||Flat(bear)>46||windup>0||
+            !spotted&&breach<=0&&SquareRange(destination)>11.88f&&trailLost<6||
             spotted&&breach<=0&&(!InCamp(crew[prey])||Flat(destination-bear)<9.2f&&CanStrike(crew[prey]))){
             assault=-1;breach=0;flankingGate=-1;return false;
         }

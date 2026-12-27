@@ -56,10 +56,9 @@ public sealed partial class Contract
     };
     void Salvage(int id,Crew p,int locker){
         looted|=(ushort)(1<<locker);
-        meds++;p.flashes++;p.charge=Mathf.Min(100,p.charge+42);
-        if(p.shellGun)p.ammo+=4;
-        if(p.longGun)p.rounds+=3;
-        Tell(id,"Вспышка, бинты [H] и батарея","loot");
+        meds++;bool room=FlashRoom(p)>0;
+        Refill(p,4,3,1);p.charge=Mathf.Min(100,p.charge+42);
+        Tell(id,room?"Вспышка, бинты [H] и батарея":"Бинты [H] и батарея","loot");
         News("Запись "+(locker+1).ToString("00")+"    /    "+logs[locker],"whisper");
         if(horrors[id].mode==Hunt.Dormant)horrors[id].left=2.8f;
     }
@@ -157,19 +156,22 @@ public sealed partial class Contract
         V ray=Heart-AtEyes(p);
         float dist=ray.magnitude, depth=V.Dot(p.Aim,ray);
         if(depth<0||dist>6.6f||!Visible(AtEyes(p),Heart)||V.Cross(ray,p.Aim).magnitude>2.84f)return;
-        if(stun<=0){Tell(id,"Рикошет","snap");return;}
+        if(!WeakSpot){Tell(id,"Рикошет","snap");return;}
         if(V.Cross(ray,p.Aim).magnitude>1.82f){Tell(id,"Броня","");return;}
         Cut(id,AtEyes(p),Heart,p.Aim);
         BreakHeart(id,14);
     }
 
     void BreakHeart(int id,float damage){
-        damage=Mathf.Min(damage,Mathf.Max(0,200+70*(peak-1)-wound));
+        damage=Mathf.Min(damage,Mathf.Max(0,WoundLimit-wound));
         if(damage<=0)return;
         wound+=damage;bossHP=Mathf.Max(0,bossHP-damage);
         if(bossHP<=0){
             warning=dayVisit=waveRadius=0;bearFall=BearFallDuration;stun=windup=breach=departure=0;CancelCharge();
             cash+=900;kills++;News("Панцирь разрушен   /   Трофей   +900 кр.","horn");
+        }else if(!WeakSpot){
+            stun=Mathf.Min(stun,.31f);
+            Tell(id,"Сердце   −"+Mathf.RoundToInt(damage)+"    /    Панцирь закрылся","snap");
         }else Tell(id,"Сердце   −"+Mathf.RoundToInt(damage),"");
     }
 }

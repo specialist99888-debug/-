@@ -206,7 +206,7 @@ public static class ContractTests
                 Input(5,Op.Use,true);
                 Check(player.task==game.FirstLocker+i,"locker task");
                 Tick(60);
-                Check(game.Opened(i)&&player.hp==34&&game.meds==1&&Close(player.charge,60)&&player.flashes==before+1,"emergency supplies "+i);
+                Check(game.Opened(i)&&player.hp==34&&game.meds==1&&Close(player.charge,60)&&player.flashes==Math.Min(before+1,6),"emergency supplies "+i);
                 game.Do(0,Op.Bandage);
                 Check(player.hp==76&&game.meds==0,"bandage used "+i);
                 Input(5,Op.Use,true);
@@ -499,7 +499,7 @@ public static class ContractTests
             Check(game.bossHP==4692&&player.mag==4&&player.ammo==11,"scoped rifle reaches beyond 31 metres");
             Tick(28);
             Aim(Op.Attack,true);
-            Check(game.bossHP==4600&&game.wound==200,"solo exposure damage cap");
+            Check(game.bossHP==4600&&game.wound==200&&!game.WeakSpot,"solo cap closes the exposed heart immediately");
             Dawn();
             Dusk();
             Check(game.bossHP==4780&&game.wound==0&&game.ward==0,"partial regeneration, damage carries over");

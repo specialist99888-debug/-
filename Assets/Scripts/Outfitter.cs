@@ -20,13 +20,13 @@ public sealed partial class Contract
     public static readonly string[] Aisles={"СНАБЖЕНИЕ","АРСЕНАЛ","ВЫЛАЗКА","ВИТРИНА МИРЫ","МАСТЕРСКАЯ МИРЫ"};
     public const int Rows=5;
     public static readonly Offer[] Goods={
-        new(Op.Backpack,120,"Походный рюкзак","12 мест для груза"),
+        new(Op.Backpack,120,"Походный рюкзак","12 мест и больше боезапаса"),
         new(Op.Diesel,55,"Топливо","До полного бака дизеля"),
         new(Op.Flood,180,"Прожектор","Включить свет на базе"),
         new(Op.Servo,175,"Силовой модуль","Свет и зарядка вместе"),
         new(Op.Med,50,"Аптечка","Восстановить 60 здоровья"),
-        new(Op.Gun,150,"Помповый дробовик","[3] Ближний бой, 6 + 12"),
-        new(Op.Rifle,310,"Винтовка","[4] Оптика, магазин 5 + 15"),
+        new(Op.Gun,150,"Помповый дробовик","[3] Ближний бой, 6 + 6"),
+        new(Op.Rifle,310,"Винтовка","[4] Оптика, магазин 5 + 10"),
         new(Op.Ammo,45,"Ящик патронов","Дробь ×12, винтовочные ×8"),
         new(Op.Cells,45,"Магний ×3","[X] Ослепляет вблизи"),
         new(Op.Padding,82,"Нагрудник","Смягчает следующие 2 удара"),
@@ -55,16 +55,20 @@ public sealed partial class Contract
         if(op>=Op.MinerLight&&op<=Op.Warranty){
             if(!AtCounter(p))return "На борту";
         }else if(!InCamp(p))return "На базе";
+        if(op==Op.Ammo&&!p.shellGun&&!p.longGun)return "Нет оружия";
+        if(op==Op.Med&&p.hp>=100)return "Здоров";
+        if(op==Op.Diesel&&fuel>=99)return "Бак полон";
+        if((op==Op.Ammo||op==Op.Cells)&&Quote(p,op,PriceOf(op))==0)return "Запас полон";
+        if(op==Op.SignalKit&&FlashRoom(p)<3)return "Нет места";
         if(Own(p,op)||(op switch{
             Op.PowerBank=>p.banks>=4,Op.Transponder=>p.beacons>=5,Op.Trapper=>p.frame,
             Op.MinerLight=>p.lens,Op.Receiver=>p.scanner,Op.Padding=>p.armor>=2,Op.Plate=>p.armor>=5,
             Op.Bit=>p.bits,Op.Converter=>p.dynamo,Op.Warranty=>p.insured,Op.FlareGun=>p.launcher,
             Op.Baton=>p.baton,Op.Flares=>p.rockets>12,Op.Coils=>p.coils>16,Op.SignalKit=>p.rockets>13,
             _=>false}))return "Есть";
-        if(op==Op.Ammo&&!p.shellGun&&!p.longGun)return "Нет оружия";
         if(op==Op.Flares&&!p.launcher)return "Нет ракетницы";
         if(op==Op.Coils&&!p.baton)return "Нет дубинки";
-        int cost=PriceOf(op);
+        int cost=Quote(p,op,PriceOf(op));
         return cost<=0?"Нет товара":cash<cost?"Мало денег":"";
     }
     void Outfitter(int id,Op op){
@@ -82,7 +86,7 @@ public sealed partial class Contract
             case Op.Sterile:meds+=3;break;
             case Op.Converter:p.dynamo=true;break;
             case Op.Warranty:p.insured=true;break;
-            case Op.SignalKit:p.rockets=Math.Min(15,p.rockets+2);p.flashes+=3;break;
+            case Op.SignalKit:p.rockets=Math.Min(15,p.rockets+2);Refill(p,0,0,3);break;
             case Op.PowerBank:p.banks++;break;
             case Op.FlareGun:p.launcher=true;p.rockets=Math.Min(15,p.rockets+3);break;
             case Op.Flares:p.rockets+=3;break;

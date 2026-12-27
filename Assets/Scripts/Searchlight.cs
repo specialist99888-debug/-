@@ -8,7 +8,8 @@ public sealed partial class Contract
     // the opaque part of a gate rebuilt on this simulation tick.
     public static readonly V LampOrigin=new V(4,2.045f,6);
     public const float LampRange=27;
-    public bool TrackingLamp=>lampOn&&hunting;
+    public float lampTrip;
+    public bool TrackingLamp=>lampOn&&hunting&&lampTrip<=0;
     public Vector4 SearchCone(out bool onTarget)
     {
         onTarget=false;

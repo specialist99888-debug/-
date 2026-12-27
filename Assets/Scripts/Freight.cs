@@ -105,7 +105,7 @@ public sealed partial class Contract
         PlayHands(crew[id],unseal?Gesture.Unlock:Gesture.Press);
         if(unseal){
             boards+=CasePlanks;steel+=CaseParts;meds+=2;
-            foreach(var p in crew)if(p!=null)p.flashes++;
+            foreach(var p in crew)if(p!=null)Refill(p,0,0,1);
             News("Пломба сорвана   /   5 досок, 3 детали, 2 бинта и по вспышке","loot");
         }else{
             int deduction=Math.Min(m.Price,Math.Max(0,target-paid)),change=m.Price-deduction;

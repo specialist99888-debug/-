@@ -66,7 +66,7 @@ public sealed partial class Contract
             if(worker==null)return;
             worker.down=worker.recall=0;worker.recalled=worker.holding=false;
             worker.hp=Mathf.Min(100,worker.hp+38);
-            worker.charge=100;worker.flashes+=2;
+            worker.charge=100;Refill(worker,0,0,2);
         }
         foreach(var p in crew)Restock(p);
         foreach(var entry in absent)Restock(entry.worker);

@@ -114,7 +114,7 @@ public sealed partial class Contract
                 case 0:steel+=2;msg="Две детали на склад";break;
                 case 1:case 4:
                     keyring+=4096;msg="Карта служебных помещений";
-                    if(p.longGun)p.rounds+=3;if(p.shellGun)p.ammo+=4;
+                    Refill(p,4,3,0);
                     break;
                 case 2:Lure(Trails.At(spot),id);p.signal=8;p.receiver=0;msg="Запущен ложный сигнал";break;
                 case 3:cash+=110;Attract(p.p,id);msg="Самородок   +110 кр.";break;
@@ -127,8 +127,7 @@ public sealed partial class Contract
         int site=Area(j);
         if(j>=15){
             keyring|=1<<(site+6);
-            boards++;steel++;meds++;p.flashes++;
-            if(p.shellGun)p.ammo+=6;if(p.longGun)p.rounds+=5;
+            boards++;steel++;meds++;Refill(p,6,5,1);
             News(District.Names[site]+"   /   Найдены боезапас и аптечка","loot");return;
         }
         if(j>=9){

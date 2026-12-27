@@ -19,7 +19,7 @@ public sealed partial class Shift
                 progress=game.waveRadius/Mathf.Max(.1f,range);
             }else if(game.ChargingUp&&me.Near(game.bear,25)){
                 label=game.threat==Contract.Threat.Howl?
-                   (ready?"РЁВ   /   X   Вспышка или укрытие":"РЁВ   /   За укрытие"):
+                   (game.TrackingLamp&&ready?"РЁВ   /   X   Спасти прожектор":ready?"РЁВ   /   X   Вспышка или укрытие":"РЁВ   /   За укрытие"):
                    (handsFull?"ТОПОТ   /   G   Освободите руки":"ТОПОТ   /   Прыгните перед волной");
                 progress=1-game.brace/game.AttackDuration;
             }else if(game.rushing){
@@ -30,7 +30,7 @@ public sealed partial class Shift
                 progress=1-game.windup/1.27f;
             }else if(game.WeakSpot){
                 ink=Gold;label="СЕРДЦЕ ОТКРЫТО   /   "+Mathf.CeilToInt(game.bossHP)+" ОЗ";
-                progress=game.stun/(game.stations[4]==2?3.7f:2.95f);
+                progress=Mathf.Min(game.stun/(game.stations[4]==2?3.7f:2.95f),1-game.wound/game.WoundLimit);
             }else if(game.ward>0&&me.Near(game.bear,25)){
                 ink=Dim;label="ПАНЦИРЬ   /   Ещё "+Mathf.CeilToInt(game.ward)+" с";
                 progress=game.ward/12.8f;

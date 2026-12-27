@@ -380,7 +380,7 @@ public sealed partial class Shift : MonoBehaviour
             beast.root.position=client&&beast.root.gameObject.activeSelf?V.Lerp(beast.root.position,game.bear,1-Mathf.Exp(-dt*22)):game.bear;
             if(game.face.sqrMagnitude>.02f)beast.root.rotation=Quaternion.LookRotation(game.face);
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
-            else beast.Pose(t,game.bearPace,game.stun>0,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game,sound.Startles);
+            else beast.Pose(t,game.bearPace,game.WeakSpot,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game,sound.Startles);
             hands.Focus(game.WorkContact(me));
             hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
             if(me.tool==Contract.Finder)hands.Tune(game.Strength(me));

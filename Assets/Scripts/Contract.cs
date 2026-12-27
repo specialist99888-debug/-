@@ -167,15 +167,16 @@ public sealed partial class Contract
         }
         if(op>=ActionId.Deposit){
             if(!InCamp(p)||op>ActionId.Servo||Own(p,op))return;
-            int cost=Costs[(int)op];
-            if(cash<cost||cost==0){Tell(id,"Не хватает кредитов");return;}
-            if(op==ActionId.Ammo&&p.weapon==0){Tell(id,"Сначала купите оружие");return;}
+            if(op==ActionId.Ammo&&!p.shellGun&&!p.longGun){Tell(id,"Сначала купите оружие");return;}
+            int cost=Quote(p,op,Costs[(int)op]);
+            if(cost==0){Tell(id,"Запас полон");return;}
+            if(cash<cost){Tell(id,"Не хватает кредитов");return;}
             Spend(cost);
             switch(op){
                 case ActionId.Gun:p.shellGun=true;p.weapon=p.tool=2;p.ammo=12;p.tube=6;p.reload=0;p.cycling=p.device=false;break;
                 case ActionId.Rifle:p.longGun=true;p.weapon=p.tool=3;p.rounds=15;p.mag=5;p.reload=0;p.cycling=p.device=false;break;
-                case ActionId.Ammo:if(p.shellGun)p.ammo+=12;if(p.longGun)p.rounds+=8;break;
-                case ActionId.Cells:p.flashes+=3;break;
+                case ActionId.Ammo:Refill(p,SaleShells,SaleRounds,0);break;
+                case ActionId.Cells:Refill(p,0,0,SaleFlash);break;
                 case ActionId.Flood:flood=true;charging=false;break;
                 case ActionId.Backpack:p.pack=true;break;
                 case ActionId.Diesel:fuel=100;break;

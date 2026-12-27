@@ -95,9 +95,10 @@ public sealed class GuestTravel
 public sealed partial class Contract
 {
     internal static bool CanSprint(bool wants,Crew p,bool scoped,float depth)=>
-        wants&&p.stamina>1&&p.cold<=0&&!scoped&&depth<.28f;
+        wants&&p.stamina>1&&p.cold<=0&&!scoped&&p.reload<=0&&depth<.28f;
     internal static V OnFoot(Crew p,V axis,float yaw,bool running,bool scope)=>
-        Quaternion.Euler(0,yaw,0)*axis*(running?8.7f:5.25f)*(p.frame?1:1-.019f*p.cargo)*(scope?.46f:1f);
+        Quaternion.Euler(0,yaw,0)*axis*(running?8.7f:5.25f)*(p.frame?1:1-.019f*p.cargo)*(scope?.46f:1f)*
+        (p.reload>0?.79f:1f)*(axis.z<0&&(p.tool==2||p.tool==3)&&p.cycling?.87f:1f);
     internal static V ThroughWater(V at,V velocity,float water)=>
         water>.08f?velocity*(District.Marsh(at)?.53f:Mathf.Lerp(.91f,.49f,water)):velocity;
 }

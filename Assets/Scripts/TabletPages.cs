@@ -100,10 +100,12 @@ internal sealed partial class TabletScreen
             if(focus)ink.Tile(16,y-1,504,dy,6,Hot);
             ink.Tile(18,y,500,dy-3,5,hover?Cream:focus?C(0x51331f):i%2==1?Coal:Soot);
             ink.Stripe(22,y+6,3,dy-15,0,can?Fire:Line);
-            Label(34,y,347,dy*.54f,item.name,20,hover?Coal:Cream);
-            Label(34,y+dy*.46f,347,dy*.47f,item.use,15,hover?Coal:Muted);
+            int quote=Contract.Quote(p,item.sku,item.cost);
+            string title=item.sku==Op.Cells?"Магний    +"+Mathf.Min(Contract.SaleFlash,Contract.FlashRoom(p)):item.name;
+            Label(34,y,347,dy*.54f,title,20,hover?Coal:Cream);
+            Label(34,y+dy*.46f,347,dy*.47f,Contract.PackNote(p,item.sku,item.use),15,hover?Coal:Muted);
             float small=can?0:8;
-            Label(392,y-small,114,dy-3,item.cost+" кр.",can?24:20,hover?Dark:can?Hot:Beige,2,true);
+            Label(392,y-small,114,dy-3,quote>0?quote+" кр.":"",can?24:20,hover?Dark:can?Hot:Beige,2,true);
             if(!can)Label(384,y+dy*.46f,122,dy*.49f,issue,14,issue=="Есть"?Cool:Muted,2);
         }
     }
