@@ -59,7 +59,7 @@ internal sealed partial class TabletScreen
             Chip(18,502,500,50,p.insured?"ГРУЗ ЗАСТРАХОВАН":"ЗАСТРАХОВАТЬ ГРУЗ    /    45 КР.",Act(Op.Insure),!p.insured&&c.cash>=45,!p.insured&&c.cash>=45);
         else{
             Label(24,498,488,30,"[L] Аккумулятор  ×"+p.banks+"       [K] Маяк  ×"+p.beacons+"       [H] Бинты  ×"+c.meds,16,Muted,1);
-            Label(24,526,488,29,p.insured?"Страховка вернёт груз на базу":"Страховка в конторе   /   45 кр. за одну потерю",15,p.insured?Cool:Hot,1);
+            Label(24,526,488,29,p.insured?"Груз останется с вами при первом падении":"Страховка в конторе   /   45 кр. за одну потерю",15,p.insured?Cool:Hot,1);
         }
     }
     void Order(){

@@ -49,6 +49,7 @@ public static class Views {
                 Set(shift,"yaw",p.yaw=F(3));Set(shift,"pitch",p.pitch=F(4));
                 p.tool=(int)F(5);c.time=F(6,35);p.beam=F(7)>0;
                 c.state=Opt("landing")>0?Contract.Result.Evacuation:Contract.Result.Live;
+                c.flood=c.boosted=Opt("grid")>0;
                 c.day=(int)Opt("day",c.state==Contract.Result.Evacuation?3:1);
                 int page=(int)Opt("page",-1);
                 if(page>=0){
@@ -141,6 +142,14 @@ public static class Views {
                     end=District.Ground(point+heading*new V(1.34f,0,Opt("star")))+V.up*.09f,age=Opt("flight",4),flight=.41f};
                 c.freight.Place((int)Opt("day",1));
                 if(c.crew[1]!=null)c.Remove(1);
+                Array.Clear(c.lost,0,c.lost.Length);
+                if(Opt("aid")>0){
+                    c.Add(1,"Север");
+                    var q=c.crew[1];q.p=District.Ground(p.p+heading*new V(-.28f,0,Opt("aid")))+V.up*.04f;
+                    q.yaw=p.yaw+Opt("angle");q.cargo=2;q.haul=180;q.load[2]=2;
+                    typeof(Contract).GetMethod("Hurt",Hidden).Invoke(c,new object[]{q,110f});
+                    if(Opt("help")>0){p.task=c.FirstAid+1;p.progress=Opt("help")*Contract.AidTime;}
+                }
                 int lift=(int)Opt("haul");
                 if(lift>0){
                     c.freight.lead=0;c.freight.lift=1;c.freight.bearing=Opt("turn",p.yaw);

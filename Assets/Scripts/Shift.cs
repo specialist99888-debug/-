@@ -217,7 +217,7 @@ public sealed partial class Shift : MonoBehaviour
         bool active=locked&&me.panel==Contract.PanelKind.None&&Application.isFocused&&!Input.GetKey(KeyCode.M)&&!Input.GetKey(KeyCode.J);
         float x=active?Axis(KeyCode.D,KeyCode.A):0,z=active?Axis(KeyCode.W,KeyCode.S):0;
         bool run=active&&Input.GetKey(KeyCode.LeftShift);
-        bool held=active&&(Input.GetKey(KeyCode.E)||Input.GetMouseButton(0));
+        bool held=active&&(me.Dead?Input.GetKey(KeyCode.R):Input.GetKey(KeyCode.E)||Input.GetMouseButton(0));
         bool aim=active&&Input.GetMouseButton(1);
         if(client){
             if(op!=Op.None||select!=-1||Time.unscaledTime>=sendAt||travel.Changed(x,z,run,aim,held)){
@@ -260,6 +260,11 @@ public sealed partial class Shift : MonoBehaviour
             yaw=Mathf.Repeat(yaw+Input.GetAxisRaw("Mouse X")*gain+180,360)-180;
             pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*gain,-84,84);
         }
+        if(me.Dead){
+            Submit(Input.GetKeyDown(KeyCode.Z)||Input.GetMouseButtonDown(2)?Op.CallCrew:
+                Input.GetKeyDown(KeyCode.X)?Op.Flash:Op.None);
+            return;
+        }
         int select=-1;
         for(int i=0;i<9;i++)if(Input.GetKeyDown(KeyCode.Alpha1+i))select=i;
         if(Input.GetKeyDown(KeyCode.Alpha0))select=Contract.Launcher;
@@ -279,7 +284,7 @@ public sealed partial class Shift : MonoBehaviour
         }
         Op op=Op.None;
         if(Input.GetKeyDown(KeyCode.E)){
-            if(!me.Dead&&game.Rescue(me)<0&&!game.freight.Holds(local)&&game.courier!=local){
+            if(!me.Dead&&!game.RecoveryNear(me)&&!game.freight.Holds(local)&&game.courier!=local){
                 if(game.AtCounter(me)){
                     int row=Structures.DisplayOffer(eye.transform.position,eye.transform.forward);
                     OpenTablet(Page.Shop,row<0?3:row/Contract.Rows);
@@ -289,7 +294,7 @@ public sealed partial class Shift : MonoBehaviour
                 if(game.AtFlight(me)){OpenTablet(Page.Flight);return;}
                 if(Contract.AtDesk(me)){OpenTablet(Page.Goods);return;}
             }
-            if(Contract.AtBench(me)&&game.Rescue(me)<0&&!me.Dead&&!game.freight.Holds(local)&&!game.CanReachCase(local)){Show(ScreenMode.Workshop);Submit();return;}
+            if(Contract.AtBench(me)&&!game.RecoveryNear(me)&&!me.Dead&&!game.freight.Holds(local)&&!game.CanReachCase(local)){Show(ScreenMode.Workshop);Submit();return;}
             op=Op.Use;
         }
         else if(Input.GetKeyDown(KeyCode.I))op=Op.PanelOpen;
@@ -347,7 +352,7 @@ public sealed partial class Shift : MonoBehaviour
         float t=Time.unscaledTime, night, twilight;
         bool title=!running||game.gathering;
         if(!title)FieldSounds(dt);
-        ShowFreight(title,t,dt);
+        ShowFreight(title,t,dt);ShowPacks(title,t);
         flare=Mathf.MoveTowards(flare,0,dt*2.85f);swipe=Mathf.MoveTowards(swipe,0,dt*3.35f);
         notice-=dt;
         if(title){

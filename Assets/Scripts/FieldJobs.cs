@@ -5,7 +5,7 @@ public sealed partial class Contract
 {
     public int FirstTrail=>FirstLocker+District.Camps.Length;
     public int FirstMachine=>FirstTrail+Trails.Points.Length;
-    public int FieldEnd=>SurgeTask+1;
+    public int FieldEnd=>RecoveryEnd;
     public ulong scavenged;
     public int courier=-1,meds,keyring,sawLoad=2;
     public float radioDelay,sawTime;
@@ -62,10 +62,11 @@ public sealed partial class Contract
         if(work<FirstMachine)return Trails.Tool[Trails.Type(work-FirstTrail)];
         return (work-FirstMachine) switch{2=>6,4=>7,_=>-1};
     }
-    public float FieldTime(int work)=>work==SurgeTask?.74f:work==FreightTask?CaseLift:work<FirstMachine?1.9f:(work-FirstMachine) switch{
+    public float FieldTime(int work)=>work>=FirstPack?.9f:work>=FirstAid?AidTime:work==SurgeTask?.74f:work==FreightTask?CaseLift:work<FirstMachine?1.9f:(work-FirstMachine) switch{
         0=>1.15f,1=>1,2=>4.35f,3=>2.8f,4=>3.7f,5 or 6=>2.4f, _=>.8f
     };
     public string FieldName(int work){
+        if(work>=FirstAid)return work>=FirstPack?"Спасти груз":"Оказать помощь";
         if(work==SurgeTask)return "Разряд периметра";
         if(work==FreightTask)return "Взяться за рукояти";
         if(work<FirstMachine)return Trails.Names[Trails.Type(work-FirstTrail)];
@@ -74,6 +75,7 @@ public sealed partial class Contract
     }
     public int Bearing=>day==1?313:day==2?81:184;
     public string Condition(Crew p,int job){
+        if(job>=FirstAid)return CanRecover(p,job)?"":"Подойдите ближе";
         if(job==SurgeTask)return SurgeLock();
         if(job<FirstMachine)return "";
         int j=job-FirstMachine;

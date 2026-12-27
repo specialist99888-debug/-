@@ -315,10 +315,12 @@ public static class ContractTests
             game.crew[1].hp=0;
             Check(game.Rescue(player)==1,"adjacent teammate needs help");
             Act(Op.Use);
+            Check(game.Hands(0).kind==Contract.Gesture.Help&&game.crew[1].Dead,"first aid starts");
+            Tick(35);
             Check(game.crew[1].hp==50&&game.Rescue(player)==-1,"revive");
             game.crew[3].tar=2;
             Dusk();
-            Check(game.bossMax==16800&&game.prey==3,"six-player boss targets resin carrier");
+            Check(game.bossMax==16800&&game.prey==3,$"six-player boss targets resin carrier (max {game.bossMax}, prey {game.prey} at {game.crew[game.prey].p}, carrier {game.crew[3].p}, bear {game.bear}, seen {game.spotted})");
 
             Start(2);
             int slot=field.nodes.FindIndex(n=>n.kind==1);

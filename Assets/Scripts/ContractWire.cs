@@ -9,7 +9,8 @@ public sealed partial class Contract
     public void InputFor(int id,float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
         var p=crew[id];
-        if(p==null||gathering||!live||p.Dead)return;
+        if(p==null||gathering||!live)return;
+        if(p.Dead){p.yaw=yaw;p.pitch=pitch;GroundInput(id,p,op,held);return;}
         if(p.panel!=PanelKind.None){
             if(op!=ActionId.None)Do(id,op);
             return;
@@ -77,7 +78,7 @@ public sealed partial class Contract
             w.Write(bits);
         }
         w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);WriteRun(w);WriteFreight(w);WriteLedger(w);WriteFlight(w);WriteMarks(w);WriteStars(w);
-        WriteSignals(w);
+        WriteSignals(w);WritePacks(w);
         foreach(var p in crew){
             w.Write(p!=null);if(p==null)continue;
             w.Write(p.name); Write(w,p.p);w.Write(p.yaw);w.Write(p.pitch);w.Write(p.speed);w.Write(p.hp);w.Write(p.stamina);
@@ -88,7 +89,7 @@ public sealed partial class Contract
             w.Write(p.task);w.Write(p.progress);w.Write(p.reload);w.Write(p.cycling);w.Write((byte)p.reloadCount);w.Write((byte)p.reloadStart);w.Write((byte)p.action);w.Write(p.actionTime);w.Write(p.signal);w.Write(p.receiver);w.Write(p.premiumWood);w.Write(p.load);
             w.Write(p.callDelay);if(p.Calling)Write(w,p.callPoint);
             w.Write(p.acceptedInput);w.Write(p.fall);w.Write(p.cold);w.Write(p.insured);w.Write((byte)p.oddments);WriteEquipment(w,p);
-            WritePanel(w,p);
+            WritePanel(w,p);WriteAid(w,p);
         }
         return buffer.ToArray();
     }
@@ -105,7 +106,7 @@ public sealed partial class Contract
         ward=r.ReadSingle();wound=r.ReadSingle();withdraw=r.ReadSingle();stalk=r.ReadSingle();
         for(int s=0;s<stations.Length;s++){stations[s]=r.ReadByte();if(stations[s]>2)throw new InvalidDataException();}
         looted=r.ReadUInt16();ReadHorrors(r);ReadRun(r);ReadFreight(r);ReadLedger(r);ReadFlight(r);ReadMarks(r);ReadStars(r);
-        ReadSignals(r);
+        ReadSignals(r);ReadPacks(r);
         for(int i=0;i<Limit;i++){
             if(!r.ReadBoolean()){crew[i]=null;continue;}
             var p=crew[i]??=new Crew();
@@ -125,7 +126,7 @@ public sealed partial class Contract
                 p.task>=FieldEnd||!(p.p.sqrMagnitude<3500000))throw new InvalidDataException();
             p.callDelay=r.ReadSingle();p.callPoint=p.Calling?Read(r):V.zero;
             p.acceptedInput=r.ReadUInt32();p.fall=r.ReadSingle();p.cold=r.ReadSingle();p.insured=r.ReadBoolean();p.oddments=r.ReadByte();ReadEquipment(r,p);
-            ReadPanel(r,p);
+            ReadPanel(r,p);ReadAid(r,p);
             if(!float.IsFinite(p.fall)||!float.IsFinite(p.cold))throw new InvalidDataException("Movement");
             if(!(p.callDelay>=0&&p.callDelay<=24&&p.callPoint.sqrMagnitude<3500000))throw new InvalidDataException();
         }

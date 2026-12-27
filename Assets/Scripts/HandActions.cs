@@ -34,6 +34,7 @@ public sealed partial class Contract
         if(p==null||p.Dead)return default;
         int work=p.task;
         if(freight.Holds(id))return new HandPose(Gesture.Freight,1);
+        if(work>=FirstAid)return new HandPose(work>=FirstPack?Gesture.Search:Gesture.Help,p.progress/Duration(work),p.progress,true);
         if(work==SurgeTask)return new HandPose(Gesture.Pull,p.progress/Duration(work),p.progress,true);
         if(work==FreightTask)return new HandPose(Gesture.Freight,p.progress/CaseLift,p.progress,true);
         if(courier==id&&work!=FirstMachine+7)return new HandPose(Gesture.Carry,1);
@@ -69,6 +70,8 @@ public sealed partial class Contract
     public Vector3? WorkContact(Crew p){
         int w=p.task;
         if(w<0)return null;
+        if(w>=FirstPack)return lost[w-FirstPack]?.point+Vector3.up*.39f;
+        if(w>=FirstAid)return crew[w-FirstAid]?.p+Vector3.up*.52f;
         if(w==SurgeTask)return Switchboard+new Vector3(0,1.38f,-.395f)+
             Quaternion.Euler(18+133*SwitchPose,0,0)*new Vector3(0,-.31f,-.127f);
         if(w==FreightTask)return freight.centre;

@@ -76,7 +76,7 @@ public sealed partial class Contract
         previousKills+=kills;
         kills=paid=serviceBonus=0;
         ClearRest();
-        ClearAbsentees();lockers=null;
+        ClearAbsentees();Array.Clear(lost,0,lost.Length);lockers=null;
         cycle++;day=1;state=Result.Live;time=0;peak=0;
         Array.Clear(stations,0,stations.Length);Array.Clear(ballot,0,Limit);
         scavenged=0;looted=0;perks=wheels=0;keyring=0;
@@ -88,7 +88,10 @@ public sealed partial class Contract
         fuel=Mathf.Min(100,fuel+28);
         for(int i=0;i<Limit;i++){
             var p=crew[i];if(p==null)continue;peak++;
-            if(!InCamp(p)&&!AtLoadingZone(p)&&!p.insured)EmptyLoad(p);
+            if(!InCamp(p)&&!AtLoadingZone(p)&&p.cargo>0){
+                if(p.insured)p.insured=false;else EmptyLoad(p);
+            }
+            p.down=p.recall=0;p.recalled=false;
             p.fall=p.cold=p.progress=p.panic=p.speed=p.cool=p.blind=p.receiver=p.callDelay=p.signal=p.reload=p.move=p.strafe=p.actionTime=0;
             p.device=p.sprint=p.holding=p.scoped=p.cycling=p.aimHeld=false;p.beam=false;
             p.task=-1;p.hp=p.charge=p.stamina=100;p.yaw=0;p.pitch=-3;p.flashes=Math.Max(2,p.flashes);

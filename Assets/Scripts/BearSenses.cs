@@ -55,7 +55,9 @@ public sealed partial class Contract
         // actually breaks contact, even for the worker the hunt began on.
         if(dist>3.1f&&dot<(dist<10?-.41f:p.Lamp?.02f:.27f))return false;
         if(AcrossClosedGate(bear,p.p))return false;
-        return Visible(AtEyes(p),bear+V.up*(rushing?3.5f:5.76f)+face*.75f);
+        // Ignore player capsules on this ray. An ally standing one step
+        // in front of the resin carrier is not a wall to a six-metre animal.
+        return ClearReach(AtEyes(p),bear+V.up*(rushing?3.5f:5.76f)+face*.75f);
     }
 
     void Sense(int nearest,float dt){

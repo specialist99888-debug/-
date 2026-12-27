@@ -97,6 +97,8 @@ public sealed partial class Contract
         if(p.Dead||impact<=0)return;
         if(p.armor>0){p.armor--;impact=Mathf.Ceil(impact*.44f);}
         p.hp=Mathf.Max(0,p.hp-impact);
+        if(p.Dead)Fall(p);
+        else if(p.task>=FirstAid&&p.task<RecoveryEnd){p.task=-1;p.progress=0;}
     }
     public sealed class Mark{
         public V at;

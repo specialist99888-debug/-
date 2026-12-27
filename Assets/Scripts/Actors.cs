@@ -64,7 +64,7 @@ internal static class ShiftArt
 public sealed class WorkerArt
 {
     public Transform root;
-    readonly Transform body, head, eyes, cargo, mouth;
+    readonly Transform body, head, eyes, cargo, mouth, backpack;
     readonly Transform[] legs = new Transform[2], arms = new Transform[2], equipment = new Transform[EquipmentModels.Count];
     readonly Transform[] moving = new Transform[EquipmentModels.Count];
     readonly AmmoArt ammunition;
@@ -94,12 +94,13 @@ public sealed class WorkerArt
         coat.Box(new V(0,.02f,.28f),new V(.092f,.057f,.014f),Ink);
 
         // Ribbed surveyor's pack, bedroll, straps, carabiner and two utility pouches.
-        Press(coat,new V(0,.223f,-.292f),new V(.552f,.604f,.302f),.082f,Leather,Ink);
-        Press(coat,new V(0,.223f,-.357f),new V(.493f,.572f,.237f),.064f,"91613b","6d442d");
-        Press(coat,new V(0,.055f,-.453f),new V(.42f,.23f,.096f),.039f,"643c28");
-        Press(coat,new V(0,.127f,-.488f),new V(.434f,.096f,.044f),.02f,"bd8150");
-        coat.Rod(new V(-.308f,.506f,-.33f),new V(.308f,.506f,-.33f),.096f,.096f,"996039",12);
-        coat.Rod(new V(-.312f,.506f,-.33f),new V(.312f,.506f,-.33f),.061f,.061f,"4e3229",12);
+        var pack=new Geo();
+        Press(pack,new V(0,.223f,-.292f),new V(.552f,.604f,.302f),.082f,Leather,Ink);
+        Press(pack,new V(0,.223f,-.357f),new V(.493f,.572f,.237f),.064f,"91613b","6d442d");
+        Press(pack,new V(0,.055f,-.453f),new V(.42f,.23f,.096f),.039f,"643c28");
+        Press(pack,new V(0,.127f,-.488f),new V(.434f,.096f,.044f),.02f,"bd8150");
+        pack.Rod(new V(-.308f,.506f,-.33f),new V(.308f,.506f,-.33f),.096f,.096f,"996039",12);
+        pack.Rod(new V(-.312f,.506f,-.33f),new V(.312f,.506f,-.33f),.061f,.061f,"4e3229",12);
 
         var load = new Geo();
         Press(load,new V(0,.323f,-.495f),new V(.61f,.257f,.339f),.04f,"564e51");
@@ -130,9 +131,9 @@ public sealed class WorkerArt
             coat.Bar(new V(s*.163f,.064f,.204f),new V(s*.21f,.498f,.117f),.066f,.047f,Leather);
             coat.Box(new V(s*.187f,.288f,.199f),new V(.083f,.073f,.041f),Safety);
             coat.Box(new V(s*.187f,.288f,.218f),new V(.055f,.036f,.009f),Ink);
-            coat.Rod(new V(.16f*s-.032f,.506f,-.33f),new V(.16f*s+.032f,.506f,-.33f),.101f,.101f,Leather,12);
-            coat.Box(new V(s*.16f,.245f,-.477f),new V(.068f,.538f,.021f),Leather);
-            coat.Box(new V(s*.16f,.284f,-.493f),new V(.079f,.083f,.023f),Safety);
+            pack.Rod(new V(.16f*s-.032f,.506f,-.33f),new V(.16f*s+.032f,.506f,-.33f),.101f,.101f,Leather,12);
+            pack.Box(new V(s*.16f,.245f,-.477f),new V(.068f,.538f,.021f),Leather);
+            pack.Box(new V(s*.16f,.284f,-.493f),new V(.079f,.083f,.023f),Safety);
             Press(coat,new V(s*.228f,.005f,.153f),new V(.127f,.158f,.105f),.022f,"583528");
             coat.Box(new V(s*.228f,.045f,.206f),new V(.129f,.05f,.015f),"976139");
             coat.Box(new V(s*.228f,.016f,.215f),new V(.03f,.043f,.017f),Safety);
@@ -140,6 +141,7 @@ public sealed class WorkerArt
             arms[j]=Arm(body,s);
         }
         coat.Make(body,"Belt & frame");
+        backpack=pack.Make(body,"Rucksack");
         eyes = Face(head,slot);
         var lips=new Geo();
         lips.Ball(V.zero,new V(.109f,.074f,.043f),Ink);
@@ -373,25 +375,26 @@ public sealed class WorkerArt
             equipment[tool].gameObject.SetActive(true);
             equipped=tool;
         }
-        if(cargo.gameObject.activeSelf!=carrying) cargo.gameObject.SetActive(carrying);
+        if(backpack.gameObject.activeSelf==down)backpack.gameObject.SetActive(!down);
+        if(cargo.gameObject.activeSelf!=(carrying&&!down))cargo.gameObject.SetActive(carrying&&!down);
         pace=Mathf.Clamp01(pace);
         step+=Time.deltaTime*(6+pace*6);
         float walk=Mathf.Sin(step)*pace, bounce=(1-Mathf.Cos(step*2))*.034f*pace;
         float breath=.009f*Mathf.Sin(time*2.7f);
         bool gun=tool==2||tool==3;
         float work=down?0:action;
-        body.localPosition=new V(0,down?.37f:.68f+bounce+breath,0);
-        body.localRotation=Q.Euler(down?56:4+pace*13,walk*8+(gun&&!down?19+10*work:0),-walk*6);
-        head.localRotation=Q.Euler(-2-pace*9,Mathf.Sin(time*1.61f)*6-walk*5-(gun&&!down?17:0),walk*5);
+        body.localPosition=new V(0,.68f+bounce+breath,0);
+        body.localRotation=Q.Euler(4+pace*13,walk*8+(gun?19+10*work:0),-walk*6);
+        head.localRotation=Q.Euler(-2-pace*9,Mathf.Sin(time*1.61f)*6-walk*5-(gun?17:0),walk*5);
         float blink=Mathf.Clamp01(Mathf.Abs(Mathf.Repeat(time,4.2f)-3.66f)*21);
-        eyes.localScale=new V(1,down?.09f:.06f+.94f*blink,1);
+        eyes.localScale=new V(1,.06f+.94f*blink,1);
         for(int j=0;j<2;j++)
         {
             float s=j*2-1;
-            legs[j].localPosition=new V(s*.152f,down?.296f:.648f+bounce,0);
-            legs[j].localRotation=Q.Euler(down?66:walk*s*48+3,8*s,s*2);
+            legs[j].localPosition=new V(s*.152f,.648f+bounce,0);
+            legs[j].localRotation=Q.Euler(walk*s*48+3,8*s,s*2);
             float lift=j==0?6:(tool==0||tool==6?13:34)+work*27;
-            arms[j].localRotation=Q.Euler(down?8:-lift-s*walk*(j==0?49:16)-pace*14,0,s*(down?37:11));
+            arms[j].localRotation=Q.Euler(-lift-s*walk*(j==0?49:16)-pace*14,0,s*11);
             arms[j].localScale=V.one;
         }
 
@@ -402,7 +405,22 @@ public sealed class WorkerArt
             if(display>=0)items[display].gameObject.SetActive(false);
             display=-1;
         }
-        if(down)return;
+        if(down){
+            // Legs extend ahead of the hips. One hand braces the weight on
+            // the ground while the other holds the injured worker's side.
+            float pant=Mathf.Sin(time*4.4f);
+            body.localPosition=new V(0,.239f,0);
+            body.localRotation=Q.Euler(12+pant*2,8,11);
+            head.localRotation=Q.Euler(-8+pant*3,-12+Mathf.Sin(time*1.3f)*5,-4);
+            eyes.localScale=new V(1,.08f+.37f*blink,1);
+            legs[0].localPosition=new V(-.136f,.229f,.029f);
+            legs[1].localPosition=new V(.136f,.237f,.007f);
+            legs[0].localRotation=Q.Euler(-83,-23,-7);
+            legs[1].localRotation=Q.Euler(-82,13,9);
+            Reach(arms[0],body.InverseTransformPoint(root.TransformPoint(new V(-.484f,.112f,.158f))));
+            Reach(arms[1],new V(.074f,.17f,.31f));
+            return;
+        }
         if(motion.Manual){
             ActWithHands(motion);
             return;

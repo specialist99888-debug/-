@@ -105,15 +105,19 @@ public sealed partial class Shift
             float y=137+row++*47;
             RectFill(27,y,217,41,Panel,6);
             bool speaking=voice?.Speaking(i)==true;
-            Label(38,y,speaking?143:193,26,p.name,16,p.Dead?Coral:Snow);
-            if(speaking)VoiceMeter(187,y+5,i);Meter(38,y+29,189,5,p.hp*.01f,Green);
+            Label(38,y,speaking?143:193,26,p.Dead?"SOS    "+p.name:p.name,16,p.Dead?Coral:Snow);
+            if(speaking)VoiceMeter(187,y+5,i);
+            int medic=p.Dead?game.Helper(i):-1;
+            Meter(38,y+29,189,5,medic>=0?game.crew[medic].progress/Contract.AidTime:p.hp*.01f,medic>=0?Teal:Green);
             if(p.Calling&&!p.Dead&&!me.Near(p.callPoint,5)){
                 float distance=Contract.Flat(p.callPoint-me.p);
                 TagAt(p.callPoint+up*2.7f,"СБОР   "+p.name+"   "+Mathf.RoundToInt(distance)+" м",Teal,222,true);
             }
-            else if(p.Dead||me.Near(p.p,32))TagAt(p.p+up*2.35f,p.Dead?"SOS   "+p.name:p.name,p.Dead?Coral:Snow,145,p.Dead);
+            else if(p.Dead&&!me.Near(p.p,2.4f))TagAt(p.p+up*1.77f,"SOS   "+p.name+"    "+Mathf.RoundToInt(Contract.Flat(me.p-p.p))+" м",Coral,222,true);
+            else if(!p.Dead&&me.Near(p.p,32))TagAt(p.p+up*2.35f,p.name,Snow,145);
         }
         if(voice!=null)MicStatus(137+row*47);
+        PackIndicators();
         int post=District.Site(me.p,50);
         if(me.signal>0||depart||me.Near(Contract.Dock,30)&&me.cargo>0){
             bool exit=depart&&game.CanBoard;
@@ -171,7 +175,8 @@ public sealed partial class Shift
         }
         string hint="",extra="";
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
-        if(me.Dead)hint="Ждите помощи напарника или рассвета";
+        int bagIndex=game.FindPack(me);
+        if(me.Dead){if(quiet)RescuePanel(mx,my);}
         else if(carrying){
             if(game.InReceiving&&parcel.lead==local){
                 hint="E   Сдать за "+parcel.Price+" кр.    /    R   Сорвать пломбу";
@@ -188,7 +193,18 @@ public sealed partial class Shift
             hint="Отнесите батарею на восточный причал";
             extra="G   Вернуть на место     "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м";
         }
-        else if(who>=0)hint="E     Поднять  "+game.crew[who].name;
+        else if(who>=0){
+            if(me.task>=game.FirstAid&&me.task<game.FirstPack)who=me.task-game.FirstAid;
+            int medic=game.Helper(who);
+            hint="Помощь   /   "+game.crew[who].name;
+            extra=medic>=0&&medic!=local?"Помогает "+game.crew[medic].name+"    /    Прикройте":"Удерживайте E    /    Не двигайтесь";
+        }
+        else if(bagIndex>=0&&me.cargo<me.Capacity){
+            var bag=game.lost[bagIndex];
+            int take=Mathf.Min(bag.Count,me.Capacity-me.cargo);
+            hint="Рюкзак   /   "+bag.owner+"     "+bag.Value+" кр.";
+            extra="Удерживайте E    /    Взять "+take+" из "+bag.Count+"    /    "+Clock(bag.seconds);
+        }
         else if(game.NearCache(me))hint="E     Забрать груз из тайника";
         else if(game.PanelAt(me)==Contract.PanelKind.Pressure)hint="E     Подключиться к капсуле";
         else if(game.AtCounter(me)){
@@ -232,7 +248,10 @@ public sealed partial class Shift
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел")):
             (me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона");
         else if((me.tool==2||me.tool==3)&&me.Loaded==0)hint=me.Stock==0?"Патроны закончились":"R    Перезарядить";
-        if(quiet&&!me.Dead&&!carrying){
+        if(hint==""&&bagIndex>=0&&me.cargo>=me.Capacity){
+            hint="Рюкзак полон";extra="Освободите место    /    "+Clock(game.lost[bagIndex].seconds);
+        }
+        if(quiet&&!me.Dead&&!carrying&&who<0&&bagIndex<0){
             var device=game.PanelAt(me);
             if(device==Contract.PanelKind.Power)extra="I     Восстановить питание вручную";
             if(device==Contract.PanelKind.Radio){
@@ -256,7 +275,7 @@ public sealed partial class Shift
         }
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}
         if(quiet){
-        if(game.meds>0&&me.hp<100){
+        if(game.meds>0&&me.hp<100&&!me.Dead){
             RectFill(26,H-163,152,28,Ink,4);Label(36,H-163,135,28,"H    Бинты ×"+game.meds,16,Green);
         }
         RectFill(26,H-133,293,109,Ink,10);

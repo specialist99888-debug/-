@@ -84,7 +84,7 @@ public sealed partial class Contract
         int site=(work-hits.Length)/2;
         bool resource=work<hits.Length;
         int required=WorkTool(work);
-        bool inRange=work==FreightTask?CanReachCase(id):work>=FirstTrail?FieldJob(p)==work&&Condition(p,work)=="":work>=FirstLocker?Locker(p)==work-FirstLocker:resource?hits[work]>0&&Find(p)==work:
+        bool inRange=work>=FirstAid?CanRecover(p,work):work==FreightTask?CanReachCase(id):work>=FirstTrail?FieldJob(p)==work&&Condition(p,work)=="":work>=FirstLocker?Locker(p)==work-FirstLocker:resource?hits[work]>0&&Find(p)==work:
             NearbyJob(p)==site&&stations[site]==(work-hits.Length)%2;
         if(!p.holding||!inRange||required>=0&&required!=p.tool||p.Dead||p.speed>.1f){
             p.task=-1;p.progress=0;return;
@@ -96,6 +96,7 @@ public sealed partial class Contract
             return;
         }
         p.task=-1;p.progress=0;p.cool=.33f;
+        if(work>=FirstAid){FinishRecovery(id,p,work);return;}
         if(work==FreightTask){TakeCase(id);return;}
         if(work>=FirstTrail){FinishField(id,p,work);return;}
         if(work>=FirstLocker){Salvage(id,p,work-FirstLocker);return;}
