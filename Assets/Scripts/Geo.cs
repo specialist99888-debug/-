@@ -25,9 +25,10 @@ public sealed class Geo
     {
         if(swatch.TryGetValue(text,out var c)) return c;
         bool glow = text[0]=='!';
-        if(!ColorUtility.TryParseHtmlString("#"+text.TrimStart('!','#','~'), out Color rgb)) rgb=Color.magenta;
+        if(!ColorUtility.TryParseHtmlString("#"+text.TrimStart('!','#','~','^'), out Color rgb)) rgb=Color.magenta;
         c=rgb;
-        c.a=(byte)(glow?255:text[0]=='~'?112:0);
+        // The alpha byte is a material tag in Woodcut. 82 selects coarse guard hair.
+        c.a=(byte)(glow?255:text[0]=='~'?112:text[0]=='^'?82:0);
         if(swatch.Count<4096) swatch[text]=c;
         return c;
     }

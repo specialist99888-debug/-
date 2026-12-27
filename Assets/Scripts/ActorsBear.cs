@@ -10,7 +10,7 @@ public sealed partial class BearArt
     readonly Transform chest, head, jaw, heart;
     readonly Transform[] shoulders=new Transform[2], forearms=new Transform[2], legs=new Transform[2];
     readonly System.Random noise=new System.Random(977);
-    const string Pitch="0d0e19", Hide="191927", Shadow="12121f", Mane="242336";
+    const string Pitch="^0d0e19", Hide="^191927", Shadow="^12121f", Mane="^242336";
     const string Ember="!f47115", Hot="!ffbd38", Teeth="d2b793";
     float stride, lunge, shock, bound;
 
@@ -28,7 +28,7 @@ public sealed partial class BearArt
             shoulders[i]=UpperArm(s);
             forearms[i]=Claws(shoulders[i],s);
         }
-        WarningMarks();Pose(0,0,false,false);
+        WarningMarks();ash=new ResinAsh(root);Pose(0,0,false,false);
     }
 
     float R(float min,float max) => min+(float)noise.NextDouble()*(max-min);
@@ -376,6 +376,7 @@ public sealed partial class BearArt
 
     public void Pose(float time,float pace,bool exposed,bool strike,bool rushing=false,Contract hunt=null,bool startles=true)
     {
+        if(falling){falling=false;ash.Clear();}
         float speed=Mathf.Clamp01(pace);
         float dt=Time.deltaTime;
         bound=Mathf.MoveTowards(bound,rushing?1:0,dt*(rushing?3.5f:5.7f));

@@ -116,6 +116,23 @@ public static class ReplayTests
             c.meds=4;p.hp=5;p.actionTime=0;
             c.Do(0,Op.Bandage);c.Do(0,Op.Bandage);
             Check(c.meds==3&&p.hp==47,"bandages cannot stack during one animation");
+
+            // The corpse must break up where it landed, including in its depth pass.
+            // Reusing the same rig for the next contract must clear the override.
+            var beast=(BearArt)typeof(Shift).GetField("beast",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(shift);
+            var torso=beast.root.Find("Hackles");
+            var hide=torso.GetComponentInChildren<Renderer>(true);
+            var surface=new MaterialPropertyBlock();
+            beast.root.SetPositionAndRotation(V.forward*18,Quaternion.identity);
+            beast.Pose(1,.82f,true,false,true);
+            var prior=torso.localPosition;
+            beast.Fall(0);Check((torso.localPosition-prior).sqrMagnitude<.0001f,"blend from charge");
+            beast.Fall(3.2f);var rest=torso.localPosition;
+            beast.Fall(Contract.BearFallDuration-.59f);
+            hide.GetPropertyBlock(surface);
+            Check((rest-torso.localPosition).sqrMagnitude<.0001f&&surface.GetVector("_ResinAsh").x>.8f,"no sinking on despawn");
+            beast.Pose(0,0,false,false);hide.GetPropertyBlock(surface);
+            Check(surface.GetVector("_ResinAsh")==Vector4.zero&&torso.localPosition.y>5,"coat reset next spawn");
         }finally{block.SetActive(false);UnityEngine.Object.Destroy(block);}
         return "PASS "+n+" replay checks. Occlusion, armour, sidestep and lamp recovery. "+report;
     }

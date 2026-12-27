@@ -9,6 +9,21 @@ Shader "Pine/Woodcut"
   // shadow of a bending fern stay attached to the colour image.
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
   float _Woodland, _Held, _PilotCut;
+  // Ash front is in world space. Colour, shadows and the depth outline
+  // must all remove the same fragments, including on a late join.
+  float4 _ResinAsh;
+  float ResinEdge(float3 world){
+    [branch] if(_ResinAsh.x<=0.)return 0.;
+    float3 q=world*_ResinAsh.y;
+    float3 cell=floor(q*2.7);
+    float n=frac(dot(frac(cell*.1031),frac(cell.yzx*.143)+19.19));
+    float layer=.41*saturate((world.y-_ResinAsh.z)*_ResinAsh.w);
+    float wave=.16*sin(q.x+sin(q.z)*1.34+.95*q.y)+.118*sin(q.z*2.12-q.y*.7);
+    float crust=.575-layer+.23*n+wave;
+    float amount=crust-lerp(-.18,1.14,_ResinAsh.x);
+    clip(amount);
+    return 1.-smoothstep(.007,.067,amount);
+  }
   TEXTURE2D(_FirNeedles);
   SAMPLER(sampler_FirNeedles);
   TEXTURE2D(_Alder);
@@ -72,6 +87,7 @@ Shader "Pine/Woodcut"
    }
    float4 frag(Inter i):SV_Target {
       float3 p=i.w;
+      float coal=ResinEdge(p);
       float3 ray=p-_WorldSpaceCameraPos;
       float dist=length(ray);
       float3 view=-ray/max(.001,dist);
@@ -257,6 +273,13 @@ Shader "Pine/Woodcut"
             col=lerp(col,reflection,puddles*.67)+rings*puddles*.125;
          }
       }
+      // Cool sky grazing the guard hair keeps the two shoulders distinct
+      // under a dark canopy. No eye-level halo and no light on held gear.
+      if(abs(i.tint.a-.32157)<.006){
+         float sky=saturate(.49+.47*n.y-.19*n.x+.082*n.z);
+         float fringe=pow(saturate(1.-dot(n,view)),2.);
+         col+=float3(.118,.192,.317)*sky*(.23+.82*fringe)*(.3+.70*_Night)*(.89+.25*_Rain);
+      }
       float density=lerp(.0192,.035,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
       float drift=grain((p.xz+_Eye.xz)*.009+float2(.004,.001)*_Time.y).r;
       float layer=saturate(1.-abs(p.y-_Eye.y+1.)*.135);
@@ -268,6 +291,7 @@ Shader "Pine/Woodcut"
       float toward=saturate(dot(-view,sun));
       float rayLight=smoothstep(.35,.8,grain((p.xz+p.y*.47)*.029).r)*pow(toward,3.8);
       skyHue+=float3(.53,.364,.194)*(pow(toward,7.)+rayLight*.59)*(1.-_Rain*.83)*(1.-_Night);
+      col=lerp(col,float3(1.09,.362,.063),.89*coal);
       col=lerp(col,skyHue,fog);
       col=clamp(col,0.,1.45);
       return float4(col*col,1);
@@ -282,17 +306,17 @@ Shader "Pine/Woodcut"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   struct DepthV {float4 p:SV_POSITION;float3 uv:TEXCOORD0;};
+   struct DepthV {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float3 w:TEXCOORD1;};
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
    float3 _LightDirection;
    DepthV vert(float4 vertex:POSITION,float3 n:NORMAL,float4 tint:COLOR,float2 uv:TEXCOORD0){
      float3 p=Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y);
      float3 normal=TransformObjectToWorldNormal(n);
      if(dot(normal,_LightDirection)<0)normal=-normal;
-     DepthV o; o.p=TransformWorldToHClip(ApplyShadowBias(p,normal,_LightDirection));
+     DepthV o; o.w=p; o.p=TransformWorldToHClip(ApplyShadowBias(p,normal,_LightDirection));
      o.uv=float3(uv,tint.a);return o;
    }
-   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return 0;}
+   float4 frag(DepthV i):SV_Target{ResinEdge(i.w);if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return 0;}
    ENDHLSL
   }
   Pass
@@ -303,12 +327,12 @@ Shader "Pine/Woodcut"
    HLSLPROGRAM
    #pragma vertex vert
    #pragma fragment frag
-   struct DepthV {float4 p:SV_POSITION;float3 uv:TEXCOORD0;};
+   struct DepthV {float4 p:SV_POSITION;float3 uv:TEXCOORD0;float3 w:TEXCOORD1;};
    DepthV vert(float4 vertex:POSITION,float4 tint:COLOR,float2 uv:TEXCOORD0) {
-     DepthV o;o.p=TransformWorldToHClip(Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y));
+     DepthV o;o.w=Wind(TransformObjectToWorld(vertex.xyz),tint.rgb,_Time.y);o.p=TransformWorldToHClip(o.w);
      o.uv=float3(uv,tint.a);return o;
    }
-   float4 frag(DepthV i):SV_Target{if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return i.p.z;}
+   float4 frag(DepthV i):SV_Target{ResinEdge(i.w);if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return i.p.z;}
    ENDHLSL
   }
  }

@@ -99,6 +99,24 @@ public sealed partial class Shift
             PoolBlood(spot-side*1.28f,1.24f);
         }
     }
+    void DrawAsh(){
+        for(int i=0;i<=N;i++){
+            if(!game.Fallen(i,out int kind,out float elapsed,out V p,out V dir)||!me.Near(p,66))continue;
+            bool big=kind==5;
+            float age=(elapsed-(big?Contract.BearFallDuration-4.08f:Contract.FallDuration-2.03f))/(big?4.08f:2.03f);
+            if(age<=.07f)continue;
+            float fade=Mathf.SmoothStep(0,1,(age-.07f)*5)*Mathf.SmoothStep(0,1,(1-age)*4);
+            for(int j=0;j<(big?75:14);j++){
+                float f=Mathf.Repeat(j*.381966f+age*2.39f,1);
+                float life=4*f*(1-f)*fade;
+                V seed=Polar(j*2.39996f)*(big?3.9f:.907f)*(.18f+.81f*Mathf.Repeat(j*.618093f,1));
+                V drift=new V(.48f*f+.218f*Mathf.Sin(21*j+4*f),.23f+f*1.14f,.29f*f);
+                V at=p+dir*(big?2.36f:.354f)+seed+drift*(big?2.61f:1);
+                var color=new Color(.91f*life,life*(j%3==0?.291f:.113f),.019f*life,0);
+                particles.Dot(at,(big?.062f:.037f)*(1-.61f*f),color,1.75f);
+            }
+        }
+    }
     void UpdateBlood(float dt,bool title){
         for(int i=0;i<=N;i++){
             if(title||!game.Fallen(i,out int kind,out float t,out V pos,out V dir)){

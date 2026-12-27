@@ -70,6 +70,7 @@ public sealed partial class Shift
                 V p=game.Anomaly+V.up*.85f;pools[count++]=new Vector4(p.x,p.y,p.z,game.InWindow?-4.8f:-2.5f);
             }
         }
+        if(show)DrawAsh();
         particles.End();
         if(cache){previewCache.position=game.Cache;previewLid.localRotation=Quaternion.Euler(game.cacheTaken?75:0,0,0);}
     }

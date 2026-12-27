@@ -2,6 +2,28 @@ using UnityEngine;
 using V = UnityEngine.Vector3;
 using Q = UnityEngine.Quaternion;
 
+// Only creatures in the final seconds of their collapse receive an
+// override. Reset the renderer before reusing a puppet for another spawn.
+sealed class ResinAsh
+{
+    static readonly int Slot=Shader.PropertyToID("_ResinAsh");
+    readonly Renderer[] renderers;
+    MaterialPropertyBlock block;
+    bool active;
+    public ResinAsh(Transform root){renderers=root.GetComponentsInChildren<Renderer>(true);}
+    public void Show(float fraction,float ground,bool large){
+        if(fraction<=0){Clear();return;}
+        active=true;block??=new MaterialPropertyBlock();
+        block.SetVector(Slot,new Vector4(fraction,large?1.41f:4.29f,ground,large?.235f:.791f));
+        foreach(var r in renderers)r.SetPropertyBlock(block);
+    }
+    public void Clear(){
+        if(!active)return;
+        foreach(var r in renderers)r.SetPropertyBlock(null);
+        active=false;
+    }
+}
+
 public sealed partial class Contract
 {
     // Age comes from the authoritative simulation. Late joiners see a resting body
@@ -20,6 +42,7 @@ public sealed partial class Contract
     sealed partial class HorrorPuppet
     {
         bool dying;
+        ResinAsh ash;
         struct PoseSample {
             public Transform joint;
             public V pos;
@@ -49,7 +72,10 @@ public sealed partial class Contract
                 }
                 dying=true;
             }
-            float sink=2.7f*S(FallDuration-1.42f,FallDuration);
+            if(t>FallDuration-2.03f){
+                ash??=new ResinAsh(root);
+                ash.Show(Mathf.InverseLerp(FallDuration-2.03f,FallDuration,t),h.pos.y,false);
+            }else ash?.Clear();
             float jolt=Pulse(0,.115f,.37f);
             V n=Y;
             if(t>.31f&&Mathf.Abs(h.pos.y-District.Height(h.pos.x,h.pos.z))<.19f){
@@ -57,7 +83,7 @@ public sealed partial class Contract
                 float dz=District.Height(h.pos.x,h.pos.z-.42f)-District.Height(h.pos.x,h.pos.z+.42f);
                 n=V.Slerp(Y,new V(dx,.84f,dz).normalized,S(.31f,1.3f));
             }
-            root.SetPositionAndRotation(h.pos-Y*sink,Q.FromToRotation(Y,n)*Q.Euler(0,h.yaw,0));
+            root.SetPositionAndRotation(h.pos,Q.FromToRotation(Y,n)*Q.Euler(0,h.yaw,0));
             float shudder=Mathf.Sin(t*37)*(1-S(.12f,.64f));
             switch(h.species){
                 case Species.Watcher:{
@@ -151,26 +177,57 @@ public sealed partial class Contract
 
 public sealed partial class BearArt
 {
+    readonly ResinAsh ash;
+    bool falling;
+    readonly Transform[] fallJoints=new Transform[9];
+    readonly V[] fallStart=new V[9];
+    readonly Q[] turnStart=new Q[9];
     public void Fall(float t){
         ShowMarks(Contract.Threat.None);
         float S(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         float bend=S(.18f,.89f),crush=S(.94f,1.97f),hit=S(1.96f,2.12f)*(1-S(2.12f,2.38f));
-        float drop=S(Contract.BearFallDuration-2.9f,Contract.BearFallDuration)*4.9f;
+        if(!falling){
+            falling=true;
+            fallJoints[0]=chest;fallJoints[1]=head;fallJoints[2]=jaw;
+            for(int i=0;i<2;i++){
+                fallJoints[i+3]=shoulders[i];fallJoints[i+5]=forearms[i];fallJoints[i+7]=legs[i];
+            }
+            for(int i=0;i<fallJoints.Length;i++){
+                fallStart[i]=fallJoints[i].localPosition;turnStart[i]=fallJoints[i].localRotation;
+            }
+        }
+        var ground=root.position;
+        ash.Show(Mathf.InverseLerp(Contract.BearFallDuration-4.08f,Contract.BearFallDuration,t),ground.y,true);
+        if(t>.39f&&Mathf.Abs(ground.y-District.Height(ground.x,ground.z))<.32f){
+            float dx=District.Height(ground.x-2,ground.z)-District.Height(ground.x+2,ground.z);
+            float dz=District.Height(ground.x,ground.z-2)-District.Height(ground.x,ground.z+2);
+            var tilt=Q.FromToRotation(V.up,new V(dx,4,dz).normalized);
+            root.rotation=Q.Slerp(Q.identity,tilt,S(.52f,1.923f))*Q.Euler(0,root.eulerAngles.y,0);
+        }
+        float twitch=S(2.19f,2.44f)*(1-S(2.47f,2.974f));
         float roar=S(0,.29f)*(1-S(.45f,1.23f));
-        chest.localPosition=new V(-.46f*crush,5.84f-1.95f*bend-2.18f*crush+.18f*hit-drop,.58f*bend+2.28f*crush);
+        chest.localPosition=new V(-.46f*crush,5.84f-1.95f*bend-2.18f*crush+.18f*hit,.58f*bend+2.28f*crush);
         chest.localRotation=Q.Euler(-8-9*roar+39*bend+42*crush-6*hit,-11*crush,8*crush);
         head.localPosition=new V(0,1.56f,1.45f);
-        head.localRotation=Q.Euler(4-34*roar-26*crush,12*crush,-18+49*crush);
-        jaw.localRotation=Q.Euler(14+32*roar-9*crush,0,0);
+        head.localRotation=Q.Euler(4-34*roar-26*crush,12*crush,-18+49*crush+4*twitch);
+        jaw.localRotation=Q.Euler(14+32*roar-9*crush+6*twitch,0,0);
         heart.gameObject.SetActive(t<1.6f);
         heart.localScale=V.one*(1-S(.63f,1.59f));
         for(int i=0;i<2;i++){
             float s=i*2-1;
             float brace=S(.39f+.1f*s,.91f+.1f*s);
             shoulders[i].localRotation=Q.Euler(-9-31*brace+22*crush,-s*11,s*(8+9*roar+49*crush));
-            forearms[i].localRotation=Q.Euler(-8-23*bend+28*crush,-s*17,s*21*crush);
-            legs[i].localPosition=new V(1.029f*s,3.54f-1.92f*bend-.44f*crush-drop,-.52f+.53f*crush);
+            forearms[i].localRotation=Q.Euler(-8-23*bend+28*crush,-s*17,s*(21*crush+7*twitch));
+            legs[i].localPosition=new V(1.029f*s,3.54f-1.92f*bend-.44f*crush,-.52f+.53f*crush);
             legs[i].localRotation=Q.Euler(68*bend+9*crush,s*9,s*11*crush);
+        }
+        if(t<.182f){
+            float blend=S(0,.182f);
+            for(int i=0;i<fallJoints.Length;i++){
+                var j=fallJoints[i];
+                j.localPosition=V.Lerp(fallStart[i],j.localPosition,blend);
+                j.localRotation=Q.Slerp(turnStart[i],j.localRotation,blend);
+            }
         }
     }
 }

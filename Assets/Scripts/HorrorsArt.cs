@@ -81,7 +81,7 @@ public sealed partial class Contract
             bool brace=h.mode==Hunt.Brace,blind=h.mode==Hunt.Blind;
             bool still=h.mode==Hunt.Listen&&h.species==Species.Watcher;
             if(h.mode==Hunt.Collapse){Collapse(h,start);return;}
-            dying=false;
+            if(dying){ash?.Clear();dying=false;}
             float sink=h.mode==Hunt.Surface?Mathf.SmoothStep(0,1,h.left/1.35f):
                 h.mode==Hunt.Retreat?Mathf.Clamp01(1-h.left):0;
             float attack=rushing?1:h.mode==Hunt.Recover?Mathf.InverseLerp(2.4f,2.7f,h.left):

@@ -81,14 +81,14 @@ public static class Views {
                         var fld=h.GetType().GetField(name);
                         fld.SetValue(h,fld.FieldType.IsEnum?Enum.ToObject(fld.FieldType,value):value);
                     }
-                    if(mob==5){c.face=-front;c.bear=aim;c.waveOrigin=District.Ground(aim-front*2.72f);}
+                    if(mob==5){c.face=Quaternion.Euler(0,Opt("turn"),0)*-front;c.bear=aim;c.waveOrigin=District.Ground(aim-front*2.72f);}
                     if(mob<5){Put("mode",2);Put("species",mob);Put("pos",aim);Put("yaw",Mathf.DeltaAngle(0,p.yaw+Opt("turn",180)));}
                     float age=Opt("age",-1);
                     var root=(Transform)typeof(Shift).GetField("horrorRoot",Hidden).GetValue(shift);
                     c.ShowHorrors(root,p.p,0);
                     if(age>=0){
                         for(float t=0;;t=Mathf.Min(age,t+.018f)){
-                            if(mob==5)c.bearFall=Contract.BearFallDuration-t;
+                            if(mob==5){c.bossHP=0;c.bearFall=Contract.BearFallDuration-t;}
                             else {Put("mode",9);Put("left",Contract.FallDuration-t);c.ShowHorrors(root,p.p,t);}
                             blood.Invoke(shift,new object[]{.018f,false});
                             if(t>=age)break;
