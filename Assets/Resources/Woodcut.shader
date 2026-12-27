@@ -11,8 +11,13 @@ Shader "Pine/Woodcut"
   float _Woodland, _Held, _PilotCut;
   // Ash front is in world space. Colour, shadows and the depth outline
   // must all remove the same fragments, including on a late join.
-  float4 _ResinAsh;
+  float4 _ResinAsh, _BeastRoom;
+  float _BeastCeiling;
   float ResinEdge(float3 world){
+    [branch] if(_BeastRoom.z>0. && world.y<_BeastCeiling){
+      float2 wall=abs(world.xz-_BeastRoom.xy)-_BeastRoom.zw;
+      clip(max(wall.x,wall.y));
+    }
     [branch] if(_ResinAsh.x<=0.)return 0.;
     float3 q=world*_ResinAsh.y;
     float3 cell=floor(q*2.7);

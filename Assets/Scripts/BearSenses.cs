@@ -142,6 +142,7 @@ public sealed partial class Contract
         // If a hunt goes cold during a long night, noisy camp machinery
         // becomes an objective. No player coordinates are used for that trip.
         if(night&&trailLost>14)enteringCamp=true;
+        if(WatchDoor(dt))return;
         V focus=enteringCamp?V.zero:lastSeen+velocity*.48f;
         focus.y=bear.y;
         float range=Flat(focus-bear);

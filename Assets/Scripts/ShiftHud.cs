@@ -294,7 +294,7 @@ public sealed partial class Shift
             RectFill(mx-242,my+86,484,extra==""?46:84,Ink,7);
             Label(mx-234,my+86,468,42,hint,21,Gold,1);
             if(extra!="")Label(mx-232,my+122,464,31,extra,17,Snow,1);
-            if(me.task>=0)Meter(mx-207,my+(extra==""?39:155),414,6,me.progress/game.Duration(me.task),Gold);
+            if(me.task>=0)Meter(mx-207,my+(extra==""?122:155),414,6,me.progress/game.Duration(me.task),Gold);
         }
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}
         if(quiet){

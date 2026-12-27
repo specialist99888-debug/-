@@ -242,6 +242,7 @@ public sealed partial class Contract
             return;
         }
         if(!spotted){SearchTrail(dt);return;}
+        if(WatchDoor(dt))return;
         if(nextFlank<=0&&rest<=0&&!hindered&&distance>7.5f&&distance<29){
             shoulder=-shoulder;stalk=6.9f;nextFlank=27;nextCharge=8;
         }

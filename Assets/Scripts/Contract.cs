@@ -229,8 +229,7 @@ public sealed partial class Contract
             if(p.flashes==0){Tell(id,"Нет вспышек");return;}
             p.task=-1;p.flashes--;p.reload=0;PlayHands(p,Gesture.Flare);p.blind=3.1f;
             FlashHorrors(p);
-            V ray=Heart-AtEyes(p);
-            bool cone=hunting&&ray.magnitude<25&&V.Dot(ray.normalized,p.Aim)>.59f&&Visible(AtEyes(p),Heart);
+            bool cone=FlashOnTarget(p);
             bool hit=cone&&Expose();
             Tell(id,hit?"Панцирь треснул":cone?"Хозяин привык к свету":"Вспышка","flash");return;
     }

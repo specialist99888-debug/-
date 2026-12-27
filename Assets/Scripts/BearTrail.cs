@@ -111,6 +111,15 @@ public sealed partial class Contract
         var p=crew[i];if(bodies[i].isGrounded)return true;
         return Physics.Raycast(p.p+V.up*.14f,V.down,.41f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
     }
+    // The local warning and the authoritative hit use the same line across
+    // the floor. A wave should not prompt a jump behind a concrete wall.
+    public bool WaveReaches(Crew p,V from)=>Mathf.Abs(p.p.y-from.y)<=3.6f&&
+        !AcrossClosedGate(p.p,from)&&ClearReach(p.p+V.up*.86f,from+V.up*.91f);
+    public bool HeartInView(Crew p)=>hunting&&Visible(AtEyes(p),Heart);
+    public bool FlashOnTarget(Crew p){
+        V ray=Heart-AtEyes(p);
+        return ray.sqrMagnitude<25*25&&V.Dot(ray.normalized,p.Aim)>.59f&&HeartInView(p);
+    }
     void AdvanceWave(float dt){
         if(waveRadius<=0)return;
         if(!hunting){waveRadius=0;return;}
@@ -120,8 +129,7 @@ public sealed partial class Contract
             float radius=Flat(p.p-waveOrigin);
             if(radius>Mathf.Min(waveRadius,WaveEnd))continue;
             waveTouched|=1<<i;
-            if(Mathf.Abs(p.p.y-waveOrigin.y)>3.6f||AcrossClosedGate(p.p,waveOrigin)||
-               !Visible(p.p+V.up*.86f,waveOrigin+V.up*.91f)||!GroundedDuringWave(i))continue;
+            if(!WaveReaches(p,waveOrigin)||!GroundedDuringWave(i))continue;
             Hurt(p,17+day*2);p.panic=.52f;
             Stagger(i,p.p-waveOrigin,.92f);
             Tell(i,p.Dead?"Нужна помощь":"Ударная волна","hurt");
@@ -151,7 +159,7 @@ public sealed partial class Contract
                 impactTime=.86f;
                 if(threat==Threat.Stamp){
                     waveOrigin=District.Ground(bear+face*2.72f);
-                    if(AcrossClosedGate(waveOrigin,bear))waveOrigin=bear;
+                    if(AcrossClosedGate(waveOrigin,bear)||!ClearReach(bear+V.up*.91f,waveOrigin+V.up*.91f))waveOrigin=bear;
                     waveRadius=.02f;waveTouched=0;Tell(-1,"","crash");
                 }else{Tell(-1,"","roar");Howl();}
                 rest=2.3f;

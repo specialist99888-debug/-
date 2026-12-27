@@ -9,7 +9,10 @@ sealed class ResinAsh
     static readonly int Slot=Shader.PropertyToID("_ResinAsh");
     readonly Renderer[] renderers;
     MaterialPropertyBlock block;
+    static readonly int Boundary=Shader.PropertyToID("_BeastRoom");
+    static readonly int Ceiling=Shader.PropertyToID("_BeastCeiling");
     bool active;
+    Vector4 room;
     public ResinAsh(Transform root){renderers=root.GetComponentsInChildren<Renderer>(true);}
     public void Show(float fraction,float ground,bool large){
         if(fraction<=0){Clear();return;}
@@ -19,8 +22,20 @@ sealed class ResinAsh
     }
     public void Clear(){
         if(!active)return;
-        foreach(var r in renderers)r.SetPropertyBlock(null);
         active=false;
+        block.SetVector(Slot,Vector4.zero);
+        foreach(var r in renderers)r.SetPropertyBlock(room.z>0?block:null);
+    }
+    // A final guard for outstretched claws, the fall and delayed snapshots.
+    // Share the override with the dissolution so neither clears the other.
+    public void Guard(BearRoom area){
+        Vector4 box=area==null?Vector4.zero:new Vector4(area.center.x,area.center.z,area.x,area.z);
+        if(box==room)return;
+        room=box;
+        block??=new MaterialPropertyBlock();
+        block.SetVector(Boundary,box);
+        block.SetFloat(Ceiling,area?.top??0);
+        foreach(var r in renderers)r.SetPropertyBlock(active||room.z>0?block:null);
     }
 }
 
@@ -178,6 +193,11 @@ public sealed partial class Contract
 public sealed partial class BearArt
 {
     readonly ResinAsh ash;
+    public void GuardRoom(bool inWorld){
+        BearRoom area=default;
+        if(inWorld)BearRoom.Closest(root.position,10.5f,out area);
+        ash.Guard(area);
+    }
     bool falling;
     readonly Transform[] fallJoints=new Transform[9];
     readonly V[] fallStart=new V[9];

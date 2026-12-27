@@ -14,10 +14,13 @@ public sealed partial class Shift
             progress=1-game.warning/Contract.TrailWarning;ink=Gold;
         }else if(game.hunting&&me.Near(game.bear,38)){
             float range=Contract.Flat(me.p-game.waveOrigin);
-            if(game.waveRadius>0&&range<=Contract.WaveEnd&&range>game.waveRadius){
+            if(game.waveRadius>0&&range<=Contract.WaveEnd&&range>game.waveRadius&&game.WaveReaches(me,game.waveOrigin)){
                 label=handsFull?"G   Бросьте груз и прыгайте":"ПРОБЕЛ   /   Перепрыгните волну";
                 progress=game.waveRadius/Mathf.Max(.1f,range);
+            }else if(!game.HeartInView(me)){
+                return;
             }else if(game.ChargingUp&&me.Near(game.bear,25)){
+                ready&=game.FlashOnTarget(me)&&game.CanBlind;
                 label=game.threat==Contract.Threat.Howl?
                    (game.InSearchlight&&ready?"РЁВ   /   X   Спасти прожектор":ready?"РЁВ   /   X   Вспышка или укрытие":"РЁВ   /   За укрытие"):
                    (handsFull?"ТОПОТ   /   G   Освободите руки":"ТОПОТ   /   Прыгните перед волной");
@@ -36,7 +39,7 @@ public sealed partial class Shift
                 progress=game.ward/12.8f;
             }else if(game.scorch>.04f){
                 ink=Gold;label="ДЕРЖИТЕ ЛУЧ НА ГРУДИ";progress=game.scorch*.25f;
-            }else if(game.withdraw<=0&&me.Near(game.bear,24)&&ready){
+            }else if(game.withdraw<=0&&me.Near(game.bear,24)&&ready&&game.CanBlind&&game.FlashOnTarget(me)){
                 ink=Snow;label="X   Вспышка в грудь";progress=0;
             }
         }

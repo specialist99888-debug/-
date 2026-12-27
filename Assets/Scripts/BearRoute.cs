@@ -16,6 +16,7 @@ public sealed partial class Contract
 
     bool BearSpace(V at,float margin=0){
         if(departure<=0&&(Mathf.Abs(at.x)>District.Limit+1||Mathf.Abs(at.z)>District.Limit+1))return false;
+        if(BearRoom.Blocked(at,margin))return false;
         float radius=BodyRadius+margin;
         // A newly built gate may not yet have been drawn on this host tick.
         if(Mathf.Abs(at.x)<14&&Mathf.Abs(at.z)<14){

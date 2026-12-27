@@ -392,6 +392,7 @@ public sealed partial class Shift : MonoBehaviour
             hands.root.localRotation=Quaternion.Euler(33*holster,0,0);
         }
         beast.root.gameObject.SetActive(title||game.BearVisible);
+        beast.GuardRoom(!title&&game.BearVisible);
         ShowShockwave(title);
         hands.root.gameObject.SetActive(!title&&mode!=ScreenMode.Tablet&&holster<1&&!me.Dead&&!me.ThroughScope);
         DrawTablet(title,t,dt);
