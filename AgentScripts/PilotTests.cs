@@ -53,7 +53,7 @@ public static class PilotTests {
                 }
                 if(f.transform==hand){
                     V cheek=local.MultiplyPoint3x4(hand.position);
-                    if(upper>-.017f||Mathf.Abs(cheek.x-.0605f)>.001f||Mathf.Abs(cheek.y+.0432f)>.001f||low<.225f){
+                    if(upper>.086f||Mathf.Abs(cheek.x-.0596f)>.001f||Mathf.Abs(cheek.y-.0577f)>.001f||low<.225f){
                         good=false;audit.AppendLine($"Cheek {cheek:F4} top {upper:F4} deck {low:F4}");
                     }
                 }
@@ -66,6 +66,24 @@ public static class PilotTests {
             if(!ok||deck<4.3f)audit.AppendLine($"{ok} {f.name} Y={deck:F4} table={min:F4}..{max:F4} cuff={elbow:F4} point={point:F4} side={side:F4} rear={far:F4}");
             good&=ok;
         }
+        var body=root.GetComponentInChildren<SkinnedMeshRenderer>();
+        if(body==null||body.bones.Length!=4||body.sharedMesh.vertexCount<60000)throw new Exception("Missing pilot rig");
+        var baked=new Mesh();
+        float ground=20f,clearance=20f;
+        for(int j=0;j<20;j++){
+            pose.Invoke(pilot,new object[]{j*.27f,.09f,new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f),j%7<4});
+            body.BakeMesh(baked);
+            var matrix=body.transform.localToWorldMatrix;
+            foreach(var v in baked.vertices){
+                V w=matrix.MultiplyPoint3x4(v);
+                ground=Mathf.Min(ground,w.y);
+                if(w.z>=-26.514f||Mathf.Abs(w.x)>=.5195f)clearance=Mathf.Min(clearance,w.y-4.215f);
+                n++;
+            }
+        }
+        UnityEngine.Object.Destroy(baked);
+        audit.AppendLine($"Pilot rig deck {ground:F5} counter {clearance:F5}");
+        good&=ground>=3.203f&&ground<3.207f&&clearance>=-.0005f;
         foreach(float x in new[]{-1.85f,-.79f,0f,.9f,1.85f}){
             bodies[0].enabled=false;
             p.p=new V(x,3.257f,-24.52f);p.fall=p.speed=0;bodies[0].transform.position=p.p;

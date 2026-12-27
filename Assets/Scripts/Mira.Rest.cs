@@ -7,7 +7,7 @@ internal sealed partial class Mira
     // A three-point support. The elbow stays on the desk while the cheek,
     // glove and wrist follow the small changes of pose independently.
     static readonly V Elbow=new(-25.8f,109.06f,41.45f);
-    static readonly V Knuckle=F(-6.05f,-4.32f,.11f);
+    static readonly V Knuckle=new(-5.96f,5.77f,8.0f);
     static readonly V Socket=new(-4.64f,-9.6f,.2f);
     Transform chinHand,support;
 
@@ -22,17 +22,6 @@ internal sealed partial class Mira
 
     void SupportArm(V shoulder){
         var cloth=new PilotForm();
-        cloth.Sweep((t,a)=>Paint("a53219","fa6619",.81f-.25f*Bell(t,.56f,.2f)-.56f*Bell(t,.606f,.019f)
-             -.33f*Bell(t,.758f,.041f)+.23f*Bell(t,.26f,.11f)),
-            new(shoulder+new V(3.21f,.31f,-1.62f),4.3f,4.61f),new(shoulder,7.06f,7.36f),
-            new(-21.61f,130.74f,18.42f,7.91f,8.35f),new(-24.6f,124.5f,22.64f,8.53f,8.92f),
-            new(-25.6f,120.4f,25.79f,8.48f,8.51f),new(-26.06f,117.26f,28.28f,9.23f,9.61f),
-            new(-27.06f,114.04f,31.54f,8.88f,9.47f),new(-26.68f,110.49f,36.89f,9.66f,8.87f),
-            new(Elbow,8.83f,8.32f),new(Elbow+new V(0,.66f,4.57f),6.37f,5.91f),
-            new(Elbow+new V(0,1.51f,7.62f),0));
-        cloth.Sweep((t,a)=>Geo.C(t<.11f||t>.89f?"dd8c6b":"fcc7a1"),
-            new(-22.71f,128.76f,19.73f,8.35f,8.65f),new(-23.56f,127.13f,20.86f,8.57f,8.84f),
-            new(-24.26f,125.44f,22.07f,8.68f,9.1f));
         cloth.Ball(Elbow+new V(-.57f,-.21f,-.27f),9.16f,8.43f,8.23f,"ce4616",-7,28);
         cloth.Make(root,"Правый рукав",V.zero,rest:true);
 

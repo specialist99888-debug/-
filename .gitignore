@@ -11,3 +11,7 @@
 /Recordings/
 *.log
 *.tmp
+/BuildTools/Pilot/node_modules/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+/Assets/Resources/PerformanceTestRun*.json*

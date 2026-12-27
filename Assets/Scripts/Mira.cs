@@ -22,6 +22,15 @@ internal sealed partial class Mira
     public Mira(Transform hull,bool fitting=false){
         this.fitting=fitting;
         root=ShiftArt.Joint(hull,"Мира    Пилот рейса 17",new V(0,3.204f,-26.815f));
+        if(!fitting){
+            spine=ShiftArt.Joint(root,"Позвоночник",new V(0,1.02f,.075f));
+            head=ShiftArt.Joint(spine,"Голова",new V(.0341f,1.4612f,.2982f)-spine.localPosition);
+            tail=ShiftArt.Joint(head,"Хвост",new V(-.06f,.185f,-.112f));
+            FlightModel();
+            Sleeve(-1);Sleeve(1);
+            Pose(0,0,V.zero,false);
+            return;
+        }
         spine=ShiftArt.Joint(root,"Позвоночник",PilotForm.World(V.up*Waist));
         head=ShiftArt.Joint(spine,"Голова",PilotForm.World(Crown));
         spine.localScale=new V(.926f,Span,.946f);
@@ -49,6 +58,15 @@ internal sealed partial class Mira
         pitch=Mathf.MoveTowards(pitch,Mathf.Clamp(look*.69f,-9,10),dt*80);
         float breath=Mathf.Sin(t*2.15f),beat=Mathf.Sin(nod*Mathf.PI);
         float blink=Mathf.Clamp01((Mathf.Abs(Mathf.Repeat(t+.1f,3.54f)-1.81f)-.025f)*11.5f);
+        if(!fitting){
+            spine.localRotation=Q.Euler(.42f*breath+1.36f*beat-.95f*hello,0,.2f*breath);
+            head.localRotation=Q.Inverse(spine.localRotation)*Q.Euler(-pitch*.7f+2.7f*beat+.46f*breath-2.14f*hello+(1-attentive)*7,
+                yaw*.88f,1.15f*breath+1.75f*beat+.97f*hello);
+            tail.localRotation=Q.Euler(1.7f*breath,3*Mathf.Cos(t*1.72f),1.6f*breath);
+            if(writingHand)writingHand.localRotation=Q.Euler(0,2.1f*beat+1.52f*hello,0);
+            LeanOnGlove();
+            return;
+        }
         float bend=fitting?0:Lean+.45f*breath+1.12f*beat-.95f*hello;
         spine.localRotation=Q.Euler(bend,fitting?-4:0,fitting?-.72f:-3.56f);
         V pivot=PilotForm.World(new V(0,-7,-3.3f));

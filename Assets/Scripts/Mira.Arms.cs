@@ -26,47 +26,51 @@ internal sealed partial class Mira
             return c+ax*((r.x+ridge)*x)+up*((r.y+ridge)*z);
         }
         var sleeve=new PilotForm();
-        sleeve.Patch(48,52,(t,u)=>Arm(t,u),(t,u)=>{
-            float phase=t+.107f*s*Mathf.Sin(2*Mathf.PI*u);
-            float tone=.84f-.39f*Bell(t,0,.21f)-.29f*Bell(t,.74f,.24f)-.62f*Bell(phase,.55f,.038f)
-                +.27f*Bell(phase,.505f,.026f)-.33f*Bell(t,.694f,.034f);
-            return Paint("a82e11","fe6c1b",tone);
-        });
-        sleeve.Patch(48,6,(t,u)=>Arm(.345f+.082f*t,u,.145f),
-            (t,u)=>Geo.C(t<.11f||t>.89f?"dd8c6b":"fcc7a1"));
-        // A folded edge catches the light over the dark gathered fabric.
-        for(int k=0;k<2;k++){
-            float mid=k==0?.528f:.694f;
-            V Pleat(float t,float u,float rise){
-                float at=t*.33f-.151f;
-                float bend=k==0?-.098f*Mathf.Sin(at*2*Mathf.PI):.055f*Mathf.Sin(at*2*Mathf.PI);
-                return Arm(mid+bend+.026f*u*Mathf.Sin(t*Mathf.PI),at*s,rise);
+        if(!fitting){
+            sleeve.Patch(48,20,(t,u)=>Arm(.63f+.37f*t,u),(t,u)=>Paint("bc3912","f76714",.65f-.35f*Bell(t,.56f,.15f)));
+        }else{
+            sleeve.Patch(48,52,(t,u)=>Arm(t,u),(t,u)=>{
+                float phase=t+.107f*s*Mathf.Sin(2*Mathf.PI*u);
+                float tone=.84f-.39f*Bell(t,0,.21f)-.29f*Bell(t,.74f,.24f)-.62f*Bell(phase,.55f,.038f)
+                    +.27f*Bell(phase,.505f,.026f)-.33f*Bell(t,.694f,.034f);
+                return Paint("a82e11","fe6c1b",tone);
+            });
+            sleeve.Patch(48,6,(t,u)=>Arm(.345f+.082f*t,u,.145f),
+                (t,u)=>Geo.C(t<.11f||t>.89f?"dd8c6b":"fcc7a1"));
+            // A folded edge catches the light over the dark gathered fabric.
+            for(int k=0;k<2;k++){
+                float mid=k==0?.528f:.694f;
+                V Pleat(float t,float u,float rise){
+                    float at=t*.33f-.151f;
+                    float bend=k==0?-.098f*Mathf.Sin(at*2*Mathf.PI):.055f*Mathf.Sin(at*2*Mathf.PI);
+                    return Arm(mid+bend+.026f*u*Mathf.Sin(t*Mathf.PI),at*s,rise);
+                }
+                sleeve.Patch(4,26,(t,u)=>Pleat(t,u,.142f),(t,u)=>Geo.C(u<.27f?"ea6d25":"962516"),false);
             }
-            sleeve.Patch(4,26,(t,u)=>Pleat(t,u,.142f),(t,u)=>Geo.C(u<.27f?"ea6d25":"962516"),false);
-        }
-        sleeve.Patch(4,38,(t,u)=>Arm(.428f+t*.42f,s*(.294f+.009f*u),.106f),(t,u)=>Geo.C("892910"),false);
-        if(!left){
-            // The cloth rotates as the elbow opens. Resolve each embroidery
-            // stitch on the curved sleeve in an upright local frame.
-            float patchU=fitting?.023f:.078f;
-            V xc=Arm(.235f,patchU+.01f)-Arm(.235f,patchU-.01f);
-            V yc=Arm(.245f,patchU)-Arm(.225f,patchU);
-            float det=xc.x*yc.y-xc.y*yc.x;
-            V Point(float x,float y,float lift){
-                x*=.067f;y*=.068f;
-                float a=(x*yc.y-y*yc.x)/det,b=(y*xc.x-x*xc.y)/det;
-                return Arm(.235f+b,patchU+a,lift);
+            sleeve.Patch(4,38,(t,u)=>Arm(.428f+t*.42f,s*(.294f+.009f*u),.106f),(t,u)=>Geo.C("892910"),false);
+            if(!left){
+                // The cloth rotates as the elbow opens. Resolve each embroidery
+                // stitch on the curved sleeve in an upright local frame.
+                float patchU=fitting?.023f:.078f;
+                V xc=Arm(.235f,patchU+.01f)-Arm(.235f,patchU-.01f);
+                V yc=Arm(.245f,patchU)-Arm(.225f,patchU);
+                float det=xc.x*yc.y-xc.y*yc.x;
+                V Point(float x,float y,float lift){
+                    x*=.067f;y*=.068f;
+                    float a=(x*yc.y-y*yc.x)/det,b=(y*xc.x-x*xc.y)/det;
+                    return Arm(.235f+b,patchU+a,lift);
+                }
+                V Outline(float t,float u){
+                    float a=u*Mathf.PI*2;
+                    float r=t*(.87f-.118f*Mathf.Sin(3*a));
+                    return new V(Mathf.Cos(a)*r,Mathf.Sin(a)*r);
+                }
+                sleeve.Patch(36,8,(t,u)=>{V q=Outline(t,u);return Point(q.x,q.y,.22f);},
+                    (t,u)=>Geo.C(t>.92f?"35212a":"4c2b31"));
+                V Stitch(float a,float b)=>Point(a,b,.36f);
+                sleeve.Line("ffad54",.251f,Stitch(-.63f,-.27f),Stitch(-.32f,.11f),Stitch(-.13f,-.085f),
+                    Stitch(.12f,.28f),Stitch(.59f,-.264f));
             }
-            V Outline(float t,float u){
-                float a=u*Mathf.PI*2;
-                float r=t*(.87f-.118f*Mathf.Sin(3*a));
-                return new V(Mathf.Cos(a)*r,Mathf.Sin(a)*r);
-            }
-            sleeve.Patch(36,8,(t,u)=>{V q=Outline(t,u);return Point(q.x,q.y,.22f);},
-                (t,u)=>Geo.C(t>.92f?"35212a":"4c2b31"));
-            V Stitch(float a,float b)=>Point(a,b,.36f);
-            sleeve.Line("ffad54",.251f,Stitch(-.63f,-.27f),Stitch(-.32f,.11f),Stitch(-.13f,-.085f),
-                Stitch(.12f,.28f),Stitch(.59f,-.264f));
         }
 
         // Forearm, palm and sleeve meet on shared rings. The cuff does not

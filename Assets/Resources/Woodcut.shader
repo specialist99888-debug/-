@@ -60,6 +60,7 @@ Shader "Pine/Woodcut"
    #include "Shelter.hlsl"
    #include "RainRings.hlsl"
    float _FallClock;
+   TEXTURE2D(_FlightColour); SAMPLER(sampler_FlightColour);
    TEXTURE2D(_Duff); SAMPLER(sampler_Duff);
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
@@ -86,6 +87,14 @@ Shader "Pine/Woodcut"
       }
       // Warm fill from the hatch light leaves the pilot's face legible
       // against the back wall, including the small details of the eyes.
+      if(i.meta.z< -3.5){
+        float3 fabric=SAMPLE_TEXTURE2D(_FlightColour,sampler_FlightColour,i.data.xy).rgb;
+        float window=dot(n,normalize(float3(.45,.63,.82)));
+        float roll=smoothstep(-.35,.72,window);
+        float3 fill=lerp(float3(.63,.53,.58),float3(1.17,1.08,1.02),roll);
+        float rim=pow(1.-saturate(dot(n,view)),3.)*saturate(n.y+.38);
+        return float4(saturate(fabric*fill+rim*float3(.093,.047,.021)),1);
+      }
       if(i.meta.z<-.5){
          // Sculpted separately in local space. No projected image or baked
          // facial features. Turn the key into a broad band on the canvas
