@@ -456,8 +456,13 @@ public sealed partial class Shift : MonoBehaviour
         Shader.SetGlobalFloat("_Optics",!title&&me.ThroughScope?1:0);
         Shader.SetGlobalFloat("_Powered",title||game.powered?1:0);
         Structures.UpdateEquipment(title?null:game);
-        sun.transform.rotation=Quaternion.Euler(43-14*twilight,132+8*night,0);
-        V mist=V.Lerp(new V(.353f,.47f,.547f),new V(.042f,.093f,.165f),night);
+        // The highlight on a ripple, the sky disc and shadows share this axis.
+        float arc=title?.5f:Mathf.Clamp01(game.time/Contract.Dusk);
+        float altitude=Mathf.Sin(arc*Mathf.PI);
+        float height=Mathf.Lerp(34+20*altitude-11*twilight,40,night);
+        float heading=Mathf.Lerp(131+arc*48,140,night);
+        sun.transform.rotation=Quaternion.Euler(height,heading,0);
+        V mist=V.Lerp(new V(.375f,.505f,.615f),new V(.051f,.096f,.191f),night);
         mist=V.Lerp(mist,new V(.797f,.501f,.579f),twilight*.92f);
         mist=V.Lerp(mist,new V(.275f,.398f,.455f)*(1-night*.72f),rain*.59f);
         Shader.SetGlobalVector("_Mist",mist);Shader.SetGlobalFloat("_Night",night);Shader.SetGlobalFloat("_Twilight",twilight);

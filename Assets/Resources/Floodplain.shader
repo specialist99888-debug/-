@@ -27,6 +27,7 @@ Shader "Pine/Floodplain"
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
    float4 grain(float2 uv){return SAMPLE_TEXTURE2D(_PineGrain,sampler_PineGrain,uv);}
+   #include "PineSky.hlsl"
    struct Surface {float4 p:SV_POSITION; float3 w:TEXCOORD0; float2 info:TEXCOORD1;};
    Surface vert(float3 v:POSITION,float4 tint:COLOR){
        Surface o;o.w=TransformObjectToWorld(v);o.p=TransformWorldToHClip(o.w);
@@ -43,7 +44,7 @@ Shader "Pine/Floodplain"
    float3 mirrorAt(float3 p,float3 direction,float3 background,float distance,float rough){
        float3 reflectedColour=background;
        [branch] if(_WaterCapture>=.5&&distance<=82.&&direction.y>=.002){
-           float stepSize=.46+distance*.013;
+           float stepSize=.34+distance*.017;
            float along=.18,prev=.13;
            float2 result=0;
            float confidence=0.;
@@ -70,10 +71,13 @@ Shader "Pine/Floodplain"
                    confidence*=1.-smoothstep(39.,82.,distance);
                    break;
                }
-               prev=along;stepSize*=(_PineReflections<8.?1.62:_PineReflections<13.?1.35:1.24);
+               prev=along;stepSize*=(_PineReflections<8.?1.77:_PineReflections<13.?1.45:1.307);
            }
            if(confidence>=.005){
-               float3 sampleColour=sqrt(saturate(SampleSceneColor(result)));
+               float3 sampleColour=sqrt(clamp(SampleSceneColor(result),0.,3.12));
+               // Reject the sea bed and very close first-person geometry.
+               float3 reflectedPoint=p+direction*along;
+               confidence*=smoothstep(-.03,.22,reflectedPoint.y-p.y);
                reflectedColour=lerp(background,sampleColour,confidence*(1.-rough));
            }
        }
@@ -129,7 +133,7 @@ Shader "Pine/Floodplain"
        float3 normal=normalize(float3(roll.x,1.,roll.y));
        float3 reflection=reflect(-view,normal);
        float sunAmount=pow(saturate(dot(reflection,_MainLightPosition.xyz)),92.)*(1.-_Night)*(1.-_Rain);
-       float3 sky=lerp(_Mist*float3(.88,1.03,1.12),float3(.23,.44,.55)*(1.-.84*_Night),saturate(reflection.y*2.7));
+       float3 sky=pineSky(reflection,true)*float3(.813,.874,.933);
        sky+=sunAmount*float3(.49,.29,.12);
        float3 mirror=mirrorAt(w,reflection,sky,dist,.11+.29*peat+.074*_Rain);
        float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(w));
@@ -147,7 +151,7 @@ Shader "Pine/Floodplain"
            bottom=lerp(tint,below*float3(.71,.93,.84),clarity*.71);
        }
        float fresnel=pow(1.-saturate(dot(view,normal)),2.51);
-       float reflectivity=lerp(.27,.86,fresnel)-peat*.071;
+       float reflectivity=lerp(.258,.939,fresnel)-peat*.086;
        float3 col=lerp(bottom,mirror*float3(.86,.95,1.04),reflectivity);
        // Strings of foam follow the actual bathymetry instead of the tile grid.
        float shoreline=depth+.031*(longWave.g-.48)+.013*wave+.012*(shortWave.g-.5);
@@ -157,7 +161,7 @@ Shader "Pine/Floodplain"
        // The bed is visible between transient foam threads along the shore.
        col=lerp(bottom,col,lerp(.42,1.,smoothstep(.0,.053,depth)));
        float crest=smoothstep(.76,.985,wave)*smoothstep(.42,.66,longWave.r)*smoothstep(.51,.68,shortWave.g);
-       col+=float3(.29,.375,.327)*(filament*.84+crest*.48)*day*(1.-.46*peat);
+       col+=float3(.388,.493,.438)*(filament*.92+crest*.56)*day*(1.-.46*peat);
        col+=circles*float3(.12,.18,.19)*(.32+.68*day);
        float beam=pow(saturate(dot(-view,_Aim)),25.)*saturate(1.-dist/24.)*_Torch;
        col+=float3(.29,.204,.082)*beam*(.46+.64*shortWave.r+circles*.22);
@@ -168,11 +172,14 @@ Shader "Pine/Floodplain"
            float factor=saturate(1.-len/(abs(_Lamps[j].w)*1.8));
            float3 hue=_Lamps[j].w<0?float3(.058,.663,.648):float3(1.,.493,.126);
            float alignment=saturate(dot(normalize(light/len+view),normal));
-           float streak=pow(alignment,118.)*factor*(.54+.81*shortWave.g);
+           float2 h=normalize(float2(light.x,light.z)+.0001);
+           float flare=saturate(dot(-h,normalize(view.xz+.0001))-abs(roll.x)*.21);
+           float streak=pow(alignment,94.)*factor*(.61+1.12*shortWave.g);
+           streak+=pow(flare,107.)*factor*(.084+.63*smoothstep(.46,.656,shortWave.b+.12*wave));
            col+=hue*(streak+.09*factor*factor+filament*.28*factor);
        }
        col=lerp(col,_Mist*.94,1.-exp2(-pow(abs(dist*(.019+.019*_Night)*(1.+_Haze*.34)),1.72)));
-       col=max(0.,min(col,1.04));
+       col=clamp(col,0.,1.62);
        return float4(col*col,1);
    }
    ENDHLSL

@@ -237,12 +237,15 @@ Shader "Pine/Woodcut"
       float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(p+n*.013));
       shadow=lerp(shadow,1,GetMainLightShadowFade(p));
       float key=(.15+.45*saturate(nd)+.40*smoothstep(.22,.285,nd))*shadow;
-      float3 ambient=lerp(float3(.34,.414,.49),float3(.126,.201,.329),_Night);
+      float3 ambient=lerp(float3(.337,.425,.543),float3(.128,.214,.359),_Night);
       ambient+=_Twilight*float3(.052,.006,.096);
       float3 keyCol=lerp(float3(.914,.669,.401),float3(.125,.166,.277),_Night);
       keyCol*=(1.-.52*_Rain)*lerp(float3(1.,1.,1.),float3(1.32,.81,.80),_Twilight);
       float3 lighting=ambient*(.92+.19*n.y)+keyCol*key;
-      if(fir)lighting+=float3(.167,.188,.108)*saturate(.6+nd)*shadow*(1.-_Night);
+      if(fir){
+        float transmission=pow(saturate(dot(-view,sun)),3.);
+        lighting+=float3(.203,.204,.106)*(saturate(.6+nd)+transmission*1.78)*shadow*(1.-_Night);
+      }
       // Keep covered rooms distinct from a clearing, even in diffuse daylight.
       lighting*=lerp(float3(.65,.714,.805),float3(1.,1.,1.),outside);
       float3 extra=0;
@@ -272,7 +275,9 @@ Shader "Pine/Woodcut"
          if(max(abs(p.x),abs(p.z))<13.&&dist>1.3&&raw.r>raw.b*1.38&&p.y>1.2)
             col*=.22+.78*_Powered;
       }else if(film>.001){
-         float glaze=saturate(.062+.56*fres+.081*key);
+         float glaze=saturate(.062+.63*fres+.081*key);
+         float glint=pow(saturate(dot(reflect(-view,n),sun)),69.)*shadow*(1.-.84*_Night);
+         glints+=glint*float3(1.,.792,.52)*(.37+.85*fine.g);
          col=lerp(col,col*.76+glaze*(_Mist*.73+extra*.19)+glints*.83,film);
          if(puddles>.01){
             float3 bounce=reflect(-view,n);
@@ -281,7 +286,8 @@ Shader "Pine/Woodcut"
             float dapples=grain(mirror*.18+wave*.015).r;
             float rings=_Rain>.02&&dist<19.?rainCircle(p.xz,_FallClock,2.52).z*_Rain:0.;
             float silhouette=smoothstep(.421,.612,dapples+rings*.22);
-            float3 reflection=_Mist*lerp(.19,1.06,silhouette)+glints*.91+extra*float3(.37,.26,.14);
+            float3 reflectedSky=lerp(_Mist,float3(.271,.468,.671)*(1.-.83*_Night),saturate(bounce.y*1.74));
+            float3 reflection=reflectedSky*lerp(.19,1.19,silhouette)+glints*1.09+extra*float3(.39,.284,.183);
             col=lerp(col,reflection,puddles*.67)+rings*puddles*.125;
          }
       }

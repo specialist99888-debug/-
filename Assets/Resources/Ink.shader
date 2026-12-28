@@ -25,7 +25,7 @@ Shader "Pine/Ink" {
  TEXTURE2D(_PineGrain);
  SAMPLER(sampler_PineGrain);
  float4 grain(float2 uv){return SAMPLE_TEXTURE2D(_PineGrain,sampler_PineGrain,uv);}
- float hash(float2 p){float3 s=frac(p.xyx*float3(.1031,.103,.0973));s+=dot(s,s.yzx+33.33);return frac((s.x+s.y)*s.z);}
+ #include "PineSky.hlsl"
  float4 vert(float4 p:POSITION):SV_POSITION{return float4(p.xy,0,1);}
  float depth(float2 uv){return LinearEyeDepth(SampleSceneDepth(uv),_ZBufferParams);}
  float crease(float2 uv,float2 span,float z,float radius){
@@ -48,31 +48,7 @@ Shader "Pine/Ink" {
    float search=PineMist(_WorldSpaceCameraPos,dir,length(world-_WorldSpaceCameraPos));
    // Rain is rendered as depth-tested falling geometry by Downpour.
    if(z>_ProjectionParams.z*.985){
-     float3 sky=lerp(float3(.112,.263,.439),float3(.017,.028,.08),_Night);
-     sky=lerp(sky,float3(.318,.196,.48),_Twilight*.86);
-     float3 horizon=lerp(_Mist,float3(1,.70,.48),_Twilight*.87);
-     float3 col=lerp(horizon,sky,saturate(dir.y*1.72));
-     float2 co=dir.xz/max(.08,dir.y+.08);
-     float2 drift=float2(.0028,.00061)*_Time.y;
-     float cloud=grain(co*.16+drift).r*.69+grain(co*.43+drift*1.4).r*.31;
-     float cover=smoothstep(.403,.586,cloud);
-     float breaks=smoothstep(.528,.598,cloud)*.48+smoothstep(.607,.658,cloud)*.52;
-     float2 star=co*47;
-     float spark=step(.982,hash(floor(star)))*(1.-smoothstep(.03,.15,length(frac(star)-.5)));
-     col+=spark*_Night*.57*smoothstep(.11,.47,dir.y);
-     float3 axis=normalize(lerp(float3(-.54,.68,.49),float3(-.47,.37,.57),_Twilight));
-     float sun=length(dir-axis);
-     float3 silver=lerp(float3(1.,.823,.53),float3(.64,.77,.94),_Night);
-     col+=silver*(.26*exp(-sun*6.)+.18*exp(-sun*16.));
-     col+=silver*(1.-smoothstep(.046,.048,sun))*(.91+.14*grain(co*4.).b);
-     float3 clouds=lerp(float3(.815,.824,.79),float3(.101,.147,.26),_Night);
-     clouds=lerp(clouds,float3(.892,.55,.49),_Twilight*.77);
-     col=lerp(col,clouds*(1.-breaks*.39),cover*(.45+breaks*.41));
-     col=lerp(col,_Mist*(.95-.31*saturate(dir.y))*(.88+.25*cloud),_Rain*.84);
-     // Long faded ridges break the horizon beyond the last streamed stand.
-     float ridge=grain(dir.xz*.84).r*.22+grain(dir.xz*4.3).r*.034-.045;
-     col=lerp(col,_Mist*.94,1.-smoothstep(ridge-.005,ridge+.013,dir.y));
-     col=lerp(col,_Mist,1.-smoothstep(.004,.057,dir.y));
+     float3 col=pineSky(dir,false);
      return float4(lerp(col*col,float3(1.05,.53,.18),search)*(1.-ink*.88),1);
    }
    float occlusion=0;
@@ -118,11 +94,11 @@ Shader "Pine/Ink" {
        coord.w=1.;
        light+=MainLightRealtimeShadow(coord);
      }
-     shafts=saturate((light/max(_PineInk.z,1.)-.14)*1.163)*smoothstep(4.5,26.,z)*(.013+.165*pow(facing,4.2));
+     shafts=saturate((light/max(_PineInk.z,1.)-.14)*1.163)*smoothstep(4.5,26.,z)*(.009+.198*pow(facing,3.8));
      shafts*=(1.-_Night)*(1.-smoothstep(.35,.81,_Rain))*(1.-ink);
    }
    #endif
-   float3 sunGlow=lerp(float3(1.,.751,.422),float3(1.,.519,.25),_Twilight);
+   float3 sunGlow=lerp(float3(1.,.773,.44),float3(1.,.524,.265),_Twilight);
    float3 overlay=lit*a+sunGlow*shafts*(1.-alpha);
    alpha+=shafts*(1.-alpha);
    return float4(overlay/max(.0001,alpha),alpha);
