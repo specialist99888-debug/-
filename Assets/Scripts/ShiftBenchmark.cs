@@ -26,7 +26,10 @@ public sealed partial class Shift
         warmup=68;
         benchMode=Option("-benchMode");
         routeSamples=new Sample[measureCount];
-        benchTarget=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+        bool legacy=Option("-benchBuffer")=="ldr";
+        benchTarget=new RenderTexture(width,height,24,legacy?RenderTextureFormat.ARGB32:TestFormat,
+            legacy?RenderTextureReadWrite.sRGB:RenderTextureReadWrite.Linear);
+        UnityEngine.Debug.Log("BUFFER "+benchTarget.format);
         benchTarget.Create();
         // Windows batch mode has no swap chain. Submit exactly one real URP
         // render to a persistent target on each step on both D3D11 and D3D12.
@@ -86,12 +89,14 @@ public sealed partial class Shift
     }
     void EndSample(){
         // Force completion outside the measured interval and reject empty frames.
-        var old=RenderTexture.active;RenderTexture.active=benchTarget;
+        var old=RenderTexture.active;
+        var image=RenderTexture.GetTemporary(benchTarget.width,benchTarget.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+        CopyForDisplay(benchTarget,image);RenderTexture.active=image;
         var pixels=new Texture2D(48,48,TextureFormat.RGB24,false);
         pixels.ReadPixels(new Rect(benchTarget.width/2-24,benchTarget.height/2-24,48,48),0,0,false);
         double light=0;
         foreach(byte b in pixels.GetRawTextureData<byte>())light+=b;
-        Destroy(pixels);RenderTexture.active=old;
+        Destroy(pixels);RenderTexture.active=old;RenderTexture.ReleaseTemporary(image);
         if(light<1)throw new Exception("Empty camera render");
         double sum=0,cpu=0,bytes=0,draw=0,tris=0;int stalls=0;
         var frames=new double[measureCount];var costs=new double[measureCount];

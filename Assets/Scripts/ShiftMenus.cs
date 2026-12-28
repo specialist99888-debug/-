@@ -12,10 +12,14 @@ public sealed partial class Shift
     GUIStyle textStyle,inputStyle;
     float W,H;
     Texture2D fade;
-    void InitStyle()
-    {
+    void EnsureFonts(){
+        if(heavy&&bold)return;
         heavy=Font.CreateDynamicFontFromOSFont(new[]{"Impact","Arial Black","Arial"},52);
         bold=Font.CreateDynamicFontFromOSFont(new[]{"Segoe UI","Arial"},26);
+    }
+    void InitStyle()
+    {
+        EnsureFonts();
         textStyle=new GUIStyle(GUIStyle.none){richText=false,wordWrap=false,clipping=TextClipping.Clip};
         inputStyle=new GUIStyle(GUI.skin.textField){font=bold,fontSize=24,alignment=TextAnchor.MiddleLeft,padding=new RectOffset(13,10,2,2)};
         inputStyle.normal.textColor=inputStyle.focused.textColor=Snow;
@@ -80,7 +84,8 @@ public sealed partial class Shift
     void OnGUI()
     {
         if(!eye||sound==null)return;
-        if(!heavy)InitStyle();
+        if(pictureOpen)return;
+        if(!heavy||textStyle==null)InitStyle();
         var orig=GUI.matrix;
         float scale=Mathf.Min(Screen.height/900f,Screen.width/1320f);
         W=Screen.width/scale;H=Screen.height/scale;
@@ -93,7 +98,7 @@ public sealed partial class Shift
         else if(mode==ScreenMode.Tablet){ /* physical display, rendered by eye */ }
         else if(mode==ScreenMode.Pause)PauseMenu();
         else if(mode==ScreenMode.Guide)Guide();
-        else Hud();
+        else {Hud();if(picture.showFPS&&mode==ScreenMode.Play)DisplayRate();}
         GUI.matrix=orig;
     }
     void Title()
@@ -125,8 +130,9 @@ public sealed partial class Shift
             }
             if(Btn(x,y,412,62,"Начать смену",!(soloSlot?.Tier>0),"СОЛО")){StartContract(0);return;}
             if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";ResinNet.RefreshAddresses();Show(ScreenMode.Connect);}
-            if(Btn(x,y+150,412,62,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
-            if(Btn(x,y+225,412,55,"Выход"))ExitGame();
+            if(Btn(x,y+150,412,62,"Графика",false,"НАСТРОЙКИ")){OpenPicture();return;}
+            if(Btn(x,y+225,243,55,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
+            if(Btn(x+256,y+225,156,55,"Выход"))ExitGame();
         }
         if(error!=""){RectFill(x-10,H-89,780,54,Ink,4);Label(x,H-89,780,54,error,20,Coral);}
         DisplayButton(W-266,H-72,237);
@@ -183,7 +189,7 @@ public sealed partial class Shift
         }
         if(Btn(x,y+332,205,45,"Скримеры",false,sound.Startles?"ВКЛ":"ВЫКЛ"))
             sound.Startles=!sound.Startles;
-        DisplayButton(x+216,y+332,224);
+        if(Btn(x+216,y+332,224,45,"Графика")){OpenPicture();return;}
         y+=47;
         if(Btn(x,y+356,440,58,"Продолжить",true,"ESC")){Save();Show(ScreenMode.Play);}
         if(Btn(x,y+430,440,58,"Инструктаж")){beforeHelp=ScreenMode.Pause;Show(ScreenMode.Guide);}

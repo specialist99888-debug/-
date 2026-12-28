@@ -12,6 +12,8 @@ public sealed partial class Shift
     string[] viewRows;
     int viewIndex,viewFrame;
     string viewOutput,viewName;
+    int pageShot=-1;
+    Camera uiShot;
     bool ViewInit(){
         viewOutput=Option("-resinShots");
         if(!Application.isBatchMode||!Directory.Exists(viewOutput))return false;
@@ -31,8 +33,10 @@ public sealed partial class Shift
         string[] fields=line.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
         float F(int n,float fallback=0f)=>fields.Length>n?float.Parse(fields[n],CultureInfo.InvariantCulture):fallback;
         viewName=Path.GetFileName(fields[0]);
-        if(fields[1]=="menu"){
-            Home();connectionTab=(int)F(2,-1);if(connectionTab>=0)Show(ScreenMode.Connect);
+        if(pictureOpen)ClosePicture(false);
+        pageShot=fields[1]=="picture"?(int)F(2):-1;
+        if(fields[1]=="menu"||pageShot>=0){
+            Home();connectionTab=pageShot<0?(int)F(2,-1):-1;if(connectionTab>=0)Show(ScreenMode.Connect);
             for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
         }else{
             if(!running)StartContract(0);
@@ -69,13 +73,61 @@ public sealed partial class Shift
             if(reel)ReelFinish();Debug.LogException(e);viewIndex=viewRows.Length;viewFrame=1;Application.Quit(2);
         }
     }
+    // URP takes the intermediate format from the target texture. Keep a
+    // floating-point colour buffer through bloom, then resolve to sRGB for PNG.
+    static RenderTextureFormat TestFormat=>SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float)?
+        RenderTextureFormat.RGB111110Float:RenderTextureFormat.ARGBHalf;
+    static void CopyForDisplay(RenderTexture source,RenderTexture destination){
+        bool wasWrite=GL.sRGBWrite;
+        try{
+            GL.sRGBWrite=QualitySettings.activeColorSpace==ColorSpace.Linear;
+            Graphics.Blit(source,destination);
+        }finally{GL.sRGBWrite=wasWrite;}
+    }
+    void DrawBoard(RenderTexture colour,RenderTexture source){
+        if(pageShot<0)return;
+        OpenPicture(Mathf.Min(pageShot,3));
+        if(!uiShot){
+            uiShot=Piece("Проверка экрана").gameObject.AddComponent<Camera>();
+            uiShot.enabled=false;uiShot.orthographic=true;
+            uiShot.clearFlags=CameraClearFlags.SolidColor;uiShot.cullingMask=1<<5;
+            uiShot.allowHDR=false;uiShot.allowMSAA=false;
+            var data=UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(uiShot);
+            data.requiresColorTexture=data.requiresDepthTexture=data.renderPostProcessing=data.renderShadows=false;
+        }
+        var scene=new GameObject("Кадр из игры",typeof(RectTransform),typeof(CanvasRenderer),typeof(UnityEngine.UI.RawImage)){layer=5};
+        scene.transform.SetParent(board.canvas.transform,false);
+        scene.transform.SetAsFirstSibling();
+        var backdrop=scene.GetComponent<UnityEngine.UI.RawImage>();
+        backdrop.texture=source;
+        var bounds=backdrop.rectTransform;
+        bounds.anchorMin=Vector2.zero;bounds.anchorMax=Vector2.one;
+        bounds.offsetMin=bounds.offsetMax=Vector2.zero;
+        try{
+            uiShot.targetTexture=colour;
+            board.canvas.renderMode=RenderMode.ScreenSpaceCamera;
+            board.canvas.worldCamera=uiShot;board.canvas.planeDistance=1;
+            if(pageShot==4)confirmUntil=Time.realtimeSinceStartup+DisplaySeconds;
+            board.Resize(colour.width,colour.height);
+            board.Draw();Canvas.ForceUpdateCanvases();uiShot.Render();
+        }finally{
+            scene.SetActive(false);Destroy(scene);
+            uiShot.targetTexture=null;
+            board.canvas.renderMode=RenderMode.ScreenSpaceOverlay;
+            ClosePicture(false);
+        }
+    }
     void Measure(string path){
         int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
-        var rt=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+        var hdr=RenderTexture.GetTemporary(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
+        var rt=RenderTexture.GetTemporary(w,h,pageShot>=0?24:0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         var before=RenderTexture.active;var prev=eye.targetTexture;
         var shot=new Texture2D(w,h,TextureFormat.RGB24,false);
         try{
-            eye.targetTexture=rt;eye.aspect=(float)w/h;eye.Render();RenderTexture.active=rt;
+            eye.targetTexture=hdr;eye.aspect=(float)w/h;eye.Render();
+            if(pageShot<0)CopyForDisplay(hdr,rt);
+            else DrawBoard(rt,hdr);
+            RenderTexture.active=rt;
             shot.ReadPixels(new Rect(0,0,w,h),0,0);shot.Apply();
             var px=shot.GetRawTextureData<byte>();int bright=0,white=0,magenta=0;
             long total=0;
@@ -93,7 +145,7 @@ public sealed partial class Shift
                 throw new Exception("Invalid or clipped image "+viewName);
         }finally{
             eye.targetTexture=prev;eye.ResetAspect();RenderTexture.active=before;
-            RenderTexture.ReleaseTemporary(rt);Destroy(shot);
+            RenderTexture.ReleaseTemporary(hdr);RenderTexture.ReleaseTemporary(rt);Destroy(shot);
         }
     }
 }

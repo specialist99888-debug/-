@@ -37,7 +37,7 @@ public sealed partial class HandArt
     V? viewGoal;
     V targetInCamera;
     V ProjectPoint(V anchor,float depth){
-        var delta=targetInCamera+root.parent.InverseTransformDirection(anchor);
+        var delta=targetInCamera+root.parent.InverseTransformVector(anchor);
         return new V(Mathf.Clamp(delta.x/Mathf.Max(.12f,delta.z),-.76f,.76f),
             Mathf.Clamp(delta.y/Mathf.Max(.12f,delta.z),-.54f,.54f),1)*depth;
     }

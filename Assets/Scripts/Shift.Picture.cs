@@ -5,6 +5,9 @@ using V=UnityEngine.Vector3;
 
 public sealed partial class Shift
 {
+    // Woodcut squares this linearised pigment before output. URP's soft
+    // bloom knee starts at one half of the threshold converted to linear.
+    public const float ToolPeak=.935f;
     PictureOptions savedPicture,picture;
     readonly PictureScale resolutionBudget=new();
     UniversalRenderPipelineAsset rendererCopy;
@@ -55,6 +58,7 @@ public sealed partial class Shift
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
         if(Application.isBatchMode){
             savedPicture=PictureOptions.Preset(Option("-graphicsTier") switch {"low"=>0,"medium"=>1,"ultra"=>3,_=>2});
+            if(Option("-graphicsTier")=="max")savedPicture.glow=100;
             if(Option("-graphicsTier")=="clean")savedPicture.effects=false;
             if(Option("-graphicsTier")=="glow")savedPicture.glow=0;
             if(Option("-graphicsTier")=="lens"){
@@ -107,7 +111,8 @@ public sealed partial class Shift
         // FXAA and SMAA share URP's post path and work with the grading switch off.
         viewSettings.renderPostProcessing=p.effects||p.aa!=0;
         bloom.active=p.effects&&p.glow>0;
-        bloom.threshold.Override(1.005f);
+        Shader.SetGlobalFloat("_HeldPeak",ToolPeak);
+        bloom.threshold.Override(1.34f);
         bloom.clamp.Override(4f);
         bloom.intensity.Override(p.glow*.023f);
         bloom.scatter.Override(.744f);

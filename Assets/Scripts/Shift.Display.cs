@@ -35,8 +35,7 @@ public sealed partial class Shift
         int w=monitor.width>0?monitor.width:Screen.currentResolution.width;
         int h=monitor.height>0?monitor.height:Screen.currentResolution.height;
         Vector2Int size=full?new Vector2Int(w,h):WindowSize(PlayerPrefs.GetInt(WidthPref,1600),PlayerPrefs.GetInt(HeightPref,900),w,h);
-        Screen.SetResolution(size.x,size.y,full?FullScreenMode.FullScreenWindow:FullScreenMode.Windowed);
-        displayReady=Time.unscaledTime+.55f;ignoreClick=Time.frameCount+3;
+        RequestDisplay(size,full);
     }
     void DisplayButton(float x,float y,float width){
         if(Btn(x,y,width,45,Screen.fullScreen?"В окно":"На весь экран",false,"F11",CanResize))ToggleDisplay();

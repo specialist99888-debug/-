@@ -116,6 +116,8 @@ public sealed partial class Shift : MonoBehaviour
     void OnDestroy()
     {
         voice?.Dispose();net?.Dispose();sound?.Dispose();
+        if(Confirming)RevertDisplay();
+        if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
         field?.ReleaseForest();ReleasePicture();
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
@@ -124,6 +126,8 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Show(ScreenMode next)
     {
+        if(pictureOpen&&next!=mode)ClosePicture(false);
+        if(next==ScreenMode.Title&&viewGrip)viewGrip.localScale=V.one;
         mode=next;SetFramePolicy();
         if(!Application.isBatchMode){
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!locked;
@@ -236,6 +240,11 @@ public sealed partial class Shift : MonoBehaviour
     void Controls()
     {
         if(Application.isBatchMode)return;
+        if(pictureOpen){
+            UpdatePictureUI();
+            if(running&&game.live&&!game.gathering)Submit();
+            return;
+        }
         if(!Application.isFocused){if(running&&game.live&&!game.gathering)Submit();return;}
         if(Input.GetKeyDown(KeyCode.F11))ToggleDisplay();
         if(voiceMenu){if(Input.GetKeyDown(KeyCode.Escape))voiceMenu=false;if(running&&!game.gathering)Submit();return;}
@@ -357,7 +366,7 @@ public sealed partial class Shift : MonoBehaviour
         notice-=dt;
         if(title){
             night=.91f;twilight=.13f;
-            eye.fieldOfView=55;
+            eye.fieldOfView=55+(pictureOpen?(picture.fov-68)*.7f:0);
             eye.transform.SetPositionAndRotation(new V(-1.3f,1.31f,-4.64f),Quaternion.Euler(-10,1,0));
             beast.root.SetPositionAndRotation(new V(4.5f,0,11.8f),Quaternion.Euler(0,196,0));
             beast.Pose(t,0,false,false);
@@ -366,7 +375,7 @@ public sealed partial class Shift : MonoBehaviour
             eye.fieldOfView=Mathf.MoveTowards(eye.fieldOfView,me.ThroughScope?23:picture.fov,dt*320);
             // Keep the hand, muzzle and shell origin in the same camera space.
             float frame=Mathf.Tan(eye.fieldOfView*Mathf.Deg2Rad*.5f)/Mathf.Tan(34*Mathf.Deg2Rad);
-            viewGrip.localScale=new V(frame,frame,1);
+            if(!Mathf.Approximately(viewGrip.localScale.x,frame))viewGrip.localScale=new V(frame,frame,1);
             night=game.state==End.Evacuation?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(Contract.Dusk-40,Contract.Dusk+2,game.time));
             twilight=game.state==End.Evacuation?.95f:Mathf.Max(Mathf.Clamp01(1-game.time/18)*.57f,Mathf.Clamp01(1-Mathf.Abs(game.time-(Contract.Dusk-33))/30));
             if(game.day>1||game.state==End.Evacuation||game.state==End.Escaped){

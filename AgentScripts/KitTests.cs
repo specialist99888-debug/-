@@ -33,10 +33,21 @@ public static class KitTests
             Require(part.shadowCastingMode==ShadowCastingMode.Off,part.name+" casting on the near plane");
         }
         var volume=shift.GetComponent<Volume>();
-        Require(!volume.profile.TryGet<Bloom>(out var bloom)||!bloom.active,"Bloom would spill across tools");
+        Require(volume.profile.TryGet<Bloom>(out var bloom),"No bloom profile");
+        float peak=Shader.GetGlobalFloat("_HeldPeak");
+        Require(peak>.88f&&peak<1,"Missing or clipped tool colour");
+        float softKnee=Mathf.GammaToLinearSpace(bloom.threshold.value)*.5f;
+        Require(bloom.threshold.overrideState&&softKnee>peak*peak,"Held tools enter the bloom soft knee");
+        Require(bloom.clamp.overrideState&&bloom.clamp.value<=4f,"Unbounded HDR source");
         Require(shift.eye.GetUniversalAdditionalCameraData().stopNaN,"Invalid HDR value guard");
         shift.StartContract(0);var c=shift.game;var p=c.crew[0];
         art.root.gameObject.SetActive(true);
+        int hits=0;float worst=0;
+        var pivot=art.root.parent;
+        foreach(float angle in new[]{55f,90f,68f}){
+        float frame=Mathf.Tan(angle*.5f*Mathf.Deg2Rad)/Mathf.Tan(34*Mathf.Deg2Rad);
+        pivot.localScale=new V(frame,frame,1);
+        p.task=-1;art.Focus(null);
         for(int slot=0;slot<Contract.ToolCount;slot++){
             art.Pose(.3f,0,slot,0,false,p);
             for(int i=0;i<Contract.ToolCount;i++)Require(art.Showing(i)==(i==slot)&&tools[i].gameObject.activeSelf==(i==slot),"Change slot "+slot);
@@ -51,8 +62,12 @@ public static class KitTests
                     art.Pose(.3f+k,.8f,slot,0,false,p);
                     float reach=Physics.Raycast(lens.position,lens.forward,out RaycastHit hit,32,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)?Mathf.Max(.93f,hit.distance):32;
                     var aim=lens.position+lens.forward*reach;
-                    Require(V.Angle(aim-art.Muzzle,tools[slot].forward)<.045f,"Bore missed reticle "+slot);
-                    Require(Mathf.Abs(V.Dot(lens.up,tools[slot].right))<.001f,"Unwanted cant "+slot);
+                    // Measure two points on the rendered barrel. Transform.forward
+                    // alone ignores the FOV compensation of the camera-space rig.
+                    V along=tools[slot].TransformVector(V.forward);
+                    if(angle==68)Require(V.Angle(aim-art.Muzzle,tools[slot].forward)<.045f,"Bore missed reticle "+slot);
+                    Require(V.Angle(aim-art.Muzzle,along)<.045f,"Bore at "+angle+" degrees, slot "+slot);
+                    Require(Mathf.Abs(V.Dot(lens.up,tools[slot].TransformVector(V.right).normalized))<.001f,"Unwanted cant "+slot);
                 }
             }
             foreach(Contract.Gesture gesture in Enum.GetValues(typeof(Contract.Gesture))){
@@ -62,7 +77,6 @@ public static class KitTests
                 art.Pose(2,0,slot,0,false,p);
             }
         }
-        int hits=0;float worst=0;
         for(int k=0;k<5;k++){
             p.task=c.map.nodes.FindIndex(node=>node.kind==k);
             p.tool=c.WorkTool(p.task);p.progress=.77f;
@@ -80,7 +94,8 @@ public static class KitTests
                 hits++;
             }
         }
+        }
         shift.StartContract(0);
-        return $"PASS {checks} checks. Protected {meshes.Length} view model renderers, {Contract.ToolCount} tools, 18 free-hand actions. {hits} contacts within {worst:0.000} degrees.";
+        return $"PASS {checks} checks. Protected {meshes.Length} view model renderers, {Contract.ToolCount} tools, 18 free-hand actions, 55/68/90 FOV. {hits} contacts within {worst:0.000} degrees.";
     }
 }

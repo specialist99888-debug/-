@@ -9,7 +9,7 @@ Shader "Pine/Woodcut"
   // The same displacement is used in all three passes, so the ink edge and
   // shadow of a bending fern stay attached to the colour image.
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-  float _Woodland, _Held, _PilotCut;
+  float _Woodland, _Held, _PilotCut, _HeldPeak;
   // Ash front is in world space. Colour, shadows and the depth outline
   // must all remove the same fragments, including on a late join.
   float4 _ResinAsh, _BeastRoom;
@@ -167,7 +167,7 @@ Shader "Pine/Woodcut"
         float3 lit=pigment*(hue+bounce)+float3(.14,.117,.088)*rim;
         lit+=float3(.13,.105,.065)*highlight*(1.-.72*_Night);
         if(i.tint.a>.92)lit=raw*.91;
-        lit=clamp(lit,0.,.935);
+        lit=clamp(lit,0.,_HeldPeak);
         return float4(lit*lit,1);
       }
       bool land=i.tint.a>.1&&i.tint.a<.25;
@@ -268,7 +268,7 @@ Shader "Pine/Woodcut"
       float fres=pow(saturate(1.-dot(n,view)),4.);
       col+=fres*(.043+.053*key)*float3(1.15,.88,.61);
       if(i.tint.a>.92){
-         col=pow(saturate(i.tint.rgb),1.55)*lerp(1.42,1.74,_Night);
+         col=pow(saturate(i.tint.rgb),1.55)*lerp(1.76,2.08,_Night);
          if(max(abs(p.x),abs(p.z))<13.&&dist>1.3&&raw.r>raw.b*1.38&&p.y>1.2)
             col*=.22+.78*_Powered;
       }else if(film>.001){
@@ -305,7 +305,7 @@ Shader "Pine/Woodcut"
       skyHue+=float3(.53,.364,.194)*(pow(toward,7.)+rayLight*.59)*(1.-_Rain*.83)*(1.-_Night);
       col=lerp(col,float3(1.09,.362,.063),.89*coal);
       col=lerp(col,skyHue,fog);
-      col=clamp(col,0.,i.tint.a>.92?1.76:1.42);
+      col=clamp(col,0.,i.tint.a>.92?2.08:1.42);
       return float4(col*col,1);
    }
    ENDHLSL

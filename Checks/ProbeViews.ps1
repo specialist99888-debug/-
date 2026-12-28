@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([string]$InputFile='Logs/Views.txt',[ValidateRange(640,3840)][int]$Width=1600,[ValidateRange(0,2160)][int]$Height=0,[switch]$DefaultAPI,
-    [ValidateSet('low','medium','high','ultra','clean','glow','lens')][string]$Quality='high',
+    [ValidateSet('low','medium','high','ultra','clean','glow','lens','max')][string]$Quality='high',
     [ValidateRange(55,90)][int]$Angle=68)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path

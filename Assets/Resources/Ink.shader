@@ -113,7 +113,10 @@ Shader "Pine/Ink" {
      [loop] for(int stepIndex=0;stepIndex<(int)_PineInk.z;stepIndex++){
        float travel=range*((float)stepIndex+jitter)/max(_PineInk.z,1.);
        float3 samplePoint=_WorldSpaceCameraPos+dir*travel;
-       light+=MainLightRealtimeShadow(TransformWorldToShadowCoord(samplePoint));
+       float4 coord=TransformWorldToShadowCoord(samplePoint);
+       // Directional cascades are orthographic, never divide by homogeneous w.
+       coord.w=1.;
+       light+=MainLightRealtimeShadow(coord);
      }
      shafts=saturate((light/max(_PineInk.z,1.)-.14)*1.163)*smoothstep(4.5,26.,z)*(.013+.165*pow(facing,4.2));
      shafts*=(1.-_Night)*(1.-smoothstep(.35,.81,_Rain))*(1.-ink);

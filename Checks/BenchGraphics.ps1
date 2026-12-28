@@ -7,6 +7,7 @@ param(
     [ValidateSet('default','low','medium','high','ultra')][string]$Quality='default',
     [string]$Route='Checks/GraphicsRoute.txt',
     [string]$Build='NetProbe',
+    [ValidateSet('hdr','ldr')][string]$Buffer='hdr',
     [switch]$DX11
 )
 $ErrorActionPreference='Stop'
@@ -17,13 +18,13 @@ $lines=@(Get-Content -LiteralPath $Route |Where-Object {$_ -match '^[A-Za-z0-9_-
 if(!$lines.Count){throw 'Empty benchmark route'}
 $lines|Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
 $api=if($DX11){'-force-d3d11'}else{''}
-$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $Height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height -samples $Samples -benchMode $Mode -graphicsTier $Quality"
+$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $Height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height -samples $Samples -benchMode $Mode -graphicsTier $Quality -benchBuffer $Buffer"
 Write-Output $out
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $argsList -PassThru
 try {
     if(!$game.WaitForExit(55000+80*$Samples*$lines.Count)){throw 'Benchmark timeout'}
     $result=Get-Content "$out/player.log"
-    $result | Where-Object {$_ -match '^VIEW|^BENCH|Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'} | Select-Object -First 30
+    $result | Where-Object {$_ -match '^BUFFER|^VIEW|^BENCH|Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'} | Select-Object -First 30
     if($game.ExitCode -ne 0 -or !($result -match 'VIEW DONE') -or @($result -match '^BENCH').Count -ne $lines.Count){throw 'Check benchmark log'}
 } finally {
     if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}
