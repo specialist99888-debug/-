@@ -57,12 +57,14 @@ public static class FrontierTests
         }
         c.receipts=c.cash=1065;
         Move(Contract.Dock-V.forward*1.6f);Input(Op.Reserve);
-        Require(c.cash==45&&c.paid==1020,"Reserve");
-        Input(Op.Reserve);Require(c.cash==45&&c.paid==1020,"Reserve twice");
-        c.cash+=650;c.receipts+=650;Input(Op.Pay100);Input(Op.Pay500);Require(c.cash==95&&c.paid==1620,"Partial transfers");
+        Require(c.cash==1065&&c.paid==0,"Reserve");
+        Input(Op.Reserve);Require(c.cash==1065&&c.paid==0,"Reserve twice");
+        c.cash+=650;c.receipts+=650;Input(Op.Pay100);Input(Op.Pay500);Require(c.cash==1715&&c.paid==0,"Partial transfers");
         p.timber=p.load[0]=p.load[2]=p.load[1]=1;p.cargo=3;p.haul=185;
         Input(Op.Recycle);Require(p.cargo==1&&p.haul==65&&c.boards==6&&c.steel==3,"Recycle");
-        Input(Op.Sell);Require(p.cargo==0&&c.cash==160,"Sell");
+        Move(Contract.Shed+V.right*1.76f);p.yaw=-90;
+        Input(Op.Sell);Input(Op.Sell);Require(p.cargo==0&&c.cash==1760,"Sell");
+        Move(Contract.Dock-V.forward*1.6f);
         Input(Op.GateN);Input(Op.SnareN);Refresh();
         Require(c.gates[0]==3&&c.traps[0]&&c.boards==3&&c.steel==2,"Construction");
         Move(Contract.Gate(0)-V.forward*2);
@@ -114,6 +116,6 @@ public static class FrontierTests
             reader.ReadByte();peer.ReadSnapshot(reader);
         }
         Require(peer.perks==63&&peer.scavenged==c.scavenged&&peer.Emptied(5)&&peer.keyring==c.keyring&&peer.meds==c.meds&&peer.backup==105&&peer.traps[0],"Replica");
-        return "PASS "+checks+" checks. Partial payments, recycling, sale, gate passage, 62 field caches, 6 locked rooms, 9 machines and wire state.";
+        return "PASS "+checks+" checks. Legacy payment rejection, recycling, sale, gate passage, 62 field caches, 6 locked rooms, 9 machines and wire state.";
     }
 }

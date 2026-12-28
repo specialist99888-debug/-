@@ -71,10 +71,30 @@ public sealed partial class Shift
             Home();connectionTab=pageShot<0?(int)F(2,-1):-1;if(connectionTab>=0)Show(ScreenMode.Connect);
             for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
         }else{
-            if(!running)StartContract(0);
+            int flightShot=(int)F(18);
+            if(!running||flightShot!=0||game.Airborne||game.state!=Contract.Result.Live)StartContract(0);
             me.shellGun=me.longGun=true;me.mag=5;me.tube=6;me.ammo=12;me.rounds=15;
             var body=bodies[0];
             var point=District.Ground(new V(F(1),0,F(2)))+up*F(9,.04f);
+            if(flightShot!=0){
+                game.state=Contract.Result.Evacuation;game.day=3;
+                if(flightShot==2||flightShot==3){
+                    game.flight=flightShot==2?Contract.FlightPhase.Chart:Contract.FlightPhase.Receipt;
+                    if(game.Planning){game.day=1;game.state=Contract.Result.Live;}
+                    point=new V(F(1),game.Altitude+F(9),F(2));game.clearances=1;
+                }
+                game.boardCount=flightShot==2?0:4;game.boardValue=flightShot==3?2335:flightShot==2?0:965;
+                game.paid=Mathf.Min(game.target,game.boardValue);game.serviceBonus=flightShot==3?298:0;
+                for(int k=0;k<8;k++){
+                    var b=game.crates[k];b.kind=(Contract.PackageKind)(k%6);b.centre=Contract.Shelf(k);
+                    b.bearing=90;b.stored=true;b.value=100+k*9;
+                }
+                if(flightShot==4){
+                    var b=game.crates[0];b.stored=false;b.lead=0;b.bearing=F(3);
+                    b.centre=point+V.up*.93f+Quaternion.Euler(0,F(3),0)*V.forward*.85f;
+                }
+                if(F(19)>0)OpenTablet((TabletScreen.Page)((int)F(19)-1));
+            }
             body.enabled=false;body.transform.position=me.p=point;body.enabled=true;
             game.map.PhysicsNear(game.crew);Physics.SyncTransforms();
             yaw=me.yaw=F(3)-pan*17;pitch=me.pitch=F(4);

@@ -16,7 +16,7 @@ public sealed partial class Contract
             return;
         }
         p.strafe=x;p.move=z;p.yaw=yaw;p.pitch=pitch;p.sprint=run;
-        if(!freight.Holds(id)&&courier!=id&&CanUse(p,select)&&select!=p.tool){p.actionTime=0;p.tool=select;p.device=false;p.reload=0;p.cycling=false;p.task=-1;p.progress=0;}
+        if(!Carrying(id)&&!Airborne&&CanUse(p,select)&&select!=p.tool){p.actionTime=0;p.tool=select;p.device=false;p.reload=0;p.cycling=false;p.task=-1;p.progress=0;}
         p.holding=held;
         AimFor(id,p,aim);
         if(op!=ActionId.None)Do(id,op);
@@ -24,7 +24,7 @@ public sealed partial class Contract
     void AimFor(int id,Crew p,bool aim){
         if(p.panel!=PanelKind.None){p.aimHeld=p.scoped=false;return;}
         p.aimHeld=aim;
-        p.scoped=aim&&!p.Dead&&!OnDeck(p)&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&courier!=id&&!freight.Holds(id);
+        p.scoped=aim&&!p.Dead&&!OnDeck(p)&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&!Carrying(id);
     }
     public static byte[] Command(float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
@@ -40,7 +40,7 @@ public sealed partial class Contract
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.RestAtCamp)return;
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.Region4)return;
         bool held=r.ReadBoolean(),aim=r.ReadBoolean();
         var p=crew[id];
         if(data.Length==MovementWire.Bytes){
@@ -130,6 +130,9 @@ public sealed partial class Contract
             if(!float.IsFinite(p.fall)||!float.IsFinite(p.cold))throw new InvalidDataException("Movement");
             if(!(p.callDelay>=0&&p.callDelay<=24&&p.callPoint.sqrMagnitude<3500000))throw new InvalidDataException();
         }
+        foreach(var b in crates)if(b.lead>=0&&(crew[b.lead]==null||freight.Holds(b.lead)||b.lead==courier||
+            b.mate>=0&&(crew[b.mate]==null||freight.Holds(b.mate)||b.mate==courier)))
+            throw new InvalidDataException("Груз без бригады");
         if(freight.lead>=0&&crew[freight.lead]==null||freight.mate>=0&&crew[freight.mate]==null)
             throw new InvalidDataException("Missing porter");
     }

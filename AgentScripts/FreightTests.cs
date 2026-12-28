@@ -129,9 +129,9 @@ public static class FreightTests
         Cmd(0);Cmd(1);Frame(3);
         Require(!p.Calling&&game.InReceiving,"arrival");
         Cmd(1,Op.BreakSeal);Require(m.Tandem,"only lead can settle");
-        game.paid=game.target-210;int cash=game.cash;
+        int cash=game.cash;
         Cmd(0,Op.Use);Cmd(0,Op.Use);Frame(3);
-        Require(game.paid==game.target&&game.cash==cash+110&&m.status==Contract.Shipment.Credit&&!model.gameObject.activeInHierarchy,"seal paid once");
+        Require(game.paid==0&&game.GroundValue==320&&game.cash==cash&&m.status==Contract.Shipment.Credit&&!model.gameObject.activeInHierarchy,"seal stored once");
         Sync();
         int planks=game.boards,steel=game.steel,meds=game.meds;flashes=p.flashes;
         m.Place(3);m.centre=District.Ground(p.p+V.forward*1.8f)+V.up*.395f;

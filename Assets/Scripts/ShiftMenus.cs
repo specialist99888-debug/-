@@ -129,10 +129,10 @@ public sealed partial class Shift
             if(ReturnButton(x+435,y))return;
             if(soloSlot?.Tier>0){
                 y-=20;
-                if(Btn(x,y,412,54,"Продолжить",true,"КВОТА "+soloSlot.Tier)){StartContract(0,true);return;}
+                if(Btn(x,y,412,54,"Продолжить",true,"КВОТА "+soloSlot.Tier)){DepartFromShip(0,true);return;}
                 y+=64;
             }
-            if(Btn(x,y,412,62,"Начать смену",!(soloSlot?.Tier>0),"СОЛО")){StartContract(0);return;}
+            if(Btn(x,y,412,62,"Начать рейс",!(soloSlot?.Tier>0),"СОЛО")){DepartFromShip(0);return;}
             if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";ResinNet.RefreshAddresses();Show(ScreenMode.Connect);}
             if(Btn(x,y+150,412,62,"Графика",false,"НАСТРОЙКИ")){OpenPicture();return;}
             if(Btn(x,y+225,243,55,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
@@ -207,11 +207,11 @@ public sealed partial class Shift
         float x=left+52;Brand(x,y+34);
         Label(x,y+73,950,77,"ПАМЯТКА БРИГАДЕ",57,Snow,0,true);
         string[] titles={"01    ВЫЛАЗКА","02    КВОТА","03    ОБОРОНА","04    СПАСЕНИЕ","05    РЕЙС 17"};
-        string[] lines={"Карта M поможет найти объекты. На каждом два щита.\nНачните с ключа [6], в лаборатории возьмите пробник [8].",
-            "Для каждого ресурса свой инструмент. Стойте и держите E.\nНа базе откройте TAB. Внесите выручку в квоту.",
+        string[] lines={"На борту откройте карту на E. Голосуйте за высадку.\nВ лесу карта на M. Ключ [6], кирка [7], пробник [8].",
+            "E у навеса оставит добычу до прилёта дирижабля.\nДважды R продаст груз за 70%. В квоту он не попадёт.",
             "Держите луч на груди зверя. Во время рёва ударьте вспышкой.\nБерегите генератор. Перепрыгивайте волну от топота.",
             "Зажмите E у раненого. Лёжа можно звать на помощь [Z].\nЧерез 35 с удерживайте R для возврата. Бинты [H].",
-            "После третьей ночи ищите борт у южного трапа. Нажмите E.\nСдали квоту — выбирайте новый контракт или вылет."};
+            "После третьей ночи возьмите ящик со склада на E.\nПоднимитесь по трапу и нажмите E на жёлтых весах."};
         for(int i=0;i<titles.Length;i++){
             float v=y+154+i*90;
             Label(x,v,602,28,titles[i],19,Gold);
@@ -228,7 +228,7 @@ public sealed partial class Shift
         Label(x+312,y+612,313,31,"B  Верстак    G  Ворота    J  Журнал",16,Gold);
         Label(x+312,y+645,313,31,"V  Голос   C  Рация   I  Приборы",16,Teal);
         Label(x+630,y+612,355,31,"Ящик 17    /    E  Нести    G  Поставить",16,Gold);
-        Label(x+630,y+645,355,31,"В лагере    /    E  В квоту    R  Вскрыть",16,Teal);
+        Label(x+630,y+645,355,31,"В лагере    /    E  На склад    R  Вскрыть",16,Teal);
         if(Btn(x,y+621,285,53,"Назад",true,"ESC"))Show(beforeHelp);
     }
     void Outcome()
@@ -238,9 +238,9 @@ public sealed partial class Shift
         bool success=game.state==End.Escaped;
         Brand(x,y+41);
         Label(x,y+87,630,74,success?"КОНТРАКТ ЗАКРЫТ":game.state==End.Wiped?"БРИГАДА ПОГИБЛА":"РЕЙС УШЁЛ",61,success?Gold:Coral,0,true);
-        Label(x,y+172,630,85,success?"Вся бригада вернулась домой.\nСтоимость обратного билета удержана из зарплаты.":game.state==End.Wiped?"Лес забрал последнего рабочего.\nПопробуйте поставить прожектор и взять дробовик.":"До квоты не хватило "+game.Shortfall+" кр.\nВ следующий раз сдайте груз через TAB до отлёта.",21,Snow);
-        Label(x,y+272,630,46,"Смена "+game.ShiftNumber+"    /    Квота "+game.cycle+"    /    Сдано "+game.paid+" из "+game.target+"    /    Трофеи "+(game.previousKills+game.kills),21,Gold);
-        if(net==null&&Btn(x,y+355,294,57,"Новый контракт",true))StartContract(0);
+        Label(x,y+172,630,85,success?"На борту при вылете   "+game.passengers+"    /    Премия   "+game.serviceBonus+" кр.\nЗаписи рейса останутся в журнале.":game.state==End.Wiped?"Лес забрал последнего рабочего.\nПопробуйте поставить прожектор и взять дробовик.":game.passengers==0?"Дирижабль ушёл пустым. Нужен хотя бы один выживший.\nОткрытия в журнале сохранены.":"До квоты не хватило "+game.Shortfall+" кр.\nСчитается только погруженный на борт груз.",21,Snow);
+        Label(x,y+272,630,46,"Смена "+game.ShiftNumber+"    /    Квота "+game.cycle+"    /    Сдано "+game.boardValue+" из "+game.target+"    /    Трофеи "+(game.previousKills+game.kills),21,Gold);
+        if(net==null&&Btn(x,y+355,294,57,"Новый контракт",true))DepartFromShip(0);
         if(Btn(x+319,y+355,296,57,"В меню"))Home();
     }
 }

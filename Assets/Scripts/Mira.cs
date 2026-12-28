@@ -21,7 +21,7 @@ internal sealed partial class Mira
     Transform writingHand;
     public Mira(Transform hull,bool fitting=false){
         this.fitting=fitting;
-        root=ShiftArt.Joint(hull,"Мира    Пилот рейса 17",new V(0,3.204f,-26.815f));
+        root=ShiftArt.Joint(hull,"Мира    Пилот рейса 17",new V(0,3.204f,-26.815f-Contract.Cabin));
         if(!fitting){
             spine=ShiftArt.Joint(root,"Позвоночник",new V(0,1.02f,.075f));
             head=ShiftArt.Joint(spine,"Голова",new V(.0341f,1.4612f,.2982f)-spine.localPosition);

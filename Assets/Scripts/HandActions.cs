@@ -33,7 +33,7 @@ public sealed partial class Contract
         var p=crew[id];
         if(p==null||p.Dead)return default;
         int work=p.task;
-        if(freight.Holds(id))return new HandPose(Gesture.Freight,1);
+        if(Portage(id))return new HandPose(Gesture.Freight,1);
         if(work>=FirstAid)return new HandPose(work>=FirstPack?Gesture.Search:Gesture.Help,p.progress/Duration(work),p.progress,true);
         if(work==SurgeTask)return new HandPose(Gesture.Pull,p.progress/Duration(work),p.progress,true);
         if(work==FreightTask)return new HandPose(Gesture.Freight,p.progress/CaseLift,p.progress,true);

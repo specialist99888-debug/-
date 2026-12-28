@@ -38,7 +38,7 @@ public sealed partial class Contract
     public bool InReceiving=>freight.Available&&freight.lead>=0&&Flat(freight.centre)<9.8f&&Mathf.Abs(freight.centre.y)<3;
     public bool CanReachCase(int id){
         var p=crew[id];
-        if(!freight.Available||p==null||p.Dead||freight.Holds(id)||courier==id||freight.Tandem)return false;
+        if(!freight.Available||p==null||p.Dead||Carrying(id)||freight.Tandem)return false;
         V delta=freight.centre-p.p;
         if(delta.sqrMagnitude>2.65f*2.65f||Mathf.Abs(delta.y)>1.85f)return false;
         if(freight.lead>=0){
@@ -104,6 +104,7 @@ public sealed partial class Contract
     void UnloadCase(int id,bool unseal){
         var m=freight;
         if(!InReceiving||id!=m.lead||!m.Available||!InCamp(crew[id]))return;
+        if(!unseal&&!Pack(PackageKind.Freight,m.Price)){Tell(id,"Стеллаж занят");return;}
         m.lead=m.mate=-1;m.lift=m.bump=0;
         m.status=unseal?Shipment.Supplies:Shipment.Credit;
         PlayHands(crew[id],unseal?Gesture.Unlock:Gesture.Press);
@@ -112,9 +113,7 @@ public sealed partial class Contract
             foreach(var p in crew)if(p!=null)Refill(p,0,0,1);
             News("Пломба сорвана   /   5 досок, 3 детали, 2 бинта и по вспышке","loot");
         }else{
-            int deduction=Math.Min(m.Price,Math.Max(0,target-paid)),change=m.Price-deduction;
-            paid+=deduction;cash+=change;receipts+=change;
-            News("Груз принят   /   В квоту "+deduction+" кр."+(change>0?"     В кассу "+change+" кр.":""),"sale");
+            News("Груз 17 под навесом   /   "+m.Price+" кр. после погрузки","latch");
         }
     }
     bool HandleLoad(int id,Op op){
@@ -138,12 +137,12 @@ public sealed partial class Contract
     readonly Collider[] caseTouch=new Collider[16];
     // Sweep the actual width of the box. This lets a porter slide along a
     // fence while stopping the far corner before it enters the timber.
-    V CaseSlide(V velocity,float dt){
-        var m=freight;
+    V CaseSlide(V velocity,float dt)=>CaseSlide(velocity,dt,freight.centre,freight.bearing,freight.lift);
+    V CaseSlide(V velocity,float dt,V centre,float bearing,float lift){
         float speed=velocity.magnitude;
-        if(speed<.01f||m.lift<.9f)return velocity;
-        int n=Physics.BoxCastNonAlloc(m.centre,caseHalf,velocity/speed,handleHits,
-            Q.Euler(0,m.bearing,0),speed*dt+.049f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+        if(speed<.01f||lift<.9f)return velocity;
+        int n=Physics.BoxCastNonAlloc(centre,caseHalf,velocity/speed,handleHits,
+            Q.Euler(0,bearing,0),speed*dt+.049f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
         for(int i=0;i<n;i++){
             var hit=handleHits[i];
             if(hit.collider is CharacterController||hit.distance<.0001f||hit.normal.y>.65f)continue;

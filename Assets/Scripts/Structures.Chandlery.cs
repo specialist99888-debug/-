@@ -49,7 +49,7 @@ public static partial class Structures
         B(g,0,6.419f,-2.082f,5.159f,.607f,.069f,green);
         B(g,0,6.673f,-2.017f,5.12f,.024f,.056f,brass);
         B(g,0,6.171f,-2.016f,5.12f,.024f,.056f,brass);
-        Label(g,V(0,6.417f,-2.033f),-X,"СНАБЖЕНИЕ",.345f,"!ffe8ae");
+        Label(g,V(0,6.417f,-2.033f),-X,"КАБИНА ПИЛОТА",.345f,"!ffe8ae");
         for(int i=-1;i<=1;i+=2){
             Pine(g,V(1.632f*i,6.415f,-2.009f),-X,.345f,Hot);
             for(int j=0;j<3;j++)
@@ -92,7 +92,7 @@ public static partial class Structures
             B(g,2.212f*i,3.26f,-.205f,.067f,.018f,3.127f,brass);
             SideBays(g,i);
         }
-        var front=Place(g,hold,"Лавка Миры",V3.zero);
+        var front=Place(g,hold,"Каюта Миры",V(0,0,-Contract.Cabin));
         // The clerk's aisle is closed to passengers. A jump plus the
         // controller's step allowance otherwise clears a 1.01 m counter.
         Solid(front,V(0,4.593f,-1.944f),V(6.238f,2.77f,.088f));
@@ -109,7 +109,7 @@ public static partial class Structures
     // front of both, so use display-local bounds rather than a physics ray.
     public static int DisplayOffer(V3 eye,V3 forward){
         if(forward.z>-.02f)return -1;
-        var ray=new Ray(eye,forward);
+        var ray=new Ray(eye+V3.forward*Contract.Cabin,forward);
         float best=4.18f;int found=-1;
         for(int i=0;i<6;i++){
             float x=DisplayX(i);

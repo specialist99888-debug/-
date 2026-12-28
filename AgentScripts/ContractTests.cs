@@ -250,10 +250,11 @@ public static class ContractTests
                   game.Price(3)==290&&game.Price(4)==115&&game.fuel<58,"night prices and consumption");
             HoldResource(first[3],6);
             Check(player.haul==560&&player.tar==2,"previous haul keeps its price");
-            Place(Contract.Dock);
+            Place(Contract.Shed+V.right*1.72f);player.yaw=-90;
             Act(Op.Sell);
-            Act(Op.Sell);
-            Check(game.cash==650&&player.cargo==0&&player.haul==0&&player.tar==0&&
+            Check(game.ConfirmSale(0)&&game.cash==90&&player.haul==560,"confirm before forfeiting quota");
+            Act(Op.Sell);Act(Op.Sell);
+            Check(game.cash==482&&game.soldValue==560&&game.GroundValue==0&&player.cargo==0&&player.haul==0&&player.tar==0&&
                   Array.TrueForAll(player.load,n=>n==0),"sale once, cargo cleared");
             player.flashes=0;
             player.charge=20;
@@ -675,23 +676,32 @@ public static class ContractTests
             Check(game.DaysLeft==0&&game.live&&game.Completed==0,"final collection window after day three");
             player.load[1]=1;player.haul=due+125;player.cargo=1;
             Act(Op.Deposit);
-            Check(game.paid==due&&game.receipts==125&&game.cash==215,"surplus backs next quota");
+            Check(game.paid==0&&player.haul==due+125,"no automatic transfer");
+            game.time=Contract.Landing;
+            Place(Contract.DeckSeat(0));Place(Contract.DeckSeat(1),1);
+            Act(Op.Use);Act(Op.Use);
+            Check(game.CanBoard&&game.boardValue==due+125&&game.boardCount==1&&game.cash==90,"accept exactly once at scale");
             player.longGun=true;game.gates[1]=2;
             game.time=Contract.Boarding-.01f;
-            int bonus=game.SigningBonus;
+            int bonus=game.SigningBonus+125/4;
             Tick(1);
-            Check(game.cycle==2&&game.ShiftNumber==4&&game.DaysLeft==3&&game.target==3260&&game.paid==0,"paid quota auto-renews without any vote or jobs");
-            Check(game.cash==215+bonus&&game.receipts==125&&player.longGun&&game.gates[1]==2,"money, purchase and defenses carried once");
+            Check(game.Transit&&game.cycle==1&&game.cash==90,"no award before takeoff");
+            Tick(102);
+            Check(game.Assessing&&game.cash==90+bonus&&game.passengers==2,"premium includes surplus");
+            Act(Op.Renew);Check(game.cycle==1,"majority required");game.Do(1,Op.Renew);
+            Check(game.Planning&&game.cycle==2&&game.ShiftNumber==4&&game.DaysLeft==3&&game.target==3260&&game.paid==0,"a new voyage");
+            Check(game.cash==90+bonus&&game.boardValue==0&&player.longGun&&game.gates[1]==0,"kit travels, field stays behind");
             Act(Op.Deposit);
-            Check(game.paid==125&&game.receipts==0&&game.cash==90+bonus,"advance cannot be recycled");
+            Check(game.paid==0&&game.receipts==0&&game.cash==90+bonus,"advance cannot be recycled");
+            Act(Op.Launch);game.Do(1,Op.Launch);Tick(102);
             game.day=3;
-            Dawn();game.time=Contract.Boarding-.01f;Tick(1);
+            Dawn();game.time=Contract.Boarding-.01f;Tick(104);
             Check(game.state==Result.Defaulted&&game.cycle==2,"missed second quota closes the run");
             Start();
             Check(game.target==1900&&game.Quota(2)==2460&&game.Quota(3)==3190,"solo curve");
-            game.day=3;game.paid=game.target;Dawn();game.time=Contract.Landing;
+            game.day=3;Dawn();game.time=Contract.Landing;
             Place(Contract.Pier);Act(Op.Renew);
-            Check(game.cycle==2&&game.cash==280,"early signature receives the arrival premium once");
+            Check(game.cycle==1&&game.cash==90,"pier is not the cabin");
         }
 
         void Settlement()
@@ -702,49 +712,38 @@ public static class ContractTests
             Check(game.paid==0&&game.cash==90,"company advance is not cargo");
             player.load[2]=1;player.haul=90;player.cargo=1;
             Act(Op.Deposit);
-            Check(game.paid==90&&game.cash==90&&player.cargo==0,"direct payment with parts");
-            game.receipts=game.cash=game.target-game.paid+45;
-            Act(Op.Deposit);
-            Act(Op.Deposit);
-            Check(game.paid==game.target&&game.cash==45&&game.CanBoard&&!game.ReadyToVote,"no overpayment or voting before landing");
-            Activate(1);
-            Activate(4);
+            Check(game.paid==0&&game.cash==90&&player.cargo==1,"no remote deposit");
+            Place(Contract.Shed+V.right*1.93f);player.yaw=-90;
+            Act(Op.Use);Act(Op.Use);
+            Check(game.GroundValue==90&&game.paid==0&&player.haul==0&&!game.CanBoard&&!game.Carrying(0),"rack closed until landing");
+            Activate(1);Activate(4);
             Place(Contract.Dock);
             for(int i=0;i<3;i++){Dusk();Dawn();}
             Check(game.day==3&&game.state==Result.Evacuation&&game.live,"freighter after third night");
             Place(Contract.Pier);
             Tick(110);
-            Check(game.state==Result.Evacuation&&game.ReadyToVote&&game.Completed==2,"quota alone allows departure");
+            Check(game.state==Result.Evacuation&&!game.ReadyToVote&&game.Completed==2,"ground is not the ship");
             Activate(5);
-            Check(game.CanBoard&&game.Completed==3,"bonus sites keep the paid quota");
+            Check(!game.CanBoard&&game.Completed==3,"bonuses are not cargo");
             Act(Op.Evacuate);
             Check(game.state==Result.Evacuation,"no extraction away from the pier");
-            Place(Contract.Pier);
+            Place(Contract.DeckSeat(0));
+            player.cargo=1;player.haul=game.target;player.load[2]=1;
+            Act(Op.Use);Act(Op.Launch);Tick(103);
+            Check(game.Assessing&&game.boardValue==game.target,"only delivered packages count");
             Act(Op.Evacuate);
-            Check(game.state==Result.Escaped&&!game.live,"paid crew boards");
+            Check(game.state==Result.Escaped&&!game.live,$"paid crew votes to go home {game.flight} {game.state} {game.Aboard} alive {game.Alive} votes {game.Votes(Contract.Vote.Extract)} {game.passengers} {player.p}");
 
             Start();
             game.stations[0]=game.stations[1]=game.stations[2]=2;
-            game.paid=game.target;
-            game.day=3;
-            Dawn();
-            Place(Contract.Pier);
-            Act(Op.Evacuate);
-            Check(game.state==Result.Evacuation&&game.CanBoard,"wait for freighter to land");
-            Tick(101);
-            Act(Op.Evacuate);
-            Check(game.state==Result.Escaped,"boarding after landing");
-
-            Start();
-            game.stations[0]=game.stations[1]=game.stations[2]=2;
-            game.day=3;
-            Dawn();
-            Place(Contract.Pier);
-            game.time=Contract.Boarding-.05f;
-            Act(Op.Evacuate);
-            game.Step(.02f);
-            Check(game.state==Result.Evacuation&&!game.CanBoard,"unpaid crew cannot board");
-            game.Step(.04f);
+            game.day=3;Dawn();
+            Place(Contract.Pier);Act(Op.Evacuate);
+            Check(game.state==Result.Evacuation&&!game.Landed,"wait for freighter to land");
+            Tick(101);Act(Op.Evacuate);
+            Check(game.Landed&&!game.CanBoard,"no signature from pier");
+            game.time=Contract.Boarding-.05f;game.Step(.02f);
+            Check(game.state==Result.Evacuation&&!game.CanBoard,"boarding window remains");
+            game.Step(.04f);Tick(101);
             Check(game.state==Result.Defaulted&&!game.live&&Contract.Boarding==210,"missed boarding deadline");
         }
     }

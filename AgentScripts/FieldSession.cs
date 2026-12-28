@@ -43,9 +43,11 @@ public static class FieldSession
         c.InputFor(0,0,0,0,0,false,4,Contract.ActionId.Use,true);
         Tick(53);
         if(p.load[1]!=1)throw new Exception("Tap");
-        Place(Contract.Dock-V.forward*1.5f);
-        c.Do(0,Contract.ActionId.Sell);c.Do(0,Contract.ActionId.Gun);
-        if(p.ammo!=12||c.cash!=5)throw new Exception("Starter economy");
+        Place(Contract.Shed+V.right*1.58f);p.yaw=-90;
+        c.Do(0,Contract.ActionId.Sell);c.Do(0,Contract.ActionId.Sell);c.Do(0,Contract.ActionId.Gun);
+        if(c.cash!=135||p.shellGun)throw new Exception("Insufficient funds");
+        c.cash+=15;c.Do(0,Contract.ActionId.Gun);
+        if(p.ammo!=12||c.cash!=0)throw new Exception("Starter economy");
         c.cash=310;c.Do(0,Contract.ActionId.Rifle);
         for(int i=0;i<8;i++){
             c.InputFor(0,0,0,0,0,false,i,Contract.ActionId.None);
@@ -71,8 +73,9 @@ public static class FieldSession
         }
         Place(V.zero);c.time=Contract.Dusk-.01f;Tick(5);
         if(!c.hunting||!c.night||c.bossHP!=4800)throw new Exception("Dusk");
-        c.day=3;c.time=Contract.Length-.01f;c.paid=c.target;Tick(135);
-        Place(Contract.Pier+V.forward*2);
+        c.day=3;c.time=Contract.Length-.01f;Tick(135);
+        Place(Contract.RampScale);p.haul=c.target;p.cargo=1;p.load[0]=1;
+        c.Do(0,Contract.ActionId.Use);c.Do(0,Contract.ActionId.Launch);Tick(129);
         c.Do(0,Contract.ActionId.Evacuate);
         if(c.state!=Contract.Result.Escaped)throw new Exception("Escape");
         return "PASS live scene. Spawn to gate, tap, supply, eight models, optics, 16 clearings, 12 panels, hunt and boarding.";

@@ -65,7 +65,7 @@ public sealed partial class Shift : MonoBehaviour
             clearing.position=District.Camps[i];
             lockerLids[i]=LostArt.Build(clearing,i);
         }
-        BuildDetail(scene);MakeFreight(scene);MakeSignals(scene);
+        BuildDetail(scene);MakeFreight(scene);MakeSignals(scene);MakePort(scene);
         horrorRoot=Piece("Лесные твари");
         for(int i=0;i<N;i++){
             var body=Piece("Капсула "+i).gameObject.AddComponent<CharacterController>();
@@ -137,11 +137,17 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Home(string reason="")
     {
-        RememberRoom();activeSlot=null;resumeCrew=false;
+        sound?.HushPilot();pilotGreeted=0;RememberRoom();activeSlot=null;resumeCrew=false;
         travel.Clear();trigger.Clear();voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
         net?.Dispose();net=null;game=null;error=reason??"";
         foreach(var b in bodies)b.enabled=false;
         Show(ScreenMode.Title);
+    }
+    void DepartFromShip(int kind,bool resume=false){
+        StartContract(kind,resume);
+        if(game==null||kind==2)return;
+        game.OpenBridge(savedRoutes,savedNotes);
+        EnterPhase();
     }
     public void StartContract(int kind,bool resume=false)
     {
@@ -152,6 +158,7 @@ public sealed partial class Shift : MonoBehaviour
             try{activeSlot.Restore(game);}
             catch(Exception){Home("Не удалось открыть сохранение. Можно начать новую смену.");return;}
         }
+        seenPhase=Contract.FlightPhase.Forest;
         if(kind!=2)game.OnRenewed=SaveQuota;
         lastCycle=game.cycle;
         // Reset the previous world's solid gates, hatches and flight deck
@@ -226,7 +233,7 @@ public sealed partial class Shift : MonoBehaviour
             if(op!=Op.None||select!=-1||Time.unscaledTime>=sendAt||travel.Changed(x,z,run,aim,held)){
                 sendAt=Time.unscaledTime+.0195f;
                 net.Send(0,Contract.Command(x,z,yaw,pitch,run,select,op,held,aim));
-                if(op==Op.Attack&&!game.OnDeck(me)&&(select<0||select==me.tool)&&trigger.Pull(game,local,net.InputSequence,Time.unscaledTime))
+                if(op==Op.Attack&&!game.Carrying(local)&&!game.OnDeck(me)&&(select<0||select==me.tool)&&trigger.Pull(game,local,net.InputSequence,Time.unscaledTime))
                     FlashBarrel(local,me.tool,eye.transform.position,Quaternion.Euler(pitch,yaw,0)*V.forward);
                 travel.Record(net.InputSequence,Time.unscaledTime,x,z,yaw,run,aim,held,op==Op.Jump);
             }
@@ -261,8 +268,9 @@ public sealed partial class Shift : MonoBehaviour
             }
         }
         if(!running||!game.live||game.gathering)return;
-        if(mode==ScreenMode.Workshop&&(Input.GetKeyDown(KeyCode.B)||me.Dead||!Contract.InCamp(me))){Show(ScreenMode.Play);return;}
-        if(locked&&!me.Dead&&Input.GetKeyDown(KeyCode.Tab)){OpenTablet(Page.Debt);return;}
+        if(mode==ScreenMode.Workshop&&(Input.GetKeyDown(KeyCode.B)||me.Dead||!Contract.InCamp(me)&&!game.AtCabinBench(me))){Show(ScreenMode.Play);return;}
+        if(game.Transit){Submit();return;}
+        if(locked&&!me.Dead&&Input.GetKeyDown(KeyCode.Tab)){OpenTablet(game.Airborne?Page.Flight:Page.Debt);return;}
         if(!locked||Input.GetKey(KeyCode.M)||Input.GetKey(KeyCode.J)){Submit();return;}
         if(Time.frameCount>ignoreClick&&Cursor.lockState==CursorLockMode.Locked&&Application.isFocused){
             float gain=me.scoped?sensitivity*.32f:sensitivity;
@@ -286,16 +294,20 @@ public sealed partial class Shift : MonoBehaviour
             select=me.tool;
             do select=(select+(wheel<0?1:Contract.ToolCount-1))%Contract.ToolCount;while(!game.CanUse(me,select));
         }
-        if(Input.GetKeyDown(KeyCode.B)&&!me.Dead&&!game.freight.Holds(local)){
-            if(Contract.InCamp(me))Show(ScreenMode.Workshop);
-            else Feedback("Верстак находится в лагере","click");
+        if(Input.GetKeyDown(KeyCode.B)&&!me.Dead&&!game.Carrying(local)){
+            if(Contract.InCamp(me)||game.AtCabinBench(me))Show(ScreenMode.Workshop);
+            else Feedback(game.Planning?"Подойдите к бортовому верстаку":"Верстак находится в лагере","click");
             Submit();return;
         }
         Op op=Op.None;
         if(Input.GetKeyDown(KeyCode.E)){
-            if(!me.Dead&&!game.RecoveryNear(me)&&!game.freight.Holds(local)&&game.courier!=local){
-                if(game.AtCounter(me)){
-                    int row=Structures.DisplayOffer(eye.transform.position,eye.transform.forward);
+            if(!me.Dead&&!game.RecoveryNear(me)&&!game.Carrying(local)){
+                if(CargoPrompt()){Submit(Op.Use);return;}
+                if(game.AtCabinBench(me)){Show(ScreenMode.Workshop);Submit();return;}
+                if(game.AtLocker(me)){OpenTablet(Page.Goods);return;}
+                if(game.AtShipLog(me)){OpenTablet(Page.Stories);return;}
+                if(game.AtCounter(me)&&game.Planning){
+                    int row=Structures.DisplayOffer(eye.transform.position-up*game.Altitude,eye.transform.forward);
                     OpenTablet(Page.Shop,row<0?3:row/Contract.Rows);
                     if(mode==ScreenMode.Tablet)tablet.Focus(row);
                     return;
@@ -303,11 +315,11 @@ public sealed partial class Shift : MonoBehaviour
                 if(game.AtFlight(me)){OpenTablet(Page.Flight);return;}
                 if(Contract.AtDesk(me)){OpenTablet(Page.Goods);return;}
             }
-            if(Contract.AtBench(me)&&!game.RecoveryNear(me)&&!me.Dead&&!game.freight.Holds(local)&&!game.CanReachCase(local)){Show(ScreenMode.Workshop);Submit();return;}
+            if(Contract.AtBench(me)&&!game.RecoveryNear(me)&&!me.Dead&&!game.Carrying(local)&&!game.CanReachCase(local)){Show(ScreenMode.Workshop);Submit();return;}
             op=Op.Use;
         }
         else if(Input.GetKeyDown(KeyCode.I))op=Op.PanelOpen;
-        else if(Input.GetKeyDown(KeyCode.G))op=game.freight.Holds(local)?Op.DropCase:game.courier==local?Op.ReturnCell:Op.GateLever;
+        else if(Input.GetKeyDown(KeyCode.G))op=game.Portage(local)?Op.DropCase:game.courier==local?Op.ReturnCell:Op.GateLever;
         else if(Input.GetKeyDown(KeyCode.Z)||Input.GetMouseButtonDown(2))op=Op.CallCrew;
         else if(Input.GetKeyDown(KeyCode.H))op=Op.Bandage;
         else if(Input.GetKeyDown(KeyCode.K))op=Op.Plant;
@@ -315,7 +327,7 @@ public sealed partial class Shift : MonoBehaviour
         else if(Input.GetKeyDown(KeyCode.T))op=Op.Radio;
         else if(Input.GetKeyDown(KeyCode.Space))op=Op.Jump;
         else if(Input.GetKeyDown(KeyCode.Q))op=Op.SignalPing;
-        else if(Input.GetKeyDown(KeyCode.R))op=game.freight.Holds(local)?Op.BreakSeal:Op.Reload;
+        else if(Input.GetKeyDown(KeyCode.R))op=game.freight.Holds(local)?Op.BreakSeal:game.CanSellBag(me)?Op.Sell:Op.Reload;
         else if(Input.GetKeyDown(KeyCode.N)&&Contract.AtEngine(me))op=Op.Power;
         else if(Input.GetKeyDown(KeyCode.F))op=Op.Lamp;
         else if(Input.GetKeyDown(KeyCode.X)||me.tool!=3&&Input.GetMouseButtonDown(1))op=Op.Flash;
@@ -349,7 +361,7 @@ public sealed partial class Shift : MonoBehaviour
             if(net!=null&&net.IsHost&&net.HasGuests&&Time.unscaledTime>=sendAt){
                 net.Broadcast(game.Snapshot());sendAt=Mathf.Max(sendAt+.04f,Time.unscaledTime+.008f);
             }
-            CheckCycle();FinishQuota();
+            CheckCycle();CheckFlights();FinishQuota();
             if(!game.live&&(ended||Cursor.lockState!=CursorLockMode.None||mode!=ScreenMode.Play))Show(ScreenMode.Play);
         }
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
@@ -362,7 +374,7 @@ public sealed partial class Shift : MonoBehaviour
         float t=Time.unscaledTime, night, twilight;
         bool title=!running||game.gathering;
         if(!title)FieldSounds(dt);
-        ShowFreight(title,t,dt);ShowPacks(title,t);
+        ShowFreight(title,t,dt);ShowBales(title,t,dt);ShowPacks(title,t);
         flare=Mathf.MoveTowards(flare,0,dt*2.85f);swipe=Mathf.MoveTowards(swipe,0,dt*3.35f);
         notice-=dt;
         if(title){
@@ -384,6 +396,7 @@ public sealed partial class Shift : MonoBehaviour
                 night=Mathf.Max(night,1-dawn);
                 if(game.time<17)twilight*=dawn;
             }
+            if(game.Airborne){night=0;twilight=.36f;}
             lowered=Mathf.MoveTowards(lowered,game.Knocked(local)?.65f:0,dt*1.95f);
             V feet=client?travel.Position(game,local,bodies[local],net.Frame,Time.unscaledTime):me.p;
             V pos=Contract.Viewpoint(feet,me.Dead,lowered);
@@ -397,7 +410,7 @@ public sealed partial class Shift : MonoBehaviour
             hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
             if(me.tool==Contract.Finder)hands.Tune(game.Strength(me));
             hands.Battery(me.charge*.01f);
-            holster=Mathf.MoveTowards(holster,game.OnDeck(me)?1:0,dt*4);
+            holster=Mathf.MoveTowards(holster,game.OnDeck(me)&&!game.Portage(local)?1:0,dt*4);
             hands.root.localPosition=V.down*(holster*.37f);
             hands.root.localRotation=Quaternion.Euler(33*holster,0,0);
         }
@@ -406,10 +419,11 @@ public sealed partial class Shift : MonoBehaviour
         ShowShockwave(title);
         hands.root.gameObject.SetActive(!title&&mode!=ScreenMode.Tablet&&holster<1&&!me.Dead&&!me.ThroughScope);
         DrawTablet(title,t,dt);LensEffects();
-        bool landing=!title&&(game.state==End.Evacuation||game.state==End.Escaped);
+        bool landing=!title&&(game.Airborne||game.state==End.Evacuation||game.state==End.Escaped);
         ship.gameObject.SetActive(landing);
         if(landing){
-            ship.localPosition=V.up*(Mathf.Pow(Mathf.Max(0,1-game.time/Contract.Landing),2)*25);
+            ship.localPosition=V.up*game.Altitude;
+            Active(holdDoor,game.Airborne);Active(shipRamp,!game.Airborne);
             passenger.Pose(t,dt,eye.transform.position,mode==ScreenMode.Tablet&&game.AtCounter(me));
         }
         for(int i=0;i<N;i++){
@@ -426,14 +440,15 @@ public sealed partial class Shift : MonoBehaviour
                 V anchor=p.Dead?Contract.Seated(p.p):p.p;
                 a.root.position=was&&(a.root.position-anchor).sqrMagnitude<9?
                     V.Lerp(a.root.position,anchor,1-Mathf.Exp(-dt*23)):anchor;
-                if(game.freight.Holds(i)){
-                    V dir=freightRoot.position-a.root.position;dir.y=0;
+                if(game.Portage(i)){
+                    V dir=(game.HeldBale(i)?.centre??freightRoot.position)-a.root.position;dir.y=0;
                     if(dir.sqrMagnitude>.02f)a.root.rotation=Quaternion.Slerp(a.root.rotation,Quaternion.LookRotation(dir),1-Mathf.Exp(-dt*12f));
                 }else a.root.rotation=Quaternion.Euler(0,p.yaw,0);
                 a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.tool>=Contract.Finder?Contract.DeviceMotion(p):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&p.tool==0?Mathf.Min(1,p.cool*2):0);
                 a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0,p,game.Hands(i));
                 if(!p.Dead&&(game.freight.Holds(i)||p.task==game.FreightTask))
                     a.CaseGrip(Handle(i,-1),Handle(i,1));
+                else if(!p.Dead&&game.HeldBale(i) is { } held)a.CaseGrip(Lug(held,i,-1),Lug(held,i,1));
             }
         }
         UpdateDetail(title,dt);
@@ -449,8 +464,10 @@ public sealed partial class Shift : MonoBehaviour
             }
             Outposts.UpdateStation(i,completed,work);
         }
-        float rain=title?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.81f,Mathf.Sin(game.time*.048f+game.day*3.1f)));
+        float rain=title||game.Airborne?0:game.Precipitation;
         float haze=title?0:Mathf.Max(rain*.65f,District.Pool(me.p,.24f)>=0?1:0);
+        if(!title&&!game.Airborne&&game.weatherId==2)
+            haze=Mathf.Max(haze,Mathf.SmoothStep(1,0,Mathf.InverseLerp(2,31,me.p.y)));
         float shelter=SetRoofs(eye.transform.position);
         Shader.SetGlobalFloat("_Rain",rain);
         Shader.SetGlobalFloat("_Haze",haze);
@@ -495,10 +512,11 @@ public sealed partial class Shift : MonoBehaviour
         }
         if(landing){
             float lift=ship.position.y;
-            Lamp(-1.72f,lift+5.58f,-25.99f,3.8f);Lamp(1.72f,lift+5.58f,-25.99f,3.8f);
-            Lamp(0,lift+6.84f,-22,5.87f);Lamp(-.675f,lift+5.33f,-27.76f,2.92f);Lamp(1.59f,lift+5.82f,-27.42f,2.6f);
+            Lamp(-1.72f,lift+5.58f,-25.99f-Contract.Cabin,3.8f);Lamp(1.72f,lift+5.58f,-25.99f-Contract.Cabin,3.8f);
+            Lamp(0,lift+6.84f,-22,5.87f);Lamp(0,lift+6.42f,-26.86f,5.42f);Lamp(-.675f,lift+5.33f,-27.76f-Contract.Cabin,2.92f);Lamp(1.59f,lift+5.82f,-27.42f-Contract.Cabin,2.6f);
             Lamp(3.7f,lift+.9f,-12.5f,6);Lamp(-3.7f,lift+.9f,-12.5f,6);
         }
+        if(!title&&me.Near(Contract.Shed,24))Lamp(-4.67f,2.52f,-5.56f,4.62f);
         if(title||game.powered&&me.Near(Contract.Engine,35)){
             float f=.6f+night*.44f+.02f*Mathf.Sin(t*6);
             Lamp(-6.32f,2.45f,-1.97f,5.27f*f);Lamp(Contract.Bench.x,2.43f,.47f,5.12f*f);Lamp(2.28f,2.31f,-1.57f,5.22f*f);

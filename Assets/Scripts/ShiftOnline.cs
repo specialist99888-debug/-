@@ -31,7 +31,7 @@ public sealed partial class Shift
             Label(x,y+414,730,38,"2    Друзья выберут «По приглашению» и вставят код.",21,Snow);
             Label(x,y+465,730,32,"PeerServer Cloud связывает игроков. Мир работает на ПК ведущего.",17,Dim);
             Label(x,y+498,730,32,"Прямой UDP     Участники видят сетевые адреса друг друга.",17,Dim);
-            if(Btn(x,y+580,465,60,"Создать комнату",true,"ПО КОДУ")){StartContract(4,resumeCrew);return;}
+            if(Btn(x,y+580,465,60,"Создать комнату",true,"ПО КОДУ")){DepartFromShip(4,resumeCrew);return;}
             if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
             Label(x,y+660,730,29,"Если не получается войти, выберите LAN / Radmin или свой сервер.",16,Dim);
             return;
@@ -71,7 +71,7 @@ public sealed partial class Shift
             guest?"Ожидается код BR17 или адрес с кодом бригады":proxy?"Например   relay.example.org:37118":"Укажите IPv4 или имя узла и порт.";
         if(error!=""&&!valid)hint=error;
         Label(x,y+519,730,33,hint,17,valid?Teal:Dim);
-        if(Btn(x,y+580,465,60,guest?"Подключиться":"Создать бригаду",valid,"",valid)){StartContract(guest?2:proxy?3:1,!guest&&resumeCrew);return;}
+        if(Btn(x,y+580,465,60,guest?"Подключиться":"Создать бригаду",valid,"",valid)){DepartFromShip(guest?2:proxy?3:1,!guest&&resumeCrew);return;}
         if(Btn(x+485,y+580,245,60,"Назад",false,"ESC"))Home();
         Label(x,y+660,730,29,"Доступ по приглашению     FishNet    /    "+Application.version+"     Все участники на одной версии",16,Dim);
     }

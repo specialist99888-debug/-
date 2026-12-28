@@ -56,7 +56,7 @@ public sealed partial class Contract
             if(open[i]&&Occupied(i)){Tell(id,"Отойдите от створок");return;}
             PlayHands(p,Gesture.Pull);open[i]=!open[i];Tell(id,open[i]?"Ворота открыты":"Ворота закрыты","repair");return;
         }
-        if(!InCamp(p))return;
+        if(!InCamp(p)&&!AtCabinBench(p))return;
         if(op==Op.Recycle){
             if(p.timber+p.load[2]<=0){Tell(id,"Нет дров или деталей");return;}
             Recycle(p);Tell(id,"Материалы на складе","repair");return;

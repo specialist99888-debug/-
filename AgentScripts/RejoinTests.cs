@@ -51,8 +51,11 @@ public static class RejoinTests
         c.crew[2].hp=13;c.crew[2].flashes=3;c.Depart(2,tag);c.day=3;c.time=Contract.Length-.01f;Ticks(2);
         Require(c.state==Contract.Result.Evacuation&&c.Arrive(2,"Второй",tag)&&c.crew[2].hp==51&&c.crew[2].flashes==5,"last dawn");
         c.Depart(2,tag);Require(c.Arrive(2,"Второй",tag)&&c.crew[2].hp==51&&c.crew[2].flashes==5,"no infinite supplies on the airship");
-        c.Depart(2,tag);c.time=Contract.Boarding-.02f;c.paid=c.target;
-        Ticks(1);Require(c.cycle==2&&!c.Arrive(2,"Второй",tag)&&c.crew[2].hp==100,"no crossover to next quota");
+        c.Depart(2,tag);c.time=Contract.Boarding-.02f;c.paid=c.boardValue=c.target;
+        for(int i=0;i<6;i++)if(c.crew[i]!=null)c.crew[i].p=Contract.DeckSeat(i);
+        Ticks(103);Require(c.Assessing,"flight before next contract");
+        for(int i=0;i<6&&!c.Planning;i++)if(c.crew[i]!=null)c.Do(i,Contract.ActionId.Renew);
+        Require(c.cycle==2&&!c.Arrive(2,"Второй",tag)&&c.crew[2].hp==100,"no crossover to next quota");
         s.StartContract(0);
         return "PASS "+n+" rejoin cases. Names, equipment, timers, movement, detached freight, cleared inputs, dawn, expiry and renewal.";
     }

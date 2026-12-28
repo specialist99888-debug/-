@@ -72,6 +72,7 @@ public sealed partial class Shift
     void Hud()
     {
         if(me.panel!=Contract.PanelKind.None&&!me.Dead){PanelHud();return;}
+        if(game.Airborne){CabinHud();return;}
         if(Input.GetKey(KeyCode.J)){Notes();return;}
         if(Input.GetKey(KeyCode.M)){Journal();return;}
         float mx=W/2,my=H/2;
@@ -124,9 +125,9 @@ public sealed partial class Shift
         PackIndicators();
         int post=District.Site(me.p,50);
         if(me.signal>0||depart||me.Near(Contract.Dock,30)&&me.cargo>0){
-            bool exit=depart&&game.CanBoard;
-            V target=exit?Contract.Pier:Contract.Dock;
-            if(!me.Near(target,4))TagAt(target+up*2.7f,(exit?"ТРАП   ":"БАЗА   ")+Mathf.RoundToInt(Contract.Flat(me.p-target))+" м",Gold,153,true);
+            bool exit=depart&&(game.Portage(local)||me.haul>0||game.GroundValue==0);
+            V target=exit?Contract.Pier:depart||me.cargo>0?Contract.Shed:Contract.Dock;
+            if(!me.Near(target,4))TagAt(target+up*2.7f,(exit?"ТРАП   ":target==Contract.Shed?"НАВЕС   ":"БАЗА   ")+Mathf.RoundToInt(Contract.Flat(me.p-target))+" м",Gold,153,true);
         }
         var parcel=game.freight;
         bool carrying=parcel.Holds(local);
@@ -138,7 +139,7 @@ public sealed partial class Shift
             if(camp&&!depart&&game.time<54){
                 float xr=W-322;
                 RectFill(xr,123,300,59,Panel,7);
-                Label(xr+15,124,270,29,"ГРУЗ 17    /    "+parcel.Price+" кр. в квоту",16,Coral);
+                Label(xr+15,124,270,29,"ГРУЗ 17    /    "+parcel.Price+" кр. за ящик",16,Coral);
                 Label(xr+15,150,270,28,"TAB   "+parcel.Sector+"     Z   сигнал",15,Snow);
             }
         }
@@ -151,10 +152,10 @@ public sealed partial class Shift
             float right=W-322;
             if(here||camp||depart||game.day==1&&game.time<32||game.restWindow>0){
                 RectFill(right,20,300,here||camp?97:67,Panel,7);
-                Label(right+15,22,270,31,here?District.Names[post]:"Квота "+game.cycle+"    "+game.paid+" / "+game.target,18,Snow);
+                Label(right+15,22,270,31,here?District.Names[post]:(depart?"Трюм   "+game.boardValue:"Собрано   "+game.Packed)+" / "+game.target,18,Snow);
                 Label(right+15,51,270,30,here?game.stations[post]==2?"Линия запущена":Contract.Jobs[post,game.stations[post]]:
-                    depart?game.CanBoard?"Квота принята     TAB   Рейс 17":"Не хватает "+game.Shortfall+" кр.    TAB":"Смена "+game.day+" из 3      Касса "+game.cash+" кр.",16,Gold);
-                if(camp&&!here)Label(right+15,80,270,28,game.restWindow>0?"Сумерки   "+game.RestVotes+"/"+game.Alive+"     TAB  Рейс 17":game.day==1&&game.time<22&&me.cargo==0&&game.paid==0?
+                    depart?"Навес  "+game.GroundValue+"    Несут  "+game.MovingValue:"Смена "+game.day+" из 3      Касса "+game.cash+" кр.",16,Gold);
+                if(camp&&!here)Label(right+15,80,270,28,depart?"На борту   "+game.Aboard+" / "+game.Alive+"     TAB   Вылет":game.restWindow>0?"Сумерки   "+game.RestVotes+"/"+game.Alive+"     TAB  Рейс 17":game.day==1&&game.time<22&&me.cargo==0&&game.paid==0?
                     "Первая смола    /    за северными воротами":"B   Верстак       TAB   Планшет",16,Dim);
                 if(here){
                     int jobId=game.Extra(post,me);
@@ -184,9 +185,10 @@ public sealed partial class Shift
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
         int bagIndex=game.FindPack(me);
         if(me.Dead){if(quiet)RescuePanel(mx,my);}
+        else if(PortHint(ref hint,ref extra)){}
         else if(carrying){
             if(game.InReceiving&&parcel.lead==local){
-                hint="E   Сдать за "+parcel.Price+" кр.    /    R   Сорвать пломбу";
+                hint="E   На склад   "+parcel.Price+" кр.    /    R   Сорвать пломбу";
                 extra="Внутри 5 досок, 3 детали, 2 бинта и вспышки";
             }else if(game.InReceiving){
                 hint="Груз в лагере    /    Решает "+game.crew[parcel.lead].name;
@@ -214,13 +216,8 @@ public sealed partial class Shift
         }
         else if(game.NearCache(me))hint="E     Забрать груз из тайника";
         else if(game.PanelAt(me)==Contract.PanelKind.Pressure)hint="E     Подключиться к капсуле";
-        else if(game.AtCounter(me)){
-            int offerIndex=Structures.DisplayOffer(eye.transform.position,eye.transform.forward);
-            hint=offerIndex<0?"E     Мира    /    Открыть витрину":
-                "E    Осмотреть    "+Contract.Goods[offerIndex].name+"    "+Contract.Goods[offerIndex].cost+" кр.";
-        }
-        else if(game.OnDeck(me))hint="Мира    /    Подойдите к прилавку";
-        else if(game.AtFlight(me)){hint="E     Голосование за рейс";extra="За снаряжением — вверх по трапу к Мире";}
+        else if(game.OnDeck(me)){hint="E     Мира   /   Проверить ведомость";extra="На борту "+game.Aboard+" / "+game.Alive;}
+        else if(game.AtFlight(me)){hint="E     Ведомость рейса";extra="Груз несите по трапу до жёлтой площадки";}
         else if(inReach){
             hint=parcel.lead<0?"Красный ящик   /   "+parcel.Price+" кр.":"Помочь нести   /   "+game.crew[parcel.lead].name;
             extra=parcel.lead<0?"Удерживайте E     Вдвоём быстрее":"Встаньте рядом и удерживайте E";

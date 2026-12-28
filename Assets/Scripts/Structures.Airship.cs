@@ -93,14 +93,22 @@ public static partial class Structures
     static void Hold(Transform parent)
     {
         var g=new Geo();
-        B(g,0,2.879f,-.55f,8.212f,.649f,9.5f,Iron);
-        B(g,0,7.762f,-.55f,8.615f,.743f,9.739f,Tin[3]);
-        B(g,0,5.238f,-5.161f,7.909f,4.344f,.352f,"54424b");
-        B(g,0,5.36f,-4.963f,5.5f,3.469f,.058f,"493743");
-        Pine(g,V(0,5.438f,-4.915f),-X,2.856f,"c69e7b");
+        B(g,0,2.879f,-.55f-Contract.Cabin/2,8.212f,.649f,9.5f+Contract.Cabin,Iron);
+        B(g,0,7.762f,-.55f-Contract.Cabin/2,8.615f,.743f,9.739f+Contract.Cabin,Tin[3]);
+        B(g,0,5.238f,-5.161f-Contract.Cabin,7.909f,4.344f,.352f,"54424b");
+        B(g,0,5.36f,-4.963f-Contract.Cabin,5.5f,3.469f,.058f,"493743");
+        Pine(g,V(0,5.438f,-4.915f-Contract.Cabin),-X,2.856f,"c69e7b");
         for(int i=-1;i<=1;i+=2)
         {
             HullWall(g,i);
+            B(g,i*3.707f,5.25f,-7.97f,1.12f,4.52f,5.74f,Tin[0]);
+            for(int cell=0;cell<4;cell++){
+                float bay=-5.904f-1.339f*cell;
+                B(g,i*4.33f,5.31f,bay,.23f,4.372f,1.282f,Tin[cell]);
+                B(g,i*4.473f,4.34f,bay,.08f,.361f,1.281f,Red);
+                B(g,i*4.456f,5.7f,bay,.143f,.88f,.87f,Tire);
+                B(g,i*4.53f,5.7f,bay,.045f,.61f,.62f,Glass);
+            }
             B(g,3.816f*i,5.26f,4.315f,1.171f,4.971f,.284f,Iron);
             B(g,3.821f*i,5.284f,4.501f,.755f,4.318f,.131f,"93817e");
             B(g,3.609f*i,5.224f,4.573f,.206f,4.313f,.086f,Gold);
@@ -115,7 +123,7 @@ public static partial class Structures
                 B(g,i*4.538f,4.368f,2.739f-j*3.276f,.102f,.374f,3.127f,Red);
             }
         }
-        for(int j=0;j<6;j++)
+        for(int j=0;j<9;j++)
         {
             float z=4.134f-1.715f*j;
             B(g,0,7.238f,z,6.957f,.323f,.335f,Iron);
@@ -137,11 +145,11 @@ public static partial class Structures
         for(int j=-2;j<=2;j++)
             B(g,j*1.375f,7.726f,4.688f,.936f,.186f,.078f,Glass);
         var t=Place(g,parent,"Трюм",Vector3.zero);
-        Solid(t,V(0,2.879f,-.55f),V(8.212f,.649f,9.5f),"metal");
-        Solid(t,V(0,5.238f,-5.161f),V(7.909f,4.344f,.352f));
+        Solid(t,V(0,2.879f,-.55f-Contract.Cabin/2),V(8.212f,.649f,9.5f+Contract.Cabin),"metal");
+        Solid(t,V(0,5.238f,-5.161f-Contract.Cabin),V(7.909f,4.344f,.352f));
         for(int i=-1;i<=1;i+=2)
         {
-            Solid(t,V(i*3.78f,5.238f,-.55f),V(1.32f,4.56f,9.674f));
+            Solid(t,V(i*3.78f,5.238f,-.55f-Contract.Cabin/2),V(1.32f,4.56f,9.674f+Contract.Cabin));
         }
         Chandlery(t);
     }

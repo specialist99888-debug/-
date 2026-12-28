@@ -70,29 +70,43 @@ public static class TabletTests {
         Open(0);Require(Click(380,440)==Op.None,"outside");c.Do(0,Op.Deposit);
         Require(c.paid==0&&p.haul==620,"host rejects outside settlement");
         Move(0,Contract.Spawn(0));Frame(0);
-        Require(Click(379,437)==Op.Pay500&&c.paid==500&&p.haul==0&&c.cash==210&&c.receipts==120,"pay 500");
-        Require(Click(145,453)==Op.Pay100&&c.paid==600&&c.cash==110&&c.receipts==20,"pay 100");
+        Require(Click(379,437)==Op.None&&c.paid==0&&p.haul==620&&c.cash==90,"tablet is read-only");
+        Move(0,Contract.Shed+V.right*1.72f);p.yaw=-90;c.Do(0,Op.Use);Frame();
+        Require(c.GroundValue==620&&c.boardValue==0&&p.haul==0,"stored on ground");
         Require(c.CanClaim,"assignment");
         Click(237,587);Require(Click(244,405)==Op.Claim&&c.orders==1&&c.meds==1,"claim");
         c.Do(0,Op.Claim);Require(c.orders==1&&c.meds==1,"claim once");Close();
         c.cash=9000;c.Do(0,Op.Trapper);Require(!p.frame,"no sales from absent ship");
-        c.day=3;c.time=Contract.Length-.01f;c.paid=c.target;
+        Move(0,Contract.Spawn(0));c.day=3;c.time=Contract.Length-.01f;
         c.stations[0]=c.stations[1]=c.stations[2]=2;
         TimeSteps(1);Frame();Require(!c.Landed,"in flight");
         TimeSteps(132);Frame();Physics.SyncTransforms();
-        Require(c.Landed&&c.serviceBonus==330&&c.cash==9330,"first stopover and premium");
+        Require(c.Landed&&c.serviceBonus==0&&c.cash==9000,"no premium before flight");
         c.Do(0,Op.Use);Require(c.state==Contract.Result.Evacuation,"no accidental boarding");
         c.InputFor(0,0,1,180,0,false,0,Op.None);
-        for(int i=0;i<110&&p.p.z> -25.09f;i++)TimeSteps(1);
+        for(int i=0;i<175&&p.p.z> -25.09f-Contract.Cabin;i++)TimeSteps(1);
         c.InputFor(0,0,0,180,0,false,0,Op.None);TimeSteps(4);
-        Require(c.AtCounter(p)&&p.p.y>=3.19f&&p.p.z< -24.9f,"walk ramp and enter hold");
+        Require(c.AtCounter(p)&&p.p.y>=3.19f&&p.p.z< -24.9f-Contract.Cabin,"walk ramp and enter hold");
         Require(PineAudio.Ground(p.p)=="metal","metal deck");
         Require(shift.transform.Find("Участок 17")!=null,"scene");
+        Wire(1,Op.Renew);Wire(2,Op.Renew);
+        Require(c.state==Contract.Result.Evacuation&&!c.Signed,"remote majority needs signature");Replica();
+        for(int i=0;i<3;i++)Move(i,Contract.DeckSeat(i));
+        p.haul=c.target;p.cargo=1;p.load[1]=1;c.Do(0,Op.Use);
+        Open(5);Require(Click(271,458)==Op.None,"early departure confirmation");
+        Require(Click(271,458)==Op.Launch&&c.Landed,"first departure vote");
+        Wire(1,Op.Launch);Require(c.Transit&&c.cash==9000,"no invoice at takeoff");
+        TimeSteps(126);Frame();
+        Require(c.Assessing&&c.serviceBonus==330&&c.cash==9330,"first invoice and premium");
+        Wire(1,Op.Renew);Open(5);Require(Click(393,455)==Op.None,"confirmation needed");
+        Require(Click(408,452)==Op.Renew,"second click");
+        Require(c.cycle==2&&c.Planning&&c.day==1&&c.paid==0&&c.Completed==0&&c.state==Contract.Result.Live,"three days renewed");
+        Move(0,new V(0,3.257f+Contract.Cruise,-24.76f-Contract.Cabin));
         Open(1,3);
-        var from=new V(0,4.872f,-24.76f);
+        var from=new V(0,4.872f,-24.76f-Contract.Cabin);
         for(int i=0;i<6;i++){
             float x=(i<3?-1.799f:1.799f)+(i%3-1)*.52f;
-            foreach(var centre in new[]{new V(x,4.303f,-26.08f),new V(x,4.48f,-26.445f)}){
+            foreach(var centre in new[]{new V(x,4.303f,-26.08f-Contract.Cabin),new V(x,4.48f,-26.445f-Contract.Cabin)}){
                 int pick=Structures.DisplayOffer(from,(centre-from).normalized);
                 Require(pick>=15&&Contract.Goods[pick].sku==Structures.DisplayItem(i),"showcase "+i+" "+pick);
                 Ask("Focus",pick);Frame(0);
@@ -109,22 +123,20 @@ public static class TabletTests {
             if(row.sku!=Op.Trapper)before-=row.cost;
         }
         Require(before==c.cash&&p.scanner&&p.lens&&p.beacons==2&&p.bits&&p.armor==5&&p.insured&&p.dynamo&&c.meds==4,"Mira stock");
-        Wire(1,Op.Trapper);Require(!c.crew[1].frame,"remote order at camp denied");
-        Wire(1,Op.Renew);Wire(2,Op.Renew);
-        Require(c.state==Contract.Result.Evacuation&&!c.Signed,"remote majority needs signature");Replica();
-        Open(5);Require(Click(393,455)==Op.None,"confirmation needed");
-        Require(Click(408,452)==Op.Renew,"second click");
-        Require(c.cycle==2&&c.day==1&&c.paid==0&&c.Completed==0&&c.state==Contract.Result.Live,"three days renewed");
+        Wire(1,Op.Trapper);Require(!c.crew[1].frame,"remote order at cargo platform denied");
         Require(c.target>3200&&c.cash==before&&p.frame&&p.armor==5&&p.banks==0&&c.meds==4,"higher target and retention");
+        Open(5);Require(Click(221,485)==Op.Launch&&c.Planning,"departure vote");
+        Wire(1,Op.Launch);TimeSteps(126);
         Require(c.crew[1].p==Contract.Spawn(1)&&p.p==Contract.Spawn(0),"back at base");
         Replica();Close();
         for(int k=0;k<3;k++){
-            c.paid=c.target;c.time=Contract.Length-.02f;TimeSteps(1);
+            c.time=Contract.Length-.02f;TimeSteps(1);
             Require(c.ShiftNumber==Math.Min(6,5+k),"consecutive shifts");
         }
         Require(c.state==Contract.Result.Evacuation,"second landing after night six");
         c.stations[0]=c.stations[1]=c.stations[2]=2;
-        TimeSteps(130);Frame();Move(0,Contract.Pier);
+        TimeSteps(130);Frame();for(int i=0;i<3;i++)Move(i,Contract.DeckSeat(i));
+        p.haul=c.target;p.cargo=1;p.load[0]=1;c.Do(0,Op.Use);c.time=Contract.Boarding-.01f;TimeSteps(127);
         Require(c.serviceBonus==395,"higher premium");
         c.Do(0,Op.Evacuate);Wire(1,Op.Renew);Require(c.live,"split vote");Wire(2,Op.Evacuate);
         Require(c.state==Contract.Result.Escaped,"majority boards");

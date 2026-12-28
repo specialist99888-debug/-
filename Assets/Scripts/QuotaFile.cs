@@ -137,6 +137,7 @@ public sealed partial class Shift
     bool resumeCrew;
     void OpenSlots(){
         if(Application.isBatchMode)return;
+        ReadRouteBook();
         soloSlot=new QuotaFile(Application.persistentDataPath,false);
         crewSlot=new QuotaFile(Application.persistentDataPath,true);
     }

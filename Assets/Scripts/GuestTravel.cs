@@ -33,7 +33,7 @@ public sealed class GuestTravel
     }
     public V Position(Contract game,int slot,CharacterController body,uint frame,float now){
         var p=game.crew[slot];
-        if(!game.live||game.gathering||p.Dead||p.panel!=Contract.PanelKind.None||game.Knocked(slot)||game.Dragged(slot)||game.freight.Holds(slot)){
+        if(!game.live||game.gathering||p.Dead||p.panel!=Contract.PanelKind.None||game.Knocked(slot)||game.Dragged(slot)||game.Portage(slot)||game.Airborne){
             if(body.enabled)body.enabled=false;
             // While another simulation drives this body, keep the last button
             // state for rate limiting, but discard all movement for replay.

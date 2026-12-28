@@ -117,7 +117,7 @@ internal sealed partial class TabletScreen
         refreshAt=0;
         if(code>=Submit){
             var op=(Op)(code-Submit);
-            if((op==Op.Renew||op==Op.Evacuate||op==Op.RestAtCamp&&!c.RestReady(slot))&&(confirm!=op||Time.unscaledTime>confirmUntil)){
+            if((op==Op.Renew||op==Op.Evacuate||op==Op.Launch&&c.Landed||op==Op.RestAtCamp&&!c.RestReady(slot))&&(confirm!=op||Time.unscaledTime>confirmUntil)){
                 confirm=op;confirmUntil=Time.unscaledTime+3;return Op.None;
             }
             confirm=Op.None;return op;
@@ -145,7 +145,7 @@ internal sealed partial class TabletScreen
         for(int i=0;i<13;i++)ink.Tree(43+i*37,659,91+(i*53%119),C(0x202827));
         for(int i=0;i<5;i++)ink.Tree(44+i*111,658,87+(i*83%127),C(0x1e2524));
         ink.Quad(new(6,98),new(297,3),new(468,3),new(2,168),new Color32(255,235,195,9));
-        string title=page==Page.Flight?"РЕЙС  17":page==Page.Shop&&shelf>=3?"БОРТ  17":"СМЕНА "+c.ShiftNumber.ToString("00");
+        string title=page==Page.Flight?c.Assessing?"ИТОГИ":c.Planning?"МАРШРУТ":"РЕЙС  17":page==Page.Shop&&shelf>=3?"БОРТ  17":"СМЕНА "+c.ShiftNumber.ToString("00");
         Label(27,5,334,84,title,62,Cream,0,true);
         ink.Tree(388,79,43,Beige);ink.Tree(418,81,65,Cream);ink.Tree(447,81,34,Beige);
         int[] h=hills;
@@ -184,9 +184,9 @@ internal sealed partial class TabletScreen
         }else if(page==Page.Debt||page==Page.Order||page==Page.Goods||page==Page.Flight){
             Chip(17,566,160,43,"ГРУЗ   "+p.cargo+" / "+p.Capacity,(int)Page.Goods,page==Page.Goods);
             Chip(185,566,160,43,c.CanClaim?"ЗАБРАТЬ ПРЕМИЮ":"ЗАКАЗ",(int)Page.Order,page==Page.Order||c.CanClaim);
-            Chip(353,566,165,43,c.Landed?"РЕЙС   "+Timer():"РЕЙС  17",(int)Page.Flight,page==Page.Flight||c.Landed);
+            Chip(353,566,165,43,c.Landed?"РЕЙС   "+Timer():c.Planning?"МАРШРУТ":c.Assessing?"ИТОГИ":"РЕЙС  17",(int)Page.Flight,page==Page.Flight||c.Landed);
         }
-        string status=notice!=""?notice:"TAB   /   Закрыть     "+(c.Landed?"До отлёта   "+Timer():c.night?"Ночь    "+Timer():"До темноты   "+Timer());
+        string status=notice!=""?notice:"TAB   /   Закрыть     "+(c.Airborne?c.AreaTitle:c.Landed?"До отлёта   "+Timer():c.night?"Ночь    "+Timer():"До темноты   "+Timer());
         ink.Tile(16,621,502,31,5,Dark);
         Label(21,621,492,30,status,16,notice!=""?Cool:Muted,1);
         ink.Finish();mapInk.Finish();

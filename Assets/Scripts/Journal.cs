@@ -103,7 +103,7 @@ public sealed partial class Shift
             RectFill(dx-10,dy-10,20,20,Ink,5);RectFill(dx-7,dy-7,14,14,Coral,3);
             RectFill(dx-1,dy-7,2,14,Ink);
             Label(x,y+608,603,32,"Сброс   /   "+parcel.Sector+"     "+parcel.Price+" кр. или припасы",17,Coral);
-        }else Label(x,y+608,603,32,parcel.status==Contract.Shipment.Credit?"Груз принят компанией":"Пломба вскрыта. Припасы на складе",17,Green);
+        }else Label(x,y+608,603,32,parcel.status==Contract.Shipment.Credit?"Ящик опечатан на складе у трапа":"Пломба вскрыта. Припасы на складе",17,Green);
         Label(x,y+642,630,30,"Б   Лагерь     Q   Пеленг базы     Z   Сбор бригады и поиск груза в 140 м",16,Dim);
         Label(x,y+671,604,24,cache?CacheReading():me.callDelay>0?"Рация   /   Повтор через "+Mathf.CeilToInt(me.callDelay)+" с":"Сигнал стоит 4% заряда. Напарники видят место вызова 8 секунд.",15,Teal);
         float right=x+632;

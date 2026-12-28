@@ -29,7 +29,7 @@ public sealed class PineAudio : IDisposable
     readonly bool[] leftSole=new bool[N];
     readonly AudioSource[] voices = new AudioSource[20];
     readonly Transform group;
-    readonly AudioSource day, nightForest, rain, engine, blade, rip, station, falls, creek, radio;
+    readonly AudioSource day, nightForest, rain, engine, blade, rip, station, falls, creek, radio, intercom;
     readonly V[] previous = new V[N];
     readonly float[] stride = new float[N], reloadAge = new float[N], cooldown = new float[N], call = new float[N];
     readonly int[] lastTask = new int[N], lastBeat = new int[N];
@@ -57,6 +57,7 @@ public sealed class PineAudio : IDisposable
             takes.bank.Add(clip);
         }
         for (int i=0;i<voices.Length;i++) voices[i]=Source("Emitter "+i);
+        intercom=Source("Мира    Бортовая связь");intercom.priority=32;intercom.volume=.84f;
         day=Loop("day"); nightForest=Loop("night"); rain=Loop("rain");
         V saw = District.Sites[0]+new V(-6,1.7f,1.6f);
         engine=Loop("engine",23,Contract.Engine+V.up*.8f);
@@ -178,9 +179,21 @@ public sealed class PineAudio : IDisposable
 
     public void At(string id,V position,float volume=1f) => Emit(id,position,volume);
 
+    public void HushPilot(){if(intercom&&!Silent)intercom.Stop();}
+    void Pilot(string id){
+        if(Silent)return;
+        var line=Next(id);
+        if(!line)return;
+        if(intercom.isPlaying){
+            if(id=="miraBox"||intercom.clip==line)return;
+            if(id=="miraDone"&&intercom.clip.name.StartsWith("mira10"))return;
+        }
+        intercom.Stop();intercom.clip=line;intercom.Play();
+    }
     public bool Echoing;
     public void Play(string id)
     {
+        if(id.StartsWith("mira",StringComparison.Ordinal)){Pilot(id);return;}
         if(id=="lure"&&Echoing)return;
         if((id=="notice"||id=="maul")&&world!=null&&world.BearVisible){
             urgency=id=="maul"?2.45f:1.55f;
@@ -400,6 +413,8 @@ public sealed class PineAudio : IDisposable
         }
         // Leave space for the attack cue. Never try to mask a nearby saw or a running motor.
         float bed=(listener==null ? .51f : 1)*(1-.83f*pressure);
+        if(world!=null&&world.Airborne)bed*=.19f;
+        if(!Silent&&intercom.isPlaying)bed*=.53f;
         Fade(day,.121f*(1-night)*bed*(1-.64f*wetness),dt,.16f);
         Fade(nightForest,.094f*night*bed*(1-.54f*wetness),dt,.16f);
         Fade(rain,.14f*wetness*bed,dt,.13f);
@@ -411,7 +426,7 @@ public sealed class PineAudio : IDisposable
         Machine(creek,.157f,dt);
         Machine(station,world!=null && world.stations[4]==2 ? .154f : 0,dt);
         Machine(radio,world!=null && world.stations[3]==2 ? .091f : 0,dt);
-        if (listener==null || pressure>.38f) return;
+        if (listener==null || world.Airborne || pressure>.38f) return;
         if (night>.53f && (owl-=dt)<=0) {
             At("owl",listener.p+new V(Vary(-21,21),8,Vary(-18,18)));
             owl=Vary(23,51);

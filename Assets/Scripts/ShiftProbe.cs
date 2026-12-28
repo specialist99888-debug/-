@@ -87,7 +87,7 @@ public sealed partial class Shift
                 probeRole=="extra"&&error.Contains("уже заполнена");
             ProbeEnd(rejected,error);return;
         }
-        if(now-probeStart>(probeOnline?90:45)){
+        if(now-probeStart>(probeOnline?100:75)){
             ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails} haul={haulStage} lead={game?.freight.lead} pair={sawPair} point={game?.freight.centre}");return;
         }
         if(!net.Ready||!net.RelayReady)return;
@@ -205,6 +205,7 @@ public sealed partial class Shift
         }
     }
     void ProbeHaul(){
+        if(watchingInvoice){ProbeInvoice();return;}
         var m=game.freight;
         if(m.centre.z>24)return;
         sawPair|=m.lead==1&&m.mate==0;
@@ -225,19 +226,90 @@ public sealed partial class Shift
             }
             return;
         }
-        if(!sawCall||!sawPair||game.paid!=320||m.status!=Contract.Shipment.Credit){
-            ProbeEnd(false,$"freight mismatch pair={sawPair} beacon={sawCall} paid={game.paid}");return;
+        if(!sawCall||!sawPair||game.GroundValue!=320||game.paid!=0||m.status!=Contract.Shipment.Credit){
+            ProbeEnd(false,$"freight mismatch pair={sawPair} beacon={sawCall} stored={game.GroundValue}");return;
         }
         string flag=ProbePath(probeRole+".delivered");
         if(!File.Exists(flag))File.WriteAllText(flag,"ok");
         if(Directory.GetFiles(probeDir,"*.delivered").Length!=probeCount)return;
-        if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<probeCount-1)return;
-        ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} blockedUpdates={blockedTicks} {voice.ProbeDetails} ping={net.Ping}ms guest1={net.GuestPing(1)}ms tandem={sawPair} beacon={sawCall} paid={game.paid}");
+        ProbeInvoice();
+    }
+    bool watchingInvoice,rackSent,scaleSent,departureSent,renewSent;
+    void ProbeInvoice(){
+        void Stamp(string key){
+            var file=ProbePath(probeRole+"."+key);if(!File.Exists(file))File.WriteAllText(file,"ok");
+        }
+        bool Every(string key)=>Directory.GetFiles(probeDir,"*."+key).Length==probeCount;
+        if(!watchingInvoice){
+            watchingInvoice=true;
+            if(!client){
+                game.day=3;game.time=Contract.Length-.01f;
+                game.crew[0].move=game.crew[1].move=0;sendAt=0;
+            }
+        }
+        if(game.cycle==2&&game.Planning){
+            if(game.GroundValue!=0||game.boardValue!=0||game.Aboard!=probeCount||
+               !game.crew[1].shellGun||game.target!=game.Quota(2)||!game.ReadNote(3)){
+                ProbeEnd(false,"incorrect new contract");return;
+            }
+            Stamp("renewed");if(!Every("renewed"))return;
+            if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<probeCount-1)return;
+            ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} blockedUpdates={blockedTicks} {voice.ProbeDetails} ping={net.Ping}ms guest1={net.GuestPing(1)}ms tandem={sawPair} beacon={sawCall} stored=320 delivered=true quota2={game.target}");
+            return;
+        }
+        if(!game.live){ProbeEnd(false,"invoice failed "+game.state);return;}
+        void Act(Op op,float heading=180){
+            if(client)net.Send(0,Contract.Command(0,0,heading,15,false,-1,op));
+            else game.InputFor(0,0,0,heading,15,false,-1,op);
+        }
+        if(game.Assessing){
+            if(game.passengers!=probeCount||game.serviceBonus!=game.SigningBonus||game.boardCount!=2||game.boardValue!=game.target){
+                ProbeEnd(false,"incorrect flight bill");return;
+            }
+            Stamp("invoice");if(!Every("invoice"))return;
+            if(!renewSent){renewSent=true;Act(Op.Renew);}
+            return;
+        }
+        if(!game.Landed)return;
+        void Position(int i,Vector3 pt,float yaw){
+            var p=game.crew[i];bodies[i].enabled=false;
+            p.p=pt;p.move=p.strafe=p.fall=p.speed=0;p.yaw=yaw;p.pitch=15;
+            bodies[i].transform.position=pt;bodies[i].enabled=true;
+        }
+        if(!client&&!rackSent){
+            rackSent=true;
+            ship.localPosition=Vector3.zero;Active(ship,true);Active(holdDoor,false);Active(shipRamp,true);
+            game.looted|=8;
+            for(int j=0;j<probeCount;j++)Position(j,Contract.DeckSeat(j),180);
+            Position(1,Contract.Shed+new Vector3(1.86f,.08f,0),-90);
+            Physics.SyncTransforms();
+            var leader=game.crew[0];leader.cargo=1;leader.load[2]=1;leader.haul=game.target-320;
+            Act(Op.Use);sendAt=0;return;
+        }
+        if(local==1&&!rackSent&&Contract.AtShed(me)){
+            rackSent=true;Act(Op.Use,-90);return;
+        }
+        if(game.MovingValue==320){
+            Stamp("carried");
+            if(!client&&!scaleSent&&Every("carried")){
+                scaleSent=true;Position(1,Contract.DeckSeat(1),180);Physics.SyncTransforms();
+                sendAt=0;
+            }
+            if(local==1&&!scaleSent&&game.CanStow(1)){
+                scaleSent=true;Act(Op.Use);Act(Op.Use);
+            }
+            return;
+        }
+        if(!game.CanBoard||!game.Signed)return;
+        if(game.boardCount!=2||game.GroundValue!=0||game.boardValue!=game.target){ProbeEnd(false,"duplicate delivery");return;}
+        Stamp("weighted");if(!Every("weighted"))return;
+        if(!departureSent){departureSent=true;Act(Op.Launch);}
     }
 }
 public sealed partial class Contract
 {
     internal void ProbeMimic(){
+        if(Airborne||state!=Result.Live)return;
         var h=horrors[0];
         h.pos=new Vector3(3,0,9);h.species=Species.Mimic;h.hp=92;h.Set(Hunt.Listen,6);h.focus=0;
     }

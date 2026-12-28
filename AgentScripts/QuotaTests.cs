@@ -27,13 +27,15 @@ public static class QuotaTests
             p.coils=9;p.weapon=p.tool=2;p.load[0]=3;p.timber=3;p.cargo=4;p.tar=1;p.haul=325;p.oddments=1;
             p.acceptedInput=144;p.callDelay=19;
             void Renew(){
-                c.state=Contract.Result.Evacuation;c.time=Contract.Boarding-.01f;c.day=3;c.paid=c.target;
-                c.Step(.04f);
+                c.state=Contract.Result.Evacuation;c.time=Contract.Boarding-.01f;c.day=3;p.p=Contract.DeckSeat(0);
+                c.paid=c.boardValue=c.target;
+                for(int j=0;j<127;j++)c.Step(.04f);
+                Require(c.Assessing&&c.live,"invoice");c.Do(0,Contract.ActionId.Renew);
             }
             Renew();
-            Require(solo.Tier==2&&host.Tier==0,"auto renewal save");
+            Require(solo.Tier==2&&host.Tier==0,"agreed renewal save");
             int cash=c.cash;var anomaly=c.Anomaly;
-            c.Step(.05f);
+            c.Do(0,Contract.ActionId.Launch);for(int j=0;j<103;j++)c.Step(.05f);
             bool refused=false;
             try{solo.Store(c);}catch(InvalidOperationException){refused=true;}
             Require(refused,"prevent midshift saves");
@@ -41,11 +43,11 @@ public static class QuotaTests
             Set("soloSlot",solo);shift.StartContract(0,true);
             c=shift.game;p=c.crew[0];
             Require(c.cycle==2&&c.ShiftNumber==4&&c.target==2460&&c.day==1&&c.paid==0&&c.time==0,"quota progression");
-            Require(c.cash==cash&&c.receipts==422&&c.fuel==88&&c.boards==81&&c.steel==43&&c.meds==23&&c.previousKills==12,"ledger recovery");
-            Require(c.gates[0]==3&&c.traps[2]&&c.flood&&c.boosted&&c.rig,"camp recovery");
+            Require(c.cash==cash&&c.receipts==0&&c.fuel==88&&c.boards==81&&c.steel==43&&c.meds==23&&c.previousKills==12,"ledger recovery");
+            Require(c.gates[0]==0&&!c.traps[2]&&c.flood&&c.boosted&&c.rig,"camp recovery");
             Require(c.Anomaly==anomaly&&p.p==Contract.Spawn(0)&&p.callDelay==0&&p.acceptedInput==0,"same field no transient inputs");
             Require(p.tube==5&&p.ammo==31&&p.flashes==11&&p.tool==2&&p.shellGun&&p.pack&&p.insured&&p.frame&&p.baton&&p.coils==9,"loadout");
-            Require(p.cargo==4&&p.tar==1&&p.haul==325&&p.oddments==1&&p.timber==3&&p.load[0]==3,"secured cargo");
+            Require(p.cargo==0&&p.tar==0&&p.haul==0&&p.oddments==0&&p.timber==0&&p.load[0]==0,"missing cargo is forfeited");
             Renew();Require(new QuotaFile(folder,false).Tier==3,"atomic replacement");
             for(int i=1;i<6;i++){c.Add(i,"Смена"+i);c.crew[i].banks=(i%4);c.crew[i].ammo=20+i;}
             host.Store(c);host=new QuotaFile(folder,true);

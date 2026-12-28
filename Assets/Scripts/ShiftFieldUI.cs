@@ -3,7 +3,25 @@ using Op=Contract.ActionId;
 
 public sealed partial class Shift
 {
+    void CabinWorkshop(){
+        float x=(W-726)*.5f,y=(H-582)*.5f;
+        Shade(x,y,726,582);x+=40;
+        Label(x,y+24,644,57,"БОРТОВОЙ ВЕРСТАК",37,Snow,0,true);
+        Label(x,y+84,644,38,"Доски   "+game.boards+"       Детали   "+game.steel+"       Касса   "+game.cash+" кр.",21,Gold);
+        Label(x,y+122,664,40,"Здесь готовимся к высадке. Укрепления ставим в лагере.",18,Dim);
+        void Row(int index,Op op,string text,string price,bool ready){
+            if(Btn(x,y+181+index*59,646,51,text,false,price,ready))Submit(op);
+        }
+        Row(0,Op.Stock,"3 доски и деталь","85 кр.",game.cash>=85);
+        Row(1,Op.Shells,"Снарядить патроны",me.shellGun||me.longGun?"1 дет.":"Нет оружия",game.steel>=1&&Contract.CanCraftAmmo(me));
+        Row(2,Op.FlarePack,"3 вспышки",Contract.FlashRoom(me)<3?"Нет места":"1 доска + 1 дет.",game.steel>0&&game.boards>0&&Contract.FlashRoom(me)>=3);
+        Row(3,Op.Battery,"Резервная батарея",game.cell?"Готово":"1 дет. + 55 кр.",!game.cell&&game.steel>0&&game.cash>=55);
+        Row(4,Op.Rig,"Дуговая лампа",game.rig?"Готово":"2 доски + 2 дет. + 70 кр.",!game.rig&&game.steel>=2&&game.boards>=2&&game.cash>=70);
+        if(notice>0)Label(x,y+499,390,44,toast,18,Teal);
+        if(Btn(x+425,y+493,221,53,"Закрыть",true,"B"))Show(ScreenMode.Play);
+    }
     void Workshop(){
+        if(game.Airborne){CabinWorkshop();return;}
         float x=(W-1030)*.5f,y=(H-810)*.5f;
         Shade(x,y,1030,810);x+=40;
         Label(x,y+21,540,60,"ВЕРСТАК",43,Snow,0,true);
@@ -48,7 +66,7 @@ public sealed partial class Shift
         Label(x,y+24,1000,59,"РАДИОЖУРНАЛ   /   17",39,Snow,0,true);
         Label(x,y+90,495,30,"ЗАПИСИ ПРОШЛОЙ СМЕНЫ",17,Gold);
         int row=0;
-        for(int i=0;i<16;i++)if(game.Opened(i)){
+        for(int i=0;i<16;i++)if(game.ReadNote(i)){
             Label(x,y+126+row*32,493,29,(i+1).ToString("00")+"    "+Contract.logs[i],16,Snow);row++;
         }
         if(row==0)Label(x,y+129,490,50,"Ищите ящики с жёлтыми лампами у стоянок.",17,Dim);

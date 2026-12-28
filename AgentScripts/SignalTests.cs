@@ -120,7 +120,7 @@ public static class SignalTests
 
         Tick(29);c.cash=1000;
         Put(0,Contract.Spawn(0));Put(1,Contract.Spawn(1));
-        Do(Op.Deposit);Verify(c.paid==390&&p.oddments==0&&p.cargo==0&&p.tar==0,$"anomaly loot is cargo hp {p.hp} knocked {c.Knocked(0)} amount {c.paid} cargo {p.cargo} value {p.haul}");
+        Put(0,Contract.Shed+V.right*1.63f);p.yaw=-90;Do(Op.Use);Verify(c.paid==0&&c.GroundValue==390&&p.oddments==0&&p.cargo==0&&p.tar==0,$"anomaly loot is cargo hp {p.hp} knocked {c.Knocked(0)} amount {c.paid} cargo {p.cargo} value {p.haul}");
         Send(Op.Attack,Contract.Launcher);Verify(q.tool!=Contract.Launcher&&c.stars[1]==null,"not issued");
         int oldCash=c.cash;
         Send(Op.FlareGun);Send(Op.Baton);Send(Op.PowerBank);

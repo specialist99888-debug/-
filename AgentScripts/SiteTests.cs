@@ -196,15 +196,15 @@ public static class SiteTests
                 Check(game.Completed==site+1,"completed count");
                 for(int j=0;j<3;j++)Loot(j);
                 Check(worker.cargo==3,"expected three deposits");
-                Walk(Contract.Dock-V.forward*1.5f);
-                int total=game.cash+worker.haul;
-                game.Do(0,Op.Sell);
-                Check(worker.cargo==0&&game.cash==total,"sale mismatch");
-                Check(!game.CanBoard,"unpaid extraction");
+                Walk(Contract.Shed+V.right*1.73f);worker.yaw=-90;
+                int total=game.GroundValue+worker.haul;
+                game.Do(0,Op.Use);
+                Check(worker.cargo==0&&game.GroundValue==total,"shelf mismatch");
+                Check(!game.CanBoard,"no early extraction");
             }
-            Check(game.cash>=game.target,"insufficient earnings for debt");
+            Check(game.GroundValue>0&&game.cash==1290,"separate stock and equipment fund");
             game.Do(0,Op.Deposit);
-            Check(game.CanBoard,"settled extraction");
+            Check(!game.CanBoard&&game.paid==0,"settlement requires the scale");
             return $"PASS {checks} checks. 6 connected sites, 12 panels, 18 deposits, hold interruption, bonuses and settlement.";
         }
     }

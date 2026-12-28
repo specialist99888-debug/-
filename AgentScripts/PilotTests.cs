@@ -33,7 +33,7 @@ public static class PilotTests {
             float elbow=10,min=10,max=0,deck=100,side=1000,board=100,far=100;
             V point=default;
             for(int j=0;j<20;j++){
-                var eye=new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f);
+                var eye=new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f-Contract.Cabin);
                 pose.Invoke(pilot,new object[]{j*.27f,.09f,eye,j%7<4});
                 var m=f.transform.localToWorldMatrix;
                 var local=head.worldToLocalMatrix;
@@ -43,10 +43,10 @@ public static class PilotTests {
                     V w=m.MultiplyPoint3x4(v);
                     if(f.transform==hand)upper=Mathf.Max(upper,local.MultiplyPoint3x4(w).y);
                     deck=Mathf.Min(deck,w.y);
-                    if(w.z>=-26.44f&&w.z<=-26.326f&&Mathf.Abs(w.x)>.21f)elbow=Mathf.Min(elbow,w.y-4.215f);
-                    far=Mathf.Min(far,w.z+27.73f);
+                    if(w.z>=-26.44f-Contract.Cabin&&w.z<=-26.326f-Contract.Cabin&&Mathf.Abs(w.x)>.21f)elbow=Mathf.Min(elbow,w.y-4.215f);
+                    far=Mathf.Min(far,w.z+27.73f+Contract.Cabin);
                     if(w.y<4.215f)side=Mathf.Min(side,.5195f-Mathf.Abs(w.x));
-                    if(w.z>=-26.514f||Mathf.Abs(w.x)>=.5195f){
+                    if(w.z>=-26.514f-Contract.Cabin||Mathf.Abs(w.x)>=.5195f){
                         low=Mathf.Min(low,w.y-4.215f);
                         if(board>w.y-4.215f){board=w.y-4.215f;point=w;}
                     }
@@ -71,13 +71,13 @@ public static class PilotTests {
         var baked=new Mesh();
         float ground=20f,clearance=20f;
         for(int j=0;j<20;j++){
-            pose.Invoke(pilot,new object[]{j*.27f,.09f,new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f),j%7<4});
+            pose.Invoke(pilot,new object[]{j*.27f,.09f,new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f-Contract.Cabin),j%7<4});
             body.BakeMesh(baked);
             var matrix=body.transform.localToWorldMatrix;
             foreach(var v in baked.vertices){
                 V w=matrix.MultiplyPoint3x4(v);
                 ground=Mathf.Min(ground,w.y);
-                if(w.z>=-26.514f||Mathf.Abs(w.x)>=.5195f)clearance=Mathf.Min(clearance,w.y-4.215f);
+                if(w.z>=-26.514f-Contract.Cabin||Mathf.Abs(w.x)>=.5195f)clearance=Mathf.Min(clearance,w.y-4.215f);
                 n++;
             }
         }
@@ -86,7 +86,7 @@ public static class PilotTests {
         good&=ground>=3.203f&&ground<3.207f&&clearance>=-.0005f;
         foreach(float x in new[]{-1.85f,-.79f,0f,.9f,1.85f}){
             bodies[0].enabled=false;
-            p.p=new V(x,3.257f,-24.52f);p.fall=p.speed=0;bodies[0].transform.position=p.p;
+            p.p=new V(x,3.257f,-24.52f-Contract.Cabin);p.fall=p.speed=0;bodies[0].transform.position=p.p;
             bodies[0].enabled=true;Physics.SyncTransforms();
             c.InputFor(0,0,1,180,0,true,0,Contract.ActionId.None);
             float high=0,deep=0;
@@ -96,9 +96,9 @@ public static class PilotTests {
                 high=Mathf.Max(high,p.p.y);deep=Mathf.Min(deep,p.p.z);
             }
             audit.AppendLine($"jump peak {high:F2} deepest {deep:F2}");
-            good&=high>3.64f&&deep>=-25.83f;
+            good&=high>3.64f&&deep>=-25.83f-Contract.Cabin;
             audit.AppendLine("approach "+p.p);
-            good&=p.p.z>=-25.82f&&p.p.z< -25.23f&&p.p.y<3.41f&&c.AtCounter(p);
+            good&=p.p.z>=-25.82f-Contract.Cabin&&p.p.z< -25.23f-Contract.Cabin&&p.p.y<3.41f&&c.AtCounter(p);
         }
         File.WriteAllText("Logs/PilotCheck.txt",audit.ToString());
         if(!good)throw new Exception("Crew and cabinet clearance failed. See Logs/PilotCheck.txt");

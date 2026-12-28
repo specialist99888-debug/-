@@ -39,6 +39,11 @@ public static partial class Structures
     {
         switch(c)
         {
+            case 'Ы':return "0600002020313132322303234640";
+            case 'Ь':return "060000303041414242330333";
+            case 'Й':return "0500004545401636";
+            case 'З':return "063636454544443333424241413030001333";
+            case 'Ш':return "0600004040462026";
             case 'Ц':return "06010131313631414140";
             case 'Х':return "00460640";
             case 'У':return "0623462323101000";
@@ -81,7 +86,7 @@ public static partial class Structures
         foreach(char ch in text)
         {
             string strokes=Strokes(ch);
-            for(int i=0;i<strokes.Length;i+=4)
+            for(int i=0;i+3<strokes.Length;i+=4)
             {
                 var a=origin+u*((strokes[i]-'0')*right+(strokes[i+1]-'0')*Y);
                 var b=origin+u*((strokes[i+2]-'0')*right+(strokes[i+3]-'0')*Y);

@@ -7,7 +7,7 @@ public sealed partial class Shift
     int lastCycle;
     void OpenTablet(Page page,int shelf=0){
         if(!running||me.Dead||!game.live)return;
-        if(game.freight.Holds(local)||game.courier==local){Feedback("G    Освободите руки","click");return;}
+        if(game.Carrying(local)){Feedback("G    Освободите руки","click");return;}
         tablet??=new TabletScreen(eye);
         tablet.Open(page,shelf);Show(ScreenMode.Tablet);
         if(!Application.isBatchMode){Submit();sound.Play("cloth");}
@@ -19,7 +19,7 @@ public sealed partial class Shift
         tablet.Render(active,t,dt,game,local,survey,notice>0?toast:"");
     }
     void TabletInput(){
-        if(me.Dead||game.freight.Holds(local)||game.courier==local||Input.GetKeyDown(KeyCode.Tab)||Input.GetKeyDown(KeyCode.Escape)){
+        if(me.Dead||game.Carrying(local)||Input.GetKeyDown(KeyCode.Tab)||Input.GetKeyDown(KeyCode.Escape)){
             Submit();Show(ScreenMode.Play);return;
         }
         float wheel=Input.mouseScrollDelta.y;

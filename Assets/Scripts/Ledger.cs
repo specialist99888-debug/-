@@ -6,8 +6,8 @@ using Op=Contract.ActionId;
 
 public sealed partial class Contract
 {
-    // Receipts are the portion of the common till backed by cargo delivered at
-    // camp. Cash advances and mission pay by themselves cannot settle a bill.
+    // Older safe-dawn files keep their original receipts field. Only a
+    // physical delivery can count toward a new quota.
     public int receipts,cycle=1;
     public const int PolicyPrice=45;
     public static readonly V Lodge=new(-8.40f,0,6.12f);
@@ -51,28 +51,13 @@ public sealed partial class Contract
     void Spend(int price){
         cash-=price;receipts=Mathf.Clamp(receipts,0,cash);
     }
-    public int Payment(Op op,Crew owner){
-        if(owner==null||owner.Dead||!InCamp(owner))return 0;
-        int cargo=owner.cargo>0?owner.haul:0;
-        int stock=Math.Min(receipts,cash)+cargo;
-        int limit=op switch{Op.Pay100=>100,Op.Pay500=>500,Op.Reserve=>cash+cargo-45,_=>stock};
-        return Math.Max(0,Math.Min(target-paid,Math.Min(stock,limit)));
-    }
     public static void EmptyLoad(Crew p){
         p.cargo=p.haul=p.timber=p.tar=p.premiumWood=p.oddments=0;
         Array.Clear(p.load,0,p.load.Length);
     }
-    void CashIn(int id,Crew p,bool show){
-        if(!InCamp(p)||p.cargo<=0||p.haul<=0)return;
-        if(!orderClaimed&&!night&&state==Result.Live)
-            for(int i=0;i<5;i++)delivered[i]=(byte)Math.Min(99,delivered[i]+p.load[i]);
-        cash+=p.haul;receipts+=p.haul;
-        if(show)Tell(id,"Ресурсы приняты   +"+p.haul+" кр.","sale");
-        EmptyLoad(p);PlayHands(p,Gesture.Give);
-    }
     void Claim(){
         if(!CanClaim)return;
-        orders++;orderClaimed=true;cash+=Premium;receipts+=Premium;meds++;
+        orders++;orderClaimed=true;cash+=Premium;meds++;
     }
     void Book(int id,Op op){
         var p=crew[id];
@@ -86,20 +71,14 @@ public sealed partial class Contract
             Spend(PolicyPrice);p.insured=true;PlayHands(p,Gesture.Press);
             Tell(id,"Рюкзак застрахован до первой потери","sale");return;
         }
-        if(op==Op.Sell){CashIn(id,p,true);return;}
-        int amount=Payment(op,p);
-        if(amount<=0){Tell(id,paid>=target?"Квота выполнена":"Нужны ресурсы для сдачи");return;}
-        CashIn(id,p,false);
-        paid+=amount;receipts-=amount;Spend(amount);
-        Tell(id,"Внесено   "+amount+" кр.","sale");
-        News("Квота   "+paid+" / "+target,"bell");
+        Tell(id,"Сдайте добычу под навес у трапа");
     }
     void Audit(){
         Claim();
         int due=AuditGoal;
         string message;
-        if(paid<due){
-            message="До квоты ещё "+Shortfall+" кр.    /    Остаётся смен   "+(DaysPerQuota-day);
+        if(Packed<due){
+            message="На складе не хватает "+NeededOnGround+" кр.    /    Остаётся смен   "+(DaysPerQuota-day);
         }else{
             steel++;meds++;
             message="Опережаете план   /   Деталь и бинт";

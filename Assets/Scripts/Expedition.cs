@@ -7,7 +7,8 @@ public sealed partial class Contract
     public const int DaysPerQuota=3;
     public readonly byte[] stations=new byte[6];
     public int Completed {get{int n=0;foreach(int i in stations)if(i>=2)n++;return n;}}
-    public bool CanBoard=>target>0&&paid>=target;
+    public bool CanBoard=>target>0&&boardValue>=target;
+    public bool ReadNote(int i)=>((looted|archiveNotes)&(1<<i))!=0;
     public static readonly string[,] Jobs={
         {"Сменить предохранитель","Запустить дисковую пилу"},
         {"Подключить батарею","Включить фонари причала"},

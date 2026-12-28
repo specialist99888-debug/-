@@ -53,7 +53,7 @@ public sealed partial class Contract
     public string TradeIssue(Crew p,Op op){
         if(p==null||p.Dead||!live||gathering)return "Недоступно";
         if(op>=Op.MinerLight&&op<=Op.Warranty){
-            if(!AtCounter(p))return "На борту";
+            if(!Planning||!AtCounter(p))return "До высадки";
         }else if(!InCamp(p))return "На базе";
         if(op==Op.Ammo&&!p.shellGun&&!p.longGun)return "Нет оружия";
         if(op==Op.Med&&p.hp>=100)return "Здоров";
