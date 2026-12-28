@@ -9,7 +9,7 @@
 - В Assets/Scripts также есть HandActions.cs, HandsWork.cs и HandProps.cs (захват, передача вещей и положения кистей), GunTiming.cs, AmmoArt.cs, Ballistics.cs и FireFX.cs (оружие), LastBreath.cs и Spatters.cs (гибель), Footing.cs (поверхность шага) и Felling.cs (валка).
 - Интернет по коду реализован в InternetRoom.cs и BuildTools/Online с Pion WebRTC. В сборку входит Assets/StreamingAssets/ResinOnline.exe. После правок Go собери через PowerShell 7 и `./Checks/BuildOnline.ps1` с Go для Windows x64, затем обнови импорт Unity. Лицензии собирает тот же скрипт. Передача голосовых данных и правила игры остаются в FishNet.
 - Протокол 6 использует MovementWire.cs, GuestTravel.cs, CrewLatency.cs и TriggerFeedback в GunTiming.cs. Груз и сигналы находятся в Freight.cs, FreightArt.cs и FreightView.cs.
-- Логику охоты ищи в BearSenses.cs, BearRoute.cs и BearTrail.cs, блокировку проходов в Fort.cs. Переход квот находится в Ledger.cs, Daybreak.cs и Voyage.cs. QuotaFile.cs сохраняет только начало следующей квоты. Файлы PineSolo.dat и PineCrew.dat находятся в Application.persistentDataPath. Проверяй их только в отдельном тестовом каталоге Logs, как в QuotaTests. В пакетном режиме загрузка и запись игровых слотов отключены.
+- Помощь раненым, страховка и выпавший груз находятся в Rescue.cs и RescueView.cs. Обрыв связи и возврат в живой контракт обрабатывает Rejoin.cs. Лимиты и цены боезапаса лежат в Supplies.cs. Логику охоты ищи в BearSenses.cs, BearRoute.cs, BearRoom.cs и BearTrail.cs, блокировку проходов в Fort.cs. Переход квот находится в Ledger.cs, Daybreak.cs и Voyage.cs. QuotaFile.cs сохраняет только начало следующей квоты. Файлы PineSolo.dat и PineCrew.dat находятся в Application.persistentDataPath. Проверяй их только в отдельном тестовом каталоге Logs, как в QuotaTests. В пакетном режиме загрузка и запись игровых слотов отключены.
 - Планшет и выбор рейса находятся в ShiftTablet.cs, TabletScreen.cs и TabletPages.cs. Приборы находятся в FieldSignals.cs, SignalTools.cs, SignalLight.cs, FieldInstruments.cs и PanelDisplay.cs. Исходные данные Миры подключены через Mira.Crew.cs. Инструменты конвертации описаны в BuildTools/Pilot.
 - В Assets/Resources находятся Woodcut.shader, Ink.shader и сетевая заготовка Brigade.prefab. В Assets/Settings лежит конфигурация URP.
 - Проверки вне Assets находятся в AgentScripts и Checks. Выходные файлы в Builds, логи в Logs. В Git хранить исходники с .meta и документацию.
@@ -44,10 +44,10 @@ unity command script run --file AgentScripts/WorldTests.cs --entry WorldTests.Ru
 unity command script run --file AgentScripts/CrewLoopback.cs --entry CrewLoopback.Run
 ./Checks/TestNetwork.ps1
 unity command console status
-unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.5.0/PINE & PANIC.exe'
+unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.6.0/PINE & PANIC.exe'
 ~~~
 
-Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.5.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
+Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.6.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
 
 После изменения BuildTools/Voice/ResinMic.cpp запусти `./Checks/BuildMic.ps1` с установленными MSVC x64 и Windows SDK. Обнови импорт Assets/StreamingAssets/ResinMic.exe. `./Checks/TestMic.ps1` проверяет таймауты и отмену на отдельной версии имитатора без доступа к устройствам. Для голосового теста двух клиентов используй `./Checks/ProbeFish.ps1 -Players 2 -MicStall`. Проверка настоящего устройства `./Checks/CheckLocalMic.ps1 -CheckDevice` требует отдельного согласия владельца. Счётчик не сохраняет и не воспроизводит звук, отключается автоматически.
 
@@ -63,9 +63,10 @@ Get-Content Logs/ProbeBuild.txt
 ~~~powershell
 ./Checks/PackRelay.ps1 -Publish
 ./Checks/ProbeFish.ps1 -Players 6 -Cycle -Reject -MicStall
+./Checks/ProbeFish.ps1 -Players 2 -DelayMs 200 -DropPercent 5 -JitterMs 30 -MicStall
 ./Checks/ProbeFish.ps1 -Players 2 -DelayMs 500 -DropPercent 3 -JitterMs 15 -MicStall
 ./Checks/ProbeFish.ps1 -Players 6 -Cycle -Online -MicStall
-./Checks/ProbeFish.ps1 -Players 6 -Cycle -Reject -Relay -GatewayPath Builds/Relay-0.4/win-x64/ResinRelay.exe
+./Checks/ProbeFish.ps1 -Players 6 -Cycle -Reject -Relay -MicStall -GatewayPath Builds/Relay-0.4/win-x64/ResinRelay.exe
 ./Checks/ProbeViews.ps1 -InputFile Checks/Lighting.txt -Width 2560 -Height 1351 -DefaultAPI
 ./Checks/Reel.ps1 -InputFile Checks/Takes.txt -Width 1280
 ./Checks/EncodeReel.ps1 -Directory Logs/Reel-<номер>
@@ -75,7 +76,7 @@ Get-Content Logs/ProbeBuild.txt
 
 Совместимость по сети требует одинакового детерминированного порядка ресурсов и одинаковой версии протокола. Не меняй порядок данных без обновления чтения и тестовых снимков. Перед релизом проверь путь к смоле, продажу, питание, обе покупки оружия, ослепление Хозяина, помощь упавшему игроку, поражение и посадку. Прогони подключение с отдельного ПК при наличии второго устройства. Не публикуй артефакты и не меняй настройки сети Windows без запроса пользователя.
 
-В скрытом Play Mode дополнительно выполни сценарии AgentScripts через команду `unity command script run --file AgentScripts/QuotaTests.cs --entry QuotaTests.Run`, подставляя имена QuotaTests, FreightTests, MovementTests, KitTests, TransferTests, CutterTests, TreadTests, CameraTests, FieldSession, FrontierTests, YardTests, TabletTests, PilotTests, SignalTests и HuntTests. После проверок верни редактор в Edit Mode. Команда `python BuildTools/Audio/hunt.py --check` анализирует новые эффекты без звукового выхода.
+В скрытом Play Mode дополнительно выполни сценарии AgentScripts через команду `unity command script run --file AgentScripts/QuotaTests.cs --entry QuotaTests.Run`, подставляя имена QuotaTests, FreightTests, MovementTests, KitTests, TransferTests, CutterTests, TreadTests, CameraTests, FieldSession, FrontierTests, YardTests, TabletTests, PilotTests, SignalTests, HuntTests, RescueTests, RejoinTests, ReachTests, ReplayTests и ShelterTests. После проверок верни редактор в Edit Mode. Команда `python BuildTools/Audio/hunt.py --check` анализирует новые эффекты без звукового выхода.
 
 ## Документация
 
