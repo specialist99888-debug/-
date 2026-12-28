@@ -10,6 +10,7 @@ param(
     [string]$Route='Checks/GraphicsRoute.txt',
     [string]$Build='NetProbe',
     [ValidateSet('hdr','ldr')][string]$Buffer='hdr',
+    [ValidateRange(0,6)][int]$Crew=0,
     [switch]$DriverPacing,
     [switch]$DX11
 )
@@ -21,7 +22,7 @@ $lines=@(Get-Content -LiteralPath $Route |Where-Object {$_ -match '^[A-Za-z0-9_-
 if(!$lines.Count){throw 'Empty benchmark route'}
 $lines|Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
 $api=if($DX11){'-force-d3d11'}else{''}
-$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $Height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height -samples $Samples -benchMode $Mode -graphicsTier $Quality -gpuMode $GPU -gpuPreset $Preset -benchBuffer $Buffer"
+$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $Height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height -samples $Samples -benchMode $Mode -graphicsTier $Quality -gpuMode $GPU -gpuPreset $Preset -party $Crew -benchBuffer $Buffer"
 if($DriverPacing){$argsList+=' -driverPacing yes'}
 Write-Output $out
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $argsList -PassThru

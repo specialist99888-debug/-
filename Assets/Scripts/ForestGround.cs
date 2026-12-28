@@ -30,7 +30,7 @@ public sealed partial class ResinField
     readonly Color32[] landTint=new Color32[Pitch*Pitch];
     readonly Vector2[] lane=new Vector2[Pitch*Pitch];
     readonly Vector4[] landData=new Vector4[Pitch*Pitch];
-    readonly int[] landFaces=new int[(Pitch-1)*(Pitch-1)*6];
+    static readonly int[] landFaces=RegularIndices(Pitch);
     MaterialPropertyBlock pine;
     static Texture2D grain;
 
@@ -39,7 +39,6 @@ public sealed partial class ResinField
     void Land(Cell cell,Transform tile,Material common)
     {
         V origin=Base(cell);
-        int face=0;
         for(int y=0;y<Pitch;y++)for(int x=0;x<Pitch;x++){
             int i=y*Pitch+x;
             V p=landPoints[i]=Ground(origin+new V(Spacing*x,0,Spacing*y));
@@ -62,9 +61,6 @@ public sealed partial class ResinField
             landTint[i]=forestFloor[(int)Grove(p,pool)];
             // Both sides of a streaming seam use the same height derivatives.
             landNormals[i]=new V(Height(p.x-1,p.z)-Height(p.x+1,p.z),2,Height(p.x,p.z-1)-Height(p.x,p.z+1)).normalized;
-            if(x==Pitch-1||y==Pitch-1)continue;
-            landFaces[face++]=i;landFaces[face++]=i+Pitch+1;landFaces[face++]=i+1;
-            landFaces[face++]=i;landFaces[face++]=i+Pitch;landFaces[face++]=i+Pitch+1;
         }
         var ground=Child(tile,"Лесная почва");
         var mesh=new Mesh{name="Почва, хвоя, колея"};

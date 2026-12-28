@@ -85,6 +85,10 @@ public sealed partial class Shift
     {
         if(!eye||sound==null)return;
         if(pictureOpen)return;
+        // The in-shift HUD is read only. Input, voice options, the workshop
+        // and menus keep their event passes. Skip redundant label formatting.
+        if(mode==ScreenMode.Play&&running&&game.live&&!game.gathering&&!voiceMenu&&
+            Event.current.type!=EventType.Repaint)return;
         if(!heavy||textStyle==null)InitStyle();
         var orig=GUI.matrix;
         float scale=Mathf.Min(Screen.height/900f,Screen.width/1320f);

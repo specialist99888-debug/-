@@ -193,10 +193,9 @@ public sealed partial class ResinField
         if(solid.ContainsKey(q))return false;
         var t=Child(scene,"Грунт "+q);
         var g=solidScratch;g.Reset();
-        Surface(q,g,true,null);
         // Keep ground and tree collision in independent batches. The bear
         // samples the same triangle heights as the player on steep banks.
-        soil.Add(solid[q]=g.Collider(t,"Рельеф"));g.Reset();
+        soil.Add(solid[q]=GroundCollider(q,t));
         Forest(q,g,true,false);
         if(points.TryGetValue(q,out var local))foreach(int id in local)
             if(nodes[id].kind==0)TimberCollider(t,id);
@@ -274,7 +273,7 @@ public sealed partial class ResinField
         Transform t=swap?tile.root:Child(scene,"Квартал "+q);
         var g=visualScratch;var water=liquidScratch;g.Reset();water.Reset();
         rng=new System.Random(Seed(q));
-        if(!swap&&CanHaveWater(q))Surface(q,g,false,water);
+        if(!swap&&CanHaveWater(q))WaterSurface(q,water);
         Forest(q,g,false,task.detailed);
         if(task.detailed){
             Undergrowth(q,g);
@@ -307,20 +306,48 @@ public sealed partial class ResinField
         }
         return false;
     }
-    void Surface(Cell q,Geo g,bool physics,Geo water)
-    {
-        V origin=Base(q);
-        for(int x=0;x<Tile;x+=District.Grid)for(int z=0;z<Tile;z+=District.Grid){
-            V a=Ground(origin+new V(x,0,z)),b=Ground(a+V.right*District.Grid),c=Ground(b+V.forward*District.Grid),d=Ground(a+V.forward*District.Grid);
-            V mid=(a+c)*.5f;
-            if(physics){g.Tri(a,c,b,"555555");g.Tri(a,d,c,"555555");continue;}
-            int pool=Pool(mid,.15f);
-            if(pool>=0){
-                Basin l=Lakes[pool];
-                if(Mathf.Min(Mathf.Min(a.y,b.y),Mathf.Min(c.y,d.y))<l.origin.y){
-                    water.Lake(a,d,c,b,l.origin.y,l.bog);
-                }
-            }
+    // The collision surface and the flooded cell share the same 17 x 17
+    // corner heights and the same diagonal used by District.Height.
+    const int GroundPitch=Tile/District.Grid+1;
+    readonly V[] corners=new V[GroundPitch*GroundPitch];
+    static readonly int[] cornerIndices=RegularIndices(GroundPitch);
+    static int[] RegularIndices(int side){
+        int[] faces=new int[6*(side-1)*(side-1)];
+        int f=0;
+        for(int z=0;z<side-1;z++)for(int x=0;x<side-1;x++){
+            int i=z*side+x;
+            faces[f++]=i;faces[f++]=i+side+1;faces[f++]=i+1;
+            faces[f++]=i;faces[f++]=i+side;faces[f++]=i+side+1;
+        }
+        return faces;
+    }
+    void Corners(Cell q){
+        int startX=q.x*(GroundPitch-1),startZ=q.y*(GroundPitch-1);
+        for(int z=0,i=0;z<GroundPitch;z++)for(int x=0;x<GroundPitch;x++,i++){
+            int gx=startX+x,gz=startZ+z;
+            corners[i]=new V(gx*District.Grid,Level(gx,gz),gz*District.Grid);
+        }
+    }
+    MeshCollider GroundCollider(Cell q,Transform parent){
+        Corners(q);
+        var mesh=new Mesh{name="Рельеф",vertices=corners,triangles=cornerIndices};
+        var c=parent.gameObject.AddComponent<MeshCollider>();
+        // Regular indices already share edges. This grid has no coincident
+        // vertices, zero-area triangles or inconsistent winding.
+        c.cookingOptions=MeshColliderCookingOptions.UseFastMidphase|MeshColliderCookingOptions.CookForFasterSimulation;
+        c.sharedMesh=mesh;
+        return c;
+    }
+    void WaterSurface(Cell q,Geo water){
+        Corners(q);
+        for(int x=0;x<GroundPitch-1;x++)for(int z=0;z<GroundPitch-1;z++){
+            int i=z*GroundPitch+x;
+            V a=corners[i],b=corners[i+1],c=corners[i+GroundPitch+1],d=corners[i+GroundPitch];
+            int pool=Pool((a+c)*.5f,.15f);
+            if(pool<0)continue;
+            Basin l=Lakes[pool];
+            if(Mathf.Min(Mathf.Min(a.y,b.y),Mathf.Min(c.y,d.y))<l.origin.y)
+                water.Lake(a,d,c,b,l.origin.y,l.bog);
         }
     }
     bool Exclude(V p,Cell q)

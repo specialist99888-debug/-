@@ -216,12 +216,13 @@ public sealed partial class Shift
             paper.Box(x,y,685,link?166:137,hover?lined:slab,9);
             paper.Bar(x,y+15,4,36,mint);
             Icon(4,x+32,y+31,mint);
-            Title(x+56,y+8,416,42,device.Name,21,paperWhite);
+            Title(x+56,y+4,416,18,"ВИДЕОКАРТА ЭТОГО ПК",13,soft);
+            Title(x+56,y+21,416,31,device.Name,21,paperWhite);
             var api=device.Api switch {
                 UnityEngine.Rendering.GraphicsDeviceType.Direct3D12=>"DX12",
                 UnityEngine.Rendering.GraphicsDeviceType.Direct3D11=>"DX11",_=>device.Api.ToString()
             };
-            Title(x+470,y+10,195,39,api+"   /   "+SystemInfo.graphicsMemorySize+" МБ",16,soft,2);
+            Title(x+470,y+10,195,39,device.Memory==""?api:api+"   /   "+device.Memory,16,soft,2);
             paper.Bar(x+17,y+57,651,1,lined);
             string label=active==PineFilter.Linear&&owner.RenderPercent==100?"Без масштабирования":FilterTitle(active);
             Title(x+18,y+59,267,37,label,18,mint);

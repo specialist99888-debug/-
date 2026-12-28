@@ -13,7 +13,10 @@ public enum PineFilter { Linear, FSR1, FSR2, DLSS, STP }
 // Never infer that a particular GPU supports DLSS just from the vendor name.
 public sealed class PineGPU
 {
-    public readonly string Name=SystemInfo.graphicsDeviceName;
+    // Never serialise hardware or borrow the host's card in multiplayer.
+    public string Name=>string.IsNullOrWhiteSpace(SystemInfo.graphicsDeviceName)||Api==GraphicsDeviceType.Null
+        ?"Видеокарта не определена":SystemInfo.graphicsDeviceName;
+    public string Memory=>SystemInfo.graphicsMemorySize>0?SystemInfo.graphicsMemorySize+" МБ":"";
     public readonly GraphicsDeviceType Api=SystemInfo.graphicsDeviceType;
     public bool Spatial{get;private set;}
     public bool Fsr{get;private set;}
@@ -31,6 +34,7 @@ public sealed class PineGPU
     public Vector2Int Output{get;private set;}
     public int CameraId{get;private set;}
     int initialQueue;
+    bool oneFrame,queueChanged;
     public readonly PinePacing Pacing=new();
     public const int Native=4;
     // Each DLSS performance level has its own mask. Library and driver
@@ -138,7 +142,6 @@ public sealed class PineGPU
     }
 #endif
     public void Start(UniversalRenderPipelineAsset asset,Camera eye){
-        initialQueue=QualitySettings.maxQueuedFrames;
         CameraId=eye.GetInstanceID();
 #if ENABLE_UPSCALER_FRAMEWORK && UNITY_STANDALONE_WIN && ENABLE_AMD && ENABLE_NVIDIA
         PineUpscaler.Install(this);
@@ -164,7 +167,18 @@ public sealed class PineGPU
         Active=next;Quality=quality;Model=model;Sharpness=p.sharpness;
         Retry=false;
         Pacing.Select(p.latency);
-        if(CanQueue)QualitySettings.maxQueuedFrames=p.latency==1?1:initialQueue;
+        oneFrame=p.latency==1;
+    }
+    // DX12 has no swap chain in batch mode. Writing maxQueuedFrames before
+    // presentation is ready can fault inside the native player, even if the
+    // value hasn't changed. Leave the driver's default untouched at startup.
+    public void PresentQueue(){
+        if(oneFrame==queueChanged||!CanQueue||Application.isBatchMode||Application.isEditor||
+            !Application.isFocused||Time.renderedFrameCount<2||Screen.width<=1||Screen.height<=1)return;
+        if(oneFrame)initialQueue=QualitySettings.maxQueuedFrames;
+        int desired=oneFrame?1:initialQueue;
+        if(QualitySettings.maxQueuedFrames!=desired)QualitySettings.maxQueuedFrames=desired;
+        queueChanged=oneFrame;
     }
     public void Failed(string reason){
         if(Retry)return;
@@ -180,7 +194,6 @@ public sealed class PineGPU
     }
     public void Dispose(){
         Pacing.Dispose();
-        if(CanQueue)QualitySettings.maxQueuedFrames=initialQueue;
         Reset();
 #if ENABLE_UPSCALER_FRAMEWORK && UNITY_STANDALONE_WIN && ENABLE_AMD && ENABLE_NVIDIA
         PineUpscaler.Uninstall(this);

@@ -92,6 +92,21 @@ public static class WorldTests
             Check(map.nodes.Count>2400&&game.hits.Length==map.nodes.Count,"resource index");
             for(int i=0;i<ResinField.Names.Length;i++)
                 Check(map.nodes.Exists(d=>d.kind==i&&Contract.Flat(d.p)>700),"outer resource type "+i);
+            // Exercise the new basin broadphase against the original ordered
+            // search, both sides of 48 m seams and far above the waterline.
+            var random=new System.Random(2712);
+            var tolerances=new[]{-.03f,0f,.11f,.12f,.15f,.24f,.6f,2.1f};
+            for(int sample=0;sample<16384;sample++){
+                float gap=sample%2==0?0f:-.0001f;
+                float x=(sample%3==0?random.Next(-30,31)*48+gap:(float)random.NextDouble()*2900-1450);
+                float z=(sample%5==0?random.Next(-30,31)*48+gap:(float)random.NextDouble()*2900-1450);
+                V p=new V(x,120,z);float limit=tolerances[sample%tolerances.Length];
+                int expected=-1;
+                if(!(Mathf.Abs(x-656)<46&&z< -270))
+                    for(int i=0;i<District.Lakes.Length;i++)
+                        if(District.Lakes[i].Radius(x,z)<1+limit){expected=i;break;}
+                Check(District.Pool(p,limit)==expected,"basin index changed");
+            }
             int bogs=0;
             for(int i=0;i<District.Lakes.Length;i++){
                 var l=District.Lakes[i];
@@ -112,6 +127,13 @@ public static class WorldTests
             for(int i=0;i<party.Length;i++)party[i]=new Contract.Crew{p=District.Sites[i]};
             map.PhysicsNear(party);
             Check(map.CollisionTiles==9*party.Length&&map.VisualTiles==0,"six independent collision windows");
+            foreach(var surface in root.GetComponentsInChildren<MeshCollider>()){
+                if(!map.IsTerrain(surface))continue;
+                int side=District.Tile/District.Grid+1;
+                Check(surface.sharedMesh.vertexCount==side*side,"terrain must share grid corners");
+                foreach(var v in surface.sharedMesh.vertices)
+                    Check(Mathf.Abs(v.y-District.Height(v.x,v.z))<.00001f,"heightfield mismatch");
+            }
             foreach(var p in party)Check(Supported(p.p),"no physical floor at "+p.p);
             foreach(var p in party)p.p=V.zero;
             map.PhysicsNear(party);

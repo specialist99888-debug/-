@@ -34,6 +34,10 @@ public static class PicturePlayTests
             Invoke(scene,"OpenPicture",0);
             Check(Open()&&scene.mode==Mode.Title,"Title graphics");
             object board=Read(scene,"board");
+            var gpu=(PineGPU)Read(scene,"gpu");
+            Check(!expected.Contains("graphicsDevice")&&!expected.Contains(gpu.Name),"Local hardware leaked into settings");
+            Check(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null?gpu.Name=="Видеокарта не определена":
+                string.IsNullOrWhiteSpace(SystemInfo.graphicsDeviceName)||gpu.Name==SystemInfo.graphicsDeviceName,"Wrong adapter");
             foreach(var shape in new[]{new Vector2Int(960,540),new Vector2Int(1024,768),new Vector2Int(1920,1080),new Vector2Int(3440,1440)}){
                 Invoke(board,"Resize",shape.x,shape.y);
                 var scale=(float)Read(board,"scale");var margin=(float)Read(board,"left");var top=(float)Read(board,"top");

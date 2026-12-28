@@ -66,6 +66,28 @@ public static class District
         new(-135,-122,0,85,74,true),new(382,-104,3,111,85,true),new(-732,261,21,127,95,true),
         new(99,511,14,129,83,true),new(843,361,12,100,146,true),new(-215,-827,18,142,101,true)
     };
+    // Basin.Radius short-circuits to 3 outside squared radius 2.7.
+    // Index that whole extent, including every toleranced shoreline and the
+    // larger smooth transition used for BaseHeight. Keep the first match.
+    const int MapSide=64;
+    static readonly List<int>[] lakeCells=IndexLakes();
+    static int BasinCell(float x)=>Mathf.FloorToInt(x/Tile)+MapSide/2;
+    static List<int>[] IndexLakes(){
+        var cells=new List<int>[MapSide*MapSide];
+        for(int i=0;i<Lakes.Length;i++){
+            var lake=Lakes[i];
+            float dx=lake.rx*1.65f,dz=lake.rz*1.65f;
+            for(int x=BasinCell(lake.origin.x-dx);x<=BasinCell(lake.origin.x+dx);x++)
+                for(int z=BasinCell(lake.origin.z-dz);z<=BasinCell(lake.origin.z+dz);z++)
+                    if((uint)x<MapSide&&(uint)z<MapSide)
+                        (cells[x*MapSide+z]??=new List<int>(2)).Add(i);
+        }
+        return cells;
+    }
+    static List<int> NearLakes(float x,float z){
+        int u=BasinCell(x),v=BasinCell(z);
+        return (uint)u<MapSide&&(uint)v<MapSide?lakeCells[u*MapSide+v]:null;
+    }
     public static int Site(V p,float distance=46){
         for(int i=0;i<Sites.Length;i++)if(Mathf.Max(Mathf.Abs(p.x-Sites[i].x),Mathf.Abs(p.z-Sites[i].z))<distance)return i;
         return -1;
@@ -77,8 +99,16 @@ public static class District
     }
     public static int Pool(V p,float tolerance=0){
         if(Mathf.Abs(p.x-656)<46&&p.z< -270)return -1;
-        for(int i=0;i<Lakes.Length;i++)
+        if(tolerance>2){
+            for(int i=0;i<Lakes.Length;i++)if(Lakes[i].Radius(p.x,p.z)<1+tolerance)return i;
+            return -1;
+        }
+        var near=NearLakes(p.x,p.z);
+        if(near==null)return -1;
+        for(int j=0;j<near.Count;j++){
+            int i=near[j];
             if(Lakes[i].Radius(p.x,p.z)<1+tolerance)return i;
+        }
         return -1;
     }
     public static bool Wet(V p){
@@ -218,8 +248,9 @@ public static class District
         float h=6+Smooth(85,780,radius)*16+9*Mathf.Sin(x*.015f+z*.009f)+5*Mathf.Sin(x*.035f-z*.013f)+
             9*Mathf.Cos(z*.024f+x*.007f)+1.6f*Mathf.Sin(z*.077f)*Mathf.Sin(x*.081f)+.51f*Mathf.Sin(x*.19f-z*.174f);
         h=h*Smooth(38,140,radius)+Smooth(1104,1216,radius)*75;
-        for(int i=0;i<Lakes.Length;i++){
-            var l=Lakes[i];
+        var near=NearLakes(x,z);
+        if(near!=null)for(int j=0;j<near.Count;j++){
+            var l=Lakes[near[j]];
             float r=l.Radius(x,z);
             if(r>1.6f)continue;
             float floor=l.origin.y-(l.bog?.35f:1.04f)*Smooth(1,.72f,r);

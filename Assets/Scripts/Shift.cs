@@ -47,6 +47,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Awake()
     {
+        useGUILayout=false;
         RestoreDisplay();
         Application.runInBackground=true;
         alias=PlayerPrefs.GetString("Worker","Лесоруб");publicEndpoint=PlayerPrefs.GetString("DirectHost","");relayHost=PlayerPrefs.GetString("RelayHost","");

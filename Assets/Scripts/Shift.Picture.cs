@@ -218,6 +218,7 @@ public sealed partial class Shift
         grain.active=show&&picture.grain>0;
     }
     void PictureTick(){
+        gpu.PresentQueue();
         float delta=Time.unscaledDeltaTime;
         statsTimer+=delta;
         statsCount++;
