@@ -1,0 +1,30 @@
+[CmdletBinding()]
+param(
+    [ValidateRange(640,3840)][int]$Width=1920,
+    [ValidateRange(360,2160)][int]$Height=1080,
+    [ValidateRange(60,2000)][int]$Samples=360,
+    [ValidateSet('normal','plain','raw','unlit')][string]$Mode='normal',
+    [ValidateSet('default','low','medium','high','ultra')][string]$Quality='default',
+    [string]$Route='Checks/GraphicsRoute.txt',
+    [string]$Build='NetProbe',
+    [switch]$DX11
+)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path "$PSScriptRoot/..").Path
+$exe=(Resolve-Path "$root/Builds/$Build/PinePanicProbe.exe").Path
+$out=(New-Item -ItemType Directory -Path "$root/Logs/Bench-$Quality-$Width-$((Get-Date).ToString('HHmmssfff'))").FullName
+$lines=@(Get-Content -LiteralPath $Route |Where-Object {$_ -match '^[A-Za-z0-9_-]+ '})
+if(!$lines.Count){throw 'Empty benchmark route'}
+$lines|Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
+$api=if($DX11){'-force-d3d11'}else{''}
+$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $Height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height -samples $Samples -benchMode $Mode -graphicsTier $Quality"
+Write-Output $out
+$game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $argsList -PassThru
+try {
+    if(!$game.WaitForExit(55000+80*$Samples*$lines.Count)){throw 'Benchmark timeout'}
+    $result=Get-Content "$out/player.log"
+    $result | Where-Object {$_ -match '^VIEW|^BENCH|Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'} | Select-Object -First 30
+    if($game.ExitCode -ne 0 -or !($result -match 'VIEW DONE') -or @($result -match '^BENCH').Count -ne $lines.Count){throw 'Check benchmark log'}
+} finally {
+    if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}
+}
