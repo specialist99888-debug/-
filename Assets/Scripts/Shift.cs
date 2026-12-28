@@ -97,7 +97,7 @@ public sealed partial class Shift : MonoBehaviour
         sun.shadows=LightShadows.Hard;sun.shadowBias=.32f;sun.shadowNormalBias=.32f;
         RenderSettings.sun=sun;
         hands=new HandArt(eye.transform);
-        InitImpacts();PrepareWeather(settings);
+        InitImpacts();PrepareWeather(settings);field.AttachCamera(eye);
         sound=new PineAudio(transform);
         sound.Startles=PlayerPrefs.GetInt("Startles",1)!=0;
         field.Timber=at=>sound.At("fell",at,1.08f);
@@ -120,6 +120,7 @@ public sealed partial class Shift : MonoBehaviour
     void OnDestroy()
     {
         voice?.Dispose();net?.Dispose();sound?.Dispose();
+        field?.ReleaseForest();
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);

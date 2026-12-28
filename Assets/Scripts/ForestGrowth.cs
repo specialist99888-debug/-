@@ -112,8 +112,8 @@ public sealed partial class ResinField
                 if(depth>.24f){
                     if(i%(lake.bog?7:22)!=0)continue;
                     V a=new(p.x,lake.origin.y+.028f,p.z);
-                    g.Stamp(lilies,a,s*.84f,turn);
-                }else if(i%(lake.bog?4:7)==0&&road>.15f)g.Stamp(reeds,p,s,turn);
+                    Plant(g,lilies,a,s*.84f,turn);
+                }else if(i%(lake.bog?4:7)==0&&road>.15f)Plant(g,reeds,p,s,turn);
                 continue;
             }
             if(road<.04f){
@@ -133,7 +133,7 @@ public sealed partial class ResinField
             else if(i%71==9&&biome!=(int)Stand.Scorched)model=caps;
             else if(i%11==3&&patch>-.31f){model=ferns[biome];s=Mathf.Min(1.16f,s);}
             else continue;
-            g.Stamp(model,p,s,turn);
+            Plant(g,model,p,s,turn);
         }
     }
 }

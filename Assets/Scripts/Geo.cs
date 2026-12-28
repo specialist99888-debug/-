@@ -130,10 +130,8 @@ public sealed class Geo
         MeshCollider c=parent.gameObject.AddComponent<MeshCollider>();
         c.sharedMesh=mesh;return c;
     }
-    public Transform Make(Transform parent,string name)
+    public Mesh Bake(string name)
     {
-        var t=new GameObject(name).transform;
-        t.SetParent(parent,false);
         var mesh=new Mesh{name=name, indexFormat=pos.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
         mesh.SetVertices(pos);mesh.SetNormals(norm);mesh.SetColors(col);mesh.SetTriangles(idx,0);
         if(sprigs.Count>0){
@@ -144,6 +142,13 @@ public sealed class Geo
             mesh.uv=uv;
         }
         mesh.UploadMeshData(true);
+        return mesh;
+    }
+    public Transform Make(Transform parent,string name)
+    {
+        var t=new GameObject(name).transform;
+        t.SetParent(parent,false);
+        var mesh=Bake(name);
         t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
         if(!shared)shared=new Material(Resources.Load<Shader>("Woodcut"));
         var r=t.gameObject.AddComponent<MeshRenderer>();

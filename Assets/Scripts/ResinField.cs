@@ -252,6 +252,7 @@ public sealed partial class ResinField
         }
     }
     void Unload(Cell key){
+        groves?.Remove(key);
         if(points.TryGetValue(key,out var ids))foreach(int i in ids){
             var d=nodes[i];
             d.art=d.crown=d.stump=null;
@@ -264,6 +265,7 @@ public sealed partial class ResinField
         var task=queue[queue.Count-1];queue.RemoveAt(queue.Count-1);
         var q=task.c;
         if(view.ContainsKey(q))Unload(q);
+        groves?.Begin(q);
         Transform t=Child(scene,"Квартал "+q);
         view[q]=new TileView(t,task.detailed);
         var g=visualScratch;var water=liquidScratch;g.Reset();water.Reset();
@@ -336,10 +338,10 @@ public sealed partial class ResinField
                 float h=stone?scale*.97f:6;
                 g.Box(p+up*(h*.5f-.3f),new V(radius*2,h+.58f,radius*2),"777777");
             } else if(stone){
-                g.Stamp(stones[j],p,scale,Quaternion.Euler(0,yaw,0));
+                Plant(g,stones[j],p,scale,Quaternion.Euler(0,yaw,0));
             } else {
                 int genus=Species(Grove(p,pool),type);
-                g.Stamp(trees[detailed?0:1,genus,j],p-up*.29f,scale,Quaternion.Euler(0,yaw,0));
+                Plant(g,trees[detailed?0:1,genus,j],p-up*.29f,scale,Quaternion.Euler(0,yaw,0),trees[1,genus,j]);
             }
         }
         if(points.TryGetValue(q,out var list))foreach(int k in list){
@@ -350,7 +352,7 @@ public sealed partial class ResinField
             }
             if(n.kind!=1)continue;
             if(physics)g.Box(n.p+up*2.7f,new V(.94f,6,.94f),"554444");
-            else g.Stamp(trees[detailed?0:1,0,k%Variants],n.p-up*.15f,1,Quaternion.identity);
+            else Plant(g,trees[detailed?0:1,0,k%Variants],n.p-up*.15f,1,Quaternion.identity,trees[1,0,k%Variants]);
         }
     }
 }
