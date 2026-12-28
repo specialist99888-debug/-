@@ -48,7 +48,7 @@ public sealed partial class Shift : MonoBehaviour
     void Awake()
     {
         RestoreDisplay();
-        QualitySettings.vSyncCount=0; Application.targetFrameRate=100; Application.runInBackground=true;
+        Application.runInBackground=true;
         alias=PlayerPrefs.GetString("Worker","Лесоруб");publicEndpoint=PlayerPrefs.GetString("DirectHost","");relayHost=PlayerPrefs.GetString("RelayHost","");
         sensitivity=PlayerPrefs.GetFloat("Mouse",2.3f);volume=PlayerPrefs.GetFloat("Mix",.72f);
         AudioListener.volume=Application.isBatchMode?0:volume;
@@ -80,11 +80,6 @@ public sealed partial class Shift : MonoBehaviour
         eye.clearFlags=CameraClearFlags.SolidColor;
         UniversalAdditionalCameraData settings=eye.GetUniversalAdditionalCameraData();
         settings.stopNaN=true;settings.renderPostProcessing=true;settings.requiresDepthTexture=true;
-        settings.antialiasing=AntialiasingMode.FastApproximateAntialiasing;
-        var vol=gameObject.AddComponent<Volume>();vol.isGlobal=true;vol.priority=8;
-        // A bounded, depth-aware glow is drawn only around actual lamps in Ink.
-        // Screen-wide bloom was spreading specular spikes across the view model.
-        var vig=vol.profile.Add<Vignette>();vig.intensity.Override(.335f);vig.smoothness.Override(.47f);
         var ink=Piece("Контур",eye.transform);
         var mesh=new Mesh{name="Экран"};
         mesh.vertices=new V[]{new(-1,-1,1),new(-1,1,1),new(1,1,1),new(1,-1,1)};
@@ -96,8 +91,9 @@ public sealed partial class Shift : MonoBehaviour
         sun=Piece("Солнце").gameObject.AddComponent<Light>();sun.type=LightType.Directional;sun.intensity=1.2f;
         sun.shadows=LightShadows.Hard;sun.shadowBias=.32f;sun.shadowNormalBias=.32f;
         RenderSettings.sun=sun;
-        hands=new HandArt(eye.transform);
-        InitImpacts();PrepareWeather(settings);field.AttachCamera(eye);
+        viewGrip=Piece("Хват",eye.transform);
+        hands=new HandArt(viewGrip);
+        InitImpacts();PrepareWeather(settings);field.AttachCamera(eye);InitPicture();
         sound=new PineAudio(transform);
         sound.Startles=PlayerPrefs.GetInt("Startles",1)!=0;
         field.Timber=at=>sound.At("fell",at,1.08f);
@@ -120,7 +116,7 @@ public sealed partial class Shift : MonoBehaviour
     void OnDestroy()
     {
         voice?.Dispose();net?.Dispose();sound?.Dispose();
-        field?.ReleaseForest();
+        field?.ReleaseForest();ReleasePicture();
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
@@ -128,7 +124,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Show(ScreenMode next)
     {
-        mode=next;
+        mode=next;SetFramePolicy();
         if(!Application.isBatchMode){
             Cursor.lockState=locked?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!locked;
         }
@@ -322,7 +318,7 @@ public sealed partial class Shift : MonoBehaviour
         if(viewRows!=null){ViewTick();return;}
 #endif
         float dt=Mathf.Min(.08f,Time.unscaledDeltaTime);
-        net?.Poll();
+        PictureTick();net?.Poll();
         if(net!=null&&(!string.IsNullOrEmpty(net.Error)||!string.IsNullOrEmpty(error)))Home(net.Error??error);
         if(net!=null&&net.Ready&&voice==null&&running)voice=new CrewVoice(net,game,transform);
         Controls();
@@ -367,7 +363,10 @@ public sealed partial class Shift : MonoBehaviour
             beast.Pose(t,0,false,false);
         } else {
             if(client)trigger.Animate(me,Time.unscaledTime);
-            eye.fieldOfView=Mathf.MoveTowards(eye.fieldOfView,me.ThroughScope?23:68,dt*320);
+            eye.fieldOfView=Mathf.MoveTowards(eye.fieldOfView,me.ThroughScope?23:picture.fov,dt*320);
+            // Keep the hand, muzzle and shell origin in the same camera space.
+            float frame=Mathf.Tan(eye.fieldOfView*Mathf.Deg2Rad*.5f)/Mathf.Tan(34*Mathf.Deg2Rad);
+            viewGrip.localScale=new V(frame,frame,1);
             night=game.state==End.Evacuation?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(Contract.Dusk-40,Contract.Dusk+2,game.time));
             twilight=game.state==End.Evacuation?.95f:Mathf.Max(Mathf.Clamp01(1-game.time/18)*.57f,Mathf.Clamp01(1-Mathf.Abs(game.time-(Contract.Dusk-33))/30));
             if(game.day>1||game.state==End.Evacuation||game.state==End.Escaped){
@@ -396,7 +395,7 @@ public sealed partial class Shift : MonoBehaviour
         beast.GuardRoom(!title&&game.BearVisible);
         ShowShockwave(title);
         hands.root.gameObject.SetActive(!title&&mode!=ScreenMode.Tablet&&holster<1&&!me.Dead&&!me.ThroughScope);
-        DrawTablet(title,t,dt);
+        DrawTablet(title,t,dt);LensEffects();
         bool landing=!title&&(game.state==End.Evacuation||game.state==End.Escaped);
         ship.gameObject.SetActive(landing);
         if(landing){

@@ -19,6 +19,7 @@ Shader "Pine/Ink" {
  #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
  float _Night,_Twilight,_Torch,_Burst,_Rain,_Optics;
  float3 _Enemy,_Mist,_Aim;
+ float4 _PineInk;
  float4 _Lamps[12];
  int _Count;
  TEXTURE2D(_PineGrain);
@@ -34,18 +35,19 @@ Shader "Pine/Ink" {
  }
  float4 frag(float4 p:SV_POSITION):SV_Target{
    float2 uv=GetNormalizedScreenSpaceUV(p);
-   float2 dx=float2(1./_ScreenParams.x,0)*max(.91,_ScreenParams.y/790.);
-   float2 dy=float2(0,dx.x*_ScreenParams.x/_ScreenParams.y);
+   float2 dx=float2(1./_ScaledScreenParams.x,0)*max(.91,_ScaledScreenParams.y/790.);
+   float2 dy=float2(0,dx.x*_ScaledScreenParams.x/_ScaledScreenParams.y);
    float z=depth(uv),u=depth(uv+dy),d=depth(uv-dy),l=depth(uv-dx),r=depth(uv+dx);
    float front=min(min(min(u,d),min(l,r)),z);
    float diff=max(abs(u+d-2*z),abs(l+r-2*z))/max(.01,front);
    float ink=smoothstep(.025,.107,diff)*(.94-.94*smoothstep(2.5,35,front));
    ink*=1.-.33*smoothstep(2.,7.,front);
+   ink=saturate(ink*_PineInk.x);
    float3 world=ComputeWorldSpacePosition(uv,SampleSceneDepth(uv),UNITY_MATRIX_I_VP);
    float3 dir=normalize(world-_WorldSpaceCameraPos);
    float search=PineMist(_WorldSpaceCameraPos,dir,length(world-_WorldSpaceCameraPos));
    // Rain is rendered as depth-tested falling geometry by Downpour.
-   if(z>195){
+   if(z>_ProjectionParams.z*.985){
      float3 sky=lerp(float3(.112,.263,.439),float3(.017,.028,.08),_Night);
      sky=lerp(sky,float3(.318,.196,.48),_Twilight*.86);
      float3 horizon=lerp(_Mist,float3(1,.70,.48),_Twilight*.87);
@@ -74,12 +76,12 @@ Shader "Pine/Ink" {
      return float4(lerp(col*col,float3(1.05,.53,.18),search)*(1.-ink*.88),1);
    }
    float occlusion=0;
-   if(z<17.5){
+   [branch] if(z<17.5&&_PineInk.y>.5){
      float radius=z<.64?.016:.24;
      float span=clamp(radius/(z+.05)*.59,.0028,.023);
-     float2 ds=float2(span*_ScreenParams.y/_ScreenParams.x,span);
+     float2 ds=float2(span*_ScaledScreenParams.y/_ScaledScreenParams.x,span);
      occlusion=crease(uv,float2(ds.x,0),z,radius)+crease(uv,float2(0,ds.y),z,radius);
-     occlusion+=crease(uv,ds*.62,z,radius)+crease(uv,ds*float2(-.62,.62),z,radius);
+     if(_PineInk.y>1.5)occlusion+=crease(uv,ds*.62,z,radius)+crease(uv,ds*float2(-.62,.62),z,radius);
      occlusion=saturate(occlusion*.156)*(1.-smoothstep(8.,17.5,z));
    }
    ink=1.-(1.-ink)*(1.-occlusion);
@@ -101,20 +103,22 @@ Shader "Pine/Ink" {
    float3 lit=lerp(float3(.002,.001,.005),float3(1.39,.581,.135),glow/max(.0001,a));
    float alpha=a;
    float shafts=0;
-   if(z>4.5&&_Night<.96&&_Rain<.81){
+   #if defined(_MAIN_LIGHT_SHADOWS) || defined(_MAIN_LIGHT_SHADOWS_CASCADE)
+   [branch] if(_PineInk.z>.5&&z>4.5&&_Night<.96&&_Rain<.81){
      float3 sun=_MainLightPosition.xyz;
      float facing=saturate(dot(dir,sun));
      float range=min(32.,length(world-_WorldSpaceCameraPos));
      float jitter=.28+.44*frac(52.982*frac(dot(floor(p.xy),float2(.06711056,.00583715))));
      float light=0;
-     [unroll] for(int stepIndex=0;stepIndex<7;stepIndex++){
-       float travel=range*((float)stepIndex+jitter)/7.;
+     [loop] for(int stepIndex=0;stepIndex<(int)_PineInk.z;stepIndex++){
+       float travel=range*((float)stepIndex+jitter)/max(_PineInk.z,1.);
        float3 samplePoint=_WorldSpaceCameraPos+dir*travel;
        light+=MainLightRealtimeShadow(TransformWorldToShadowCoord(samplePoint));
      }
-     shafts=saturate((light-1.)/6.)*smoothstep(4.5,26.,z)*(.013+.128*pow(facing,5.1));
+     shafts=saturate((light/max(_PineInk.z,1.)-.14)*1.163)*smoothstep(4.5,26.,z)*(.013+.165*pow(facing,4.2));
      shafts*=(1.-_Night)*(1.-smoothstep(.35,.81,_Rain))*(1.-ink);
    }
+   #endif
    float3 sunGlow=lerp(float3(1.,.751,.422),float3(1.,.519,.25),_Twilight);
    float3 overlay=lit*a+sunGlow*shafts*(1.-alpha);
    alpha+=shafts*(1.-alpha);

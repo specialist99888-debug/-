@@ -81,8 +81,9 @@ public sealed partial class Shift
             var v=eye.transform.position-lake.origin;
             if(Mathf.Abs(v.x)<lake.rx*1.14f+113 && Mathf.Abs(v.z)<lake.rz*1.14f+113){water=true;break;}
         }
-        if(viewSettings.requiresColorTexture!=water)viewSettings.requiresColorTexture=water;
-        Shader.SetGlobalFloat("_WaterCapture",water?1:0);
+        bool capture=water&&picture.water!=0;
+        if(viewSettings.requiresColorTexture!=capture)viewSettings.requiresColorTexture=capture;
+        Shader.SetGlobalFloat("_WaterCapture",capture?1:0);
         if(!title&&water){
             for(int i=0;i<N;i++)if(game.crew[i]!=null&&!game.crew[i].Dead)
                 Ripples(i==local?bodies[local].transform.position:workers[i].root.position,i,.87f,.741f);

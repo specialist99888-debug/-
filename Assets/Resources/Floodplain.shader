@@ -19,6 +19,7 @@ Shader "Pine/Floodplain"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
    #include "Shelter.hlsl"
    #include "RainRings.hlsl"
+   float _PineReflections;
    float _Night,_Twilight,_Torch,_Rain,_Optics,_FallClock,_WaterCapture,_Haze;
    float3 _Mist,_Eye,_Aim;
    float4 _Lamps[12],_Ripples[10];
@@ -46,7 +47,7 @@ Shader "Pine/Floodplain"
            float along=.18,prev=.13;
            float2 result=0;
            float confidence=0.;
-           [loop] for(int stepIndex=0;stepIndex<15;stepIndex++){
+           [loop] for(int stepIndex=0;stepIndex<(int)_PineReflections;stepIndex++){
                along+=stepSize;
                float3 probe=p+direction*along;
                float2 uv=projectToScreen(probe);
@@ -69,7 +70,7 @@ Shader "Pine/Floodplain"
                    confidence*=1.-smoothstep(39.,82.,distance);
                    break;
                }
-               prev=along;stepSize*=1.24;
+               prev=along;stepSize*=(_PineReflections<8.?1.62:_PineReflections<13.?1.35:1.24);
            }
            if(confidence>=.005){
                float3 sampleColour=sqrt(saturate(SampleSceneColor(result)));

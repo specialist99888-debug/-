@@ -235,7 +235,7 @@ Shader "Pine/Woodcut"
          film=_Rain*outside*smoothstep(.52,.65,fine.r)*saturate(n.y)*.54;
       }
       float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(p+n*.013));
-      shadow=lerp(shadow,1,smoothstep(35,50,dist));
+      shadow=lerp(shadow,1,GetMainLightShadowFade(p));
       float key=(.15+.45*saturate(nd)+.40*smoothstep(.22,.285,nd))*shadow;
       float3 ambient=lerp(float3(.34,.414,.49),float3(.126,.201,.329),_Night);
       ambient+=_Twilight*float3(.052,.006,.096);
@@ -268,7 +268,7 @@ Shader "Pine/Woodcut"
       float fres=pow(saturate(1.-dot(n,view)),4.);
       col+=fres*(.043+.053*key)*float3(1.15,.88,.61);
       if(i.tint.a>.92){
-         col=pow(saturate(i.tint.rgb),1.55)*lerp(1.29,1.45,_Night);
+         col=pow(saturate(i.tint.rgb),1.55)*lerp(1.42,1.74,_Night);
          if(max(abs(p.x),abs(p.z))<13.&&dist>1.3&&raw.r>raw.b*1.38&&p.y>1.2)
             col*=.22+.78*_Powered;
       }else if(film>.001){
@@ -298,14 +298,14 @@ Shader "Pine/Woodcut"
       float falloff=.68+layer*(.21+drift*1.14);
       float veil=1.-exp2(-pow(abs(dist*density),1.56)*falloff);
       if(i.tint.a>.92)veil*=.72;
-      float fog=max(veil,smoothstep(142,178,dist));
+      float fog=max(veil,smoothstep(_ProjectionParams.z*.63,_ProjectionParams.z*.835,dist));
       float3 skyHue=lerp(_Mist,_Mist*float3(.69,.85,.98),.45+.36*saturate(p.y*.026));
       float toward=saturate(dot(-view,sun));
       float rayLight=smoothstep(.35,.8,grain((p.xz+p.y*.47)*.029).r)*pow(toward,3.8);
       skyHue+=float3(.53,.364,.194)*(pow(toward,7.)+rayLight*.59)*(1.-_Rain*.83)*(1.-_Night);
       col=lerp(col,float3(1.09,.362,.063),.89*coal);
       col=lerp(col,skyHue,fog);
-      col=clamp(col,0.,1.45);
+      col=clamp(col,0.,i.tint.a>.92?1.76:1.42);
       return float4(col*col,1);
    }
    ENDHLSL

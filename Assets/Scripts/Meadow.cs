@@ -8,9 +8,25 @@ using static District;
 public sealed partial class ResinField
 {
     // Independent of the 48 m forest cells and the authoritative collision ring.
-    // Even in the corner of a patch the closest unbuilt patch is >33 m away.
     const int MeadowSize=12;
-    const int MeadowRadius2=13;
+    int patchRadius2=13,clumps=23;
+    readonly Dictionary<Cell,int> plantDensity=new();
+    public void SetDetail(int range,int foliage,int shadows)
+    {
+        if(groves!=null){
+            groves.range=range switch {0=>100,1=>136,2=>164,_=>178};
+            groves.detail=range switch {0=>36,1=>52,2=>69,_=>85};
+            groves.shadowDetail=shadows switch {0=>0,1=>9,2=>16,3=>23,_=>31};
+        }
+        // Stop the blades short of the closest missing corner. Repair changes
+        // one patch per step, retaining the old mesh until its replacement exists.
+        Shader.SetGlobalFloat("_GrassReach",foliage switch {0=>15,1=>22,2=>30,_=>35});
+        int density=foliage switch {0=>13,1=>18,2=>23,_=>27};
+        if(clumps==density)return;
+        clumps=density;
+        patchRadius2=foliage switch {0=>5,1=>9,2=>13,_=>17};
+        lastPatch=new Cell(-999,-999);
+    }
     readonly Dictionary<Cell,Transform> meadow=new();
     readonly List<Cell> sow=new();
     Cell lastPatch=new(-999,-999);
@@ -26,15 +42,15 @@ public sealed partial class ResinField
             lastPatch=next;
             expired.Clear();
             foreach(var pair in meadow){
-                if((pair.Key-next).sqrMagnitude<=MeadowRadius2)continue;
+                if((pair.Key-next).sqrMagnitude<=patchRadius2)continue;
                 if(pair.Value)Clear(pair.Value);
                 expired.Add(pair.Key);
             }
-            foreach(var key in expired)meadow.Remove(key);
+            foreach(var key in expired){meadow.Remove(key);plantDensity.Remove(key);}
             sow.Clear();
-            for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++){
+            for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
                 Cell key=next+new Cell(x,z);
-                if(x*x+z*z<=MeadowRadius2&&!meadow.ContainsKey(key))sow.Add(key);
+                if(x*x+z*z<=patchRadius2&&(!plantDensity.TryGetValue(key,out int n)||n!=clumps))sow.Add(key);
             }
             var centre=new Vector2(eye.x/MeadowSize-.5f,eye.z/MeadowSize-.5f);
             sow.Sort((a,b)=>((Vector2)b-centre).sqrMagnitude.CompareTo(((Vector2)a-centre).sqrMagnitude));
@@ -43,14 +59,15 @@ public sealed partial class ResinField
             int index=sow.Count-1;
             var key=sow[index];sow.RemoveAt(index);
             grass??=new GrassMesh();
-            meadow.Add(key,grass.Plant(scene,key));
+            var replacement=grass.Plant(scene,key,clumps);
+            if(meadow.TryGetValue(key,out var old)&&old)Clear(old);
+            meadow[key]=replacement;plantDensity[key]=clumps;
         }
     }
 
     sealed class GrassMesh
     {
         // One mesh per patch, shared scratch storage, no objects or updates per plant.
-        const int Clumps=23;
         readonly List<V> positions=new(24576);
         readonly List<Vector2> motion=new(24576);
         readonly List<Color32> colours=new(24576);
@@ -136,18 +153,19 @@ public sealed partial class ResinField
             }
         }
 
-        public Transform Plant(Transform parent,Cell key)
+        public Transform Plant(Transform parent,Cell key,int clumps)
         {
             positions.Clear();indices.Clear();motion.Clear();colours.Clear();
             random=new System.Random(unchecked(Seed(key)+371));
             V basePoint=new(key.x*MeadowSize,0,key.y*MeadowSize);
-            for(int x=0;x<Clumps;x++)for(int z=0;z<Clumps;z++){
-                V p=basePoint+new V(x+R(.04f,.96f),0,z+R(.04f,.96f))*(MeadowSize/(float)Clumps);
+            for(int x=0;x<clumps;x++)for(int z=0;z<clumps;z++){
+                V p=basePoint+new V(x+R(.04f,.96f),0,z+R(.04f,.96f))*(MeadowSize/(float)clumps);
                 Tuft(Ground(p));
             }
             if(positions.Count==0)return null;
             if(!grassMaterial)grassMaterial=new Material(Resources.Load<Shader>("Meadow"));
             var model=new Mesh{name="Осока и луговые травы"};
+            if(positions.Count>65534)model.indexFormat=IndexFormat.UInt32;
             model.SetVertices(positions);model.SetColors(colours);model.SetUVs(0,motion);
             model.SetTriangles(indices,0);
             var bounds=model.bounds;

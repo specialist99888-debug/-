@@ -13,12 +13,16 @@ Shader "Pine/Downpour"
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Shelter.hlsl"
+   float4 _PineInk;
    float _Night,_Rain,_Torch,_Optics,_FallClock;
    float3 _Aim;
    float4 _Lamps[12];
    int _Count;
    struct V {float4 p:SV_POSITION; float2 st:TEXCOORD0; float4 tint:COLOR;};
    V vert(float3 seed:POSITION,float2 corner:TEXCOORD0,float4 drift:TEXCOORD1,float4 box:TEXCOORD2){
+      if(frac(box.w*79.719)>_PineInk.w){
+          V empty=(V)0;empty.p=float4(0,0,-1,1);return empty;
+      }
       // Head follows gravity in metres, independent of the screen UV convention.
       // Wrap only outside the visible volume. Translation never drags the shower.
       float3 rel=seed+drift.xyz*_FallClock-_WorldSpaceCameraPos;
@@ -37,7 +41,7 @@ Shader "Pine/Downpour"
           float3 d=dropPos-_Lamps[k].xyz;
           lit+=saturate(1.-dot(d,d)*.075)*(_Lamps[k].w>0?float3(.92,.44,.115):float3(.06,.32,.28));
       }
-      dropPos+=edge*across*(corner.x-.5)*max(.0077,distance*2.35/_ScreenParams.y);
+      dropPos+=edge*across*(corner.x-.5)*max(.0077,distance*2.35/_ScaledScreenParams.y);
       dropPos-=axis*(corner.y*drift.w);
       V o;o.p=TransformWorldToHClip(dropPos);o.st=corner;
       o.tint=float4(lit,alpha*(.23-.005*min(distance,30.))*(1.-_Optics*.65));

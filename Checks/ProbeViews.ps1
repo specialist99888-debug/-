@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param([string]$InputFile='Logs/Views.txt',[ValidateRange(640,3840)][int]$Width=1600,[ValidateRange(0,2160)][int]$Height=0,[switch]$DefaultAPI)
+param([string]$InputFile='Logs/Views.txt',[ValidateRange(640,3840)][int]$Width=1600,[ValidateRange(0,2160)][int]$Height=0,[switch]$DefaultAPI,
+    [ValidateSet('low','medium','high','ultra','clean','glow','lens')][string]$Quality='high',
+    [ValidateRange(55,90)][int]$Angle=68)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/PinePanicProbe.exe").Path
@@ -10,7 +12,7 @@ if(!$lines.Count){throw "No views configured"}
 $lines|Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
 if(!$Height){$Height=[int]($Width*9/16)}
 $api=if($DefaultAPI){""}else{"-force-d3d11"}
-$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height"
+$argsList="-batchmode -noaudio $api -screen-width $Width -screen-height $height -logFile `"$out/player.log`" -resinShots `"$out`" -shotWidth $Width -shotHeight $Height -graphicsTier $Quality -viewAngle $Angle"
 Write-Output $out
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList $argsList -PassThru
 try {

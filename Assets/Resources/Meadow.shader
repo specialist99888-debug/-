@@ -17,6 +17,7 @@ Shader "Pine/Meadow"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
    #include "SearchBeam.hlsl"
+   float _GrassReach;
    float _Night,_Twilight,_Torch,_Throw,_Burst,_Rain,_Optics,_FallClock,_Haze,_BendBear;
    float3 _Mist,_Eye,_Aim,_Enemy;
    float4 _Lamps[12];
@@ -32,7 +33,7 @@ Shader "Pine/Meadow"
       float t=_FallClock;
       float2 off=w.xz-_Eye.xz;
       float range=length(off);
-      float fade=smoothstep(19.,30.,range);
+      float fade=smoothstep(_GrassReach*.63,_GrassReach,range);
       float breeze=sin(dot(w.xz,float2(.37,.21))+w.y*.48-t*1.54);
       float gust=sin(dot(w.xz,float2(-.83,.63))-t*2.35);
       float flutter=sin(dot(w.xz,float2(2.1,3.8))+t*4.3);
