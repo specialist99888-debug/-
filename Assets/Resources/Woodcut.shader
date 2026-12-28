@@ -18,16 +18,19 @@ Shader "Pine/Woodcut"
       float2 wall=abs(world.xz-_BeastRoom.xy)-_BeastRoom.zw;
       clip(max(wall.x,wall.y));
     }
-    [branch] if(_ResinAsh.x<=0.)return 0.;
-    float3 q=world*_ResinAsh.y;
-    float3 cell=floor(q*2.7);
-    float n=frac(dot(frac(cell*.1031),frac(cell.yzx*.143)+19.19));
-    float layer=.41*saturate((world.y-_ResinAsh.z)*_ResinAsh.w);
-    float wave=.16*sin(q.x+sin(q.z)*1.34+.95*q.y)+.118*sin(q.z*2.12-q.y*.7);
-    float crust=.575-layer+.23*n+wave;
-    float amount=crust-lerp(-.18,1.14,_ResinAsh.x);
-    clip(amount);
-    return 1.-smoothstep(.007,.067,amount);
+    float glow=0.;
+    [branch] if(_ResinAsh.x>0.){
+      float3 q=world*_ResinAsh.y;
+      float3 cell=floor(q*2.7);
+      float n=frac(dot(frac(cell*.1031),frac(cell.yzx*.143)+19.19));
+      float layer=.41*saturate((world.y-_ResinAsh.z)*_ResinAsh.w);
+      float wave=.16*sin(q.x+sin(q.z)*1.34+.95*q.y)+.118*sin(q.z*2.12-q.y*.7);
+      float crust=.575-layer+.23*n+wave;
+      float amount=crust-lerp(-.18,1.14,_ResinAsh.x);
+      clip(amount);
+      glow=1.-smoothstep(.007,.067,amount);
+    }
+    return glow;
   }
   TEXTURE2D(_FirNeedles);
   SAMPLER(sampler_FirNeedles);
