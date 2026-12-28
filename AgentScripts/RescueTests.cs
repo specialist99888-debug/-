@@ -85,6 +85,24 @@ public static class RescueTests
         c.lost[0].seconds=.01f;Ticks(2);Require(c.lost[0]==null,"expire pack");
         c.time=Contract.Length-.01f;Ticks(2);Require(!q.recalled&&q.hp==38,"new shift");
         Hit(0);Hit(1);Hit(2);Ticks(2);Require(c.state==Contract.Result.Wiped,"total wipe");
+        s.StartContract(0);c=s.game;c.Add(1,"Пихта");
+        var lake=District.Lakes[1];V bed=District.Ground(lake.origin)+V.up*.04f;
+        Move(0,bed-V.forward*1.65f);Move(1,bed);c.map.PhysicsNear(c.crew);Physics.SyncTransforms();
+        q=c.crew[1];q.cargo=1;q.load[2]=1;q.haul=90;
+        Hit(1);
+        V Eye(V foot,bool down,float lean)=>(V)typeof(Contract).GetMethod("Viewpoint",BindingFlags.Static|BindingFlags.NonPublic)
+            .Invoke(null,new object[]{foot,down,lean});
+        Require(Eye(bed,true,0).y>lake.origin.y+.2f&&Eye(bed,false,.65f).y>lake.origin.y+.2f,"eyes above lake");
+        Require(Mathf.Abs(Eye(V.zero,true,0).y-.57f)<.001f&&Mathf.Abs(Eye(V.zero,false,0).y-1.62f)<.001f,"dry eye heights");
+        Require(c.lost[0]!=null&&c.lost[0].point.y>=lake.origin.y-.1f&&Contract.Flat(c.lost[0].point-q.p)>.4f,"floating pack beside casualty");
+        Sync();Require(mirror.lost[0]!=null&&mirror.crew[1].Dead,"water state reaches crew");
+        Use(1,Op.Flash,false);Require(q.blind>0,"flash afloat");
+        Ticks(14);Use(0);Ticks(3);
+        var hand=c.WorkContact(c.crew[0]);
+        Require(hand.HasValue&&hand.Value.y>lake.origin.y,"dressing above water");
+        Ticks(34);Require(q.hp==50,"rescue in lake");
+        Ticks(12);Use(0);Ticks(22);
+        Require(c.lost[0]==null&&c.crew[0].haul==90,"pack recovered in lake");
         s.StartContract(0);
         return "PASS "+n+" rescue checks. Cover, aid, dropped cargo, insurance, timers, full inventory, two simultaneous helpers, wire and defeat.";
     }

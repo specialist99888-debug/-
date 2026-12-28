@@ -376,7 +376,7 @@ public sealed partial class Shift : MonoBehaviour
             }
             lowered=Mathf.MoveTowards(lowered,game.Knocked(local)?.65f:0,dt*1.95f);
             V feet=client?travel.Position(game,local,bodies[local],net.Frame,Time.unscaledTime):me.p;
-            V pos=feet+up*(me.Dead?.57f:1.62f-lowered);
+            V pos=Contract.Viewpoint(feet,me.Dead,lowered);
             if(client&&(eye.transform.position-pos).sqrMagnitude<2.2f)pos=V.Lerp(eye.transform.position,pos,1-Mathf.Exp(-dt*39));
             eye.transform.SetPositionAndRotation(pos,Quaternion.Euler(pitch,yaw,0));
             beast.root.position=client&&beast.root.gameObject.activeSelf?V.Lerp(beast.root.position,game.bear,1-Mathf.Exp(-dt*22)):game.bear;
@@ -413,7 +413,9 @@ public sealed partial class Shift : MonoBehaviour
                 a.root.SetPositionAndRotation(i==0?new V(1.09f,0,.4f):new V(.17f,0,2.4f),Quaternion.Euler(0,i==0?219:262,0));
                 a.Act(0);a.Pose(t+i,0,i==0?0:1,false,false);
             } else {
-                a.root.position=was?V.Lerp(a.root.position,p.p,1-Mathf.Exp(-dt*23)):p.p;
+                V anchor=p.Dead?Contract.Seated(p.p):p.p;
+                a.root.position=was&&(a.root.position-anchor).sqrMagnitude<9?
+                    V.Lerp(a.root.position,anchor,1-Mathf.Exp(-dt*23)):anchor;
                 if(game.freight.Holds(i)){
                     V dir=freightRoot.position-a.root.position;dir.y=0;
                     if(dir.sqrMagnitude>.02f)a.root.rotation=Quaternion.Slerp(a.root.rotation,Quaternion.LookRotation(dir),1-Mathf.Exp(-dt*12f));

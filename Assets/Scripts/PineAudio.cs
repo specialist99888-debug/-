@@ -244,7 +244,7 @@ public sealed class PineAudio : IDisposable
                 if (moved<4 && p.speed>.12f && p.fall<=0 && p.fall>=-3.1f)
                     stride[i]+=moved;
                 bool running=p.speed>.76f;
-                if (stride[i]>(running?2.65f:2.12f)) {
+                if (stride[i]>(running?2.65f:District.Depth(p.p)>.19f?1.46f:2.12f)) {
                     stride[i]=Vary(.025f,.314f);
                     leftSole[i]=!leftSole[i];
                     if (mine || p.Near(listener.p,17)) {

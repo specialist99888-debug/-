@@ -71,7 +71,8 @@ public sealed partial class Shift
                 }
             }
             float heading=25+Mathf.Repeat(i*131+pack.point.x*7,310);
-            satchels[i].SetPositionAndRotation(pack.point,Q.Euler(0,heading,0));
+            float bob=District.Depth(pack.point)>.05f?Mathf.Sin(t*2.68f+heading)*.029f:0;
+            satchels[i].SetPositionAndRotation(pack.point+V.up*bob,Q.Euler(0,heading,bob*78));
             Active(satchels[i],true);
             Active(packLED[i],Mathf.Repeat(t+i*.33f,pack.seconds<30?.43f:1.6f)<.29f);
         }

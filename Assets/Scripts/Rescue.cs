@@ -22,6 +22,16 @@ public sealed partial class Contract
     }
     public readonly LostPack[] lost=new LostPack[PackSlots];
 
+    // The host keeps the controller on the lake bed. Use the same seated
+    // position on both ends for the face, flash origin and assisting hands.
+    internal static V Seated(V foot)=>foot+V.up*Mathf.Max(0,District.Depth(foot)-.32f);
+    internal static V Viewpoint(V foot,bool down,float lean=0){
+        if(down)return Seated(foot)+V.up*.57f;
+        float height=1.62f-lean;
+        if(lean>0)height=Mathf.Max(height,District.Depth(foot)+.22f);
+        return foot+V.up*height;
+    }
+
     // Check both the ground level and the actual line of reach. In particular
     // an arm cannot go through a shed wall, pier, or a shut gate.
     bool ReachDown(Crew p,V foot){
@@ -33,7 +43,7 @@ public sealed partial class Contract
         int found=-1;float best=float.MaxValue;
         for(int i=0;i<Limit;i++){
             var target=crew[i];
-            if(target==null||!target.Dead||!ReachDown(p,target.p))continue;
+            if(target==null||!target.Dead||!ReachDown(p,Seated(target.p)))continue;
             float d=(target.p-p.p).sqrMagnitude;
             if(d<best){found=i;best=d;}
         }
@@ -66,7 +76,7 @@ public sealed partial class Contract
             return bag!=null&&p.cargo<p.Capacity&&ReachDown(p,bag.point);
         }
         var q=crew[job-FirstAid];
-        return q!=null&&q.Dead&&ReachDown(p,q.p);
+        return q!=null&&q.Dead&&ReachDown(p,Seated(q.p));
     }
     bool TryRecovery(int id,Crew p){
         int who=Rescue(p);
@@ -142,7 +152,7 @@ public sealed partial class Contract
         V right=Quaternion.Euler(0,p.yaw,0)*V.right;
         for(int sign=1;sign>=-1;sign-=2){
             V t=p.p+right*(sign*.62f);t.y=OnSurface(t);
-            if(Mathf.Abs(t.y-p.p.y)>.46f||!ReachDown(p,t))continue;
+            if(Mathf.Abs(t.y-Seated(p.p).y)>.46f||!ReachDown(p,t))continue;
             if(Physics.CheckSphere(t+V.up*.345f,.235f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
             spot=t;break;
         }

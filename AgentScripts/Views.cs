@@ -145,6 +145,13 @@ public static class Views {
                 c.freight.Place((int)Opt("day",1));
                 if(c.crew[1]!=null)c.Remove(1);
                 Array.Clear(c.lost,0,c.lost.Length);
+                p.hp=100;
+                if(Opt("soak")>0){
+                    c.Add(1,"Север");
+                    c.crew[1].p=District.Ground(p.p+heading*new V(.37f,0,2.1f))+V.up*.04f;
+                    c.crew[1].yaw=p.yaw+170;
+                    typeof(Contract).GetMethod("Hurt",Hidden).Invoke(c,new object[]{p,110f});
+                }
                 if(Opt("aid")>0){
                     c.Add(1,"Север");
                     var q=c.crew[1];q.p=District.Ground(p.p+heading*new V(-.28f,0,Opt("aid")))+V.up*.04f;

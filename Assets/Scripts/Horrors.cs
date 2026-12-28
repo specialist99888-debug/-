@@ -53,7 +53,7 @@ public sealed partial class Contract
     bool Refuge(V p)=>Flat(p)<(powered?15f:8f);
     static V FlatDir(V v) { v.y=0; return v.normalized; }
     static float Heading(V dir)=>Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg;
-    static V AtEyes(Crew p)=>p.p+V.up*(p.Dead?.57f:1.62f);
+    static V AtEyes(Crew p)=>Viewpoint(p.p,p.Dead);
 
     // Rays originate inside the worker capsule and stop at the silhouette.
     // Avoid seeing or shooting through the mine walls and the camp's buildings.

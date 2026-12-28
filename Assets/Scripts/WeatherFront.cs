@@ -13,6 +13,7 @@ public sealed partial class Shift
     float weatherClock;
     int rippleIndex;
     readonly Vector4[] circles=new Vector4[10];
+    readonly bool[] leftWake=new bool[N+1];
     readonly V[] lastWake=new V[N+1];
 
     // Seed, velocity and volume are baked once. The shader wraps the volume
@@ -56,9 +57,18 @@ public sealed partial class Shift
         circles[rippleIndex++%circles.Length]=new Vector4(point.x,point.z,weatherClock,size);
     }
     void Ripples(V p,int index,float stride,float size){
-        if(District.Depth(p)<.026f||V.Distance(p,eye.transform.position)>46){lastWake[index]=p;return;}
-        if((lastWake[index]-p).sqrMagnitude<stride*stride)return;
-        lastWake[index]=p;SplashRing(p,size);
+        float depth=District.Depth(p);
+        V travel=p-lastWake[index];travel.y=0;
+        if(depth<.026f||travel.sqrMagnitude>36||(p-eye.transform.position).sqrMagnitude>46*46){
+            lastWake[index]=p;return;
+        }
+        if(travel.sqrMagnitude<stride*stride)return;
+        // A left and a right foot disturb separate patches. Keep the wake
+        // attached to the visible actor, including locally predicted motion.
+        leftWake[index]=!leftWake[index];
+        V across=V.Cross(V.up,travel.normalized)*(leftWake[index]?1:-1);
+        lastWake[index]=p;
+        SplashRing(p+across*(index==N?.94f:.166f),size*Mathf.Lerp(.76f,1.083f,depth));
     }
     void WeatherFront(bool title,float rain,float dt){
         if(!shower)return;
@@ -75,8 +85,8 @@ public sealed partial class Shift
         Shader.SetGlobalFloat("_WaterCapture",water?1:0);
         if(!title&&water){
             for(int i=0;i<N;i++)if(game.crew[i]!=null&&!game.crew[i].Dead)
-                Ripples(game.crew[i].p,i,.83f,.83f);
-            if(game.BearVisible)Ripples(game.bear,N,2.1f,2.2f);
+                Ripples(i==local?bodies[local].transform.position:workers[i].root.position,i,.87f,.741f);
+            if(game.BearVisible)Ripples(beast.root.position,N,2.1f,2.2f);
         }
         Shader.SetGlobalVectorArray("_Ripples",circles);
     }

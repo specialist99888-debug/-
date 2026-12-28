@@ -6,6 +6,8 @@ Shader "Pine/Floodplain"
   Pass
   {
    Cull Off ZTest LEqual ZWrite On
+   // Only the visible water surface masks the opaque depth contour.
+   Stencil { Ref 1 ReadMask 1 WriteMask 1 Comp Always Pass Replace }
    HLSLPROGRAM
    #pragma target 4.5
    #pragma vertex vert
@@ -111,10 +113,13 @@ Shader "Pine/Floodplain"
                [branch] if(mark.w>0 && age>=0. && age<1.6){
                    float2 q=at-mark.xy;
                    float l=length(q);
-                   float front=l/mark.w-age*1.18;
+                   // Ripples travel across existing wavelets. Vary their
+                   // crest and continuity instead of stamping perfect rings.
+                   float front=l/mark.w-age*1.18+(shortWave.g-crossWave.x)*.13*saturate(age*3.);
+                   float foam=smoothstep(.12,.67,shortWave.b+.31*crossWave.r);
                    float a=(1.-smoothstep(.0,.082,abs(front)))-.54*(1.-smoothstep(.018,.112,abs(front+.112)));
                    a+=.39*(1.-smoothstep(.012,.065,abs(front+.274)));
-                   wake+=float3(q/max(.01,l),1.)*(a*(1.-smoothstep(0.,1.6,age))*.92);
+                   wake+=float3(q/max(.01,l),1.)*(a*(1.-smoothstep(0.,1.6,age))*(.36+.44*foam));
                }
            }
            roll+=wake.xy*.088;

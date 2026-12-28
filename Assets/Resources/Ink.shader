@@ -4,6 +4,9 @@ Shader "Pine/Ink" {
  Pass {
  Blend SrcAlpha OneMinusSrcAlpha
  Cull Off ZWrite Off ZTest Always
+ // Camera depth was copied before the water pass. Never ink the bed or
+ // the submerged half of a worker over the reflection.
+ Stencil { Ref 1 ReadMask 1 WriteMask 0 Comp NotEqual Pass Keep }
  HLSLPROGRAM
  #pragma target 4.5
  #pragma vertex vert

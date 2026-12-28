@@ -117,7 +117,7 @@ public sealed partial class Shift
                 float distance=Contract.Flat(p.callPoint-me.p);
                 TagAt(p.callPoint+up*2.7f,"СБОР   "+p.name+"   "+Mathf.RoundToInt(distance)+" м",Teal,222,true);
             }
-            else if(p.Dead&&!me.Near(p.p,2.4f))TagAt(p.p+up*1.77f,"SOS   "+p.name+"    "+Mathf.RoundToInt(Contract.Flat(me.p-p.p))+" м",Coral,222,true);
+            else if(p.Dead&&!me.Near(p.p,2.4f))TagAt(Contract.Seated(p.p)+up*1.77f,"SOS   "+p.name+"    "+Mathf.RoundToInt(Contract.Flat(me.p-p.p))+" м",Coral,222,true);
             else if(!p.Dead&&me.Near(p.p,32))TagAt(p.p+up*2.35f,p.name,Snow,145);
         }
         if(voice!=null)MicStatus(137+row*47);

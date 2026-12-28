@@ -409,15 +409,17 @@ public sealed class WorkerArt
             // Legs extend ahead of the hips. One hand braces the weight on
             // the ground while the other holds the injured worker's side.
             float pant=Mathf.Sin(time*4.4f);
-            body.localPosition=new V(0,.239f,0);
-            body.localRotation=Q.Euler(12+pant*2,8,11);
+            float wet=actor==null?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.28f,.61f,District.Depth(actor.p)));
+            float bob=wet*Mathf.Sin(time*2.7f);
+            body.localPosition=new V(0,.239f+.026f*bob,0);
+            body.localRotation=Q.Euler(12+pant*2-17*wet,8,11-7*wet);
             head.localRotation=Q.Euler(-8+pant*3,-12+Mathf.Sin(time*1.3f)*5,-4);
             eyes.localScale=new V(1,.08f+.37f*blink,1);
             legs[0].localPosition=new V(-.136f,.229f,.029f);
             legs[1].localPosition=new V(.136f,.237f,.007f);
-            legs[0].localRotation=Q.Euler(-83,-23,-7);
-            legs[1].localRotation=Q.Euler(-82,13,9);
-            Reach(arms[0],body.InverseTransformPoint(root.TransformPoint(new V(-.484f,.112f,.158f))));
+            legs[0].localRotation=Q.Euler(-83+52*wet+7*bob,-23,-7);
+            legs[1].localRotation=Q.Euler(-82+49*wet-7*bob,13,9);
+            Reach(arms[0],body.InverseTransformPoint(root.TransformPoint(new V(-.484f-.154f*wet,.112f+.254f*wet+.035f*bob,.158f+.09f*bob))));
             Reach(arms[1],new V(.074f,.17f,.31f));
             return;
         }
