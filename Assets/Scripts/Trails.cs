@@ -68,15 +68,8 @@ public static class Trails
         new(-40,0,239),
         new(-287,0,-260),
     };
-    public static int Near(V p,float distance){
-        for(int i=0;i<Points.Length;i++){
-            float dx=Points[i].x-p.x;
-            if(dx>distance||dx< -distance)continue;
-            float dz=Points[i].z-p.z;
-            if(dx*dx+dz*dz<distance*distance)return i;
-        }
-        return -1;
-    }
+    static readonly District.SiteGrid lookup=new District.SiteGrid(Points);
+    public static int Near(V p,float distance)=>lookup.Near(p,distance);
     public static V At(int i)=>District.Ground(Points[i]);
     public const int Kinds=7;
     public static int Type(int i)=>i%Kinds;

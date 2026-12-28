@@ -79,9 +79,9 @@ public sealed partial class ResinField
     public int CollisionTiles=>solid.Count;
     readonly struct TileView
     {
-        public readonly Transform root;
+        public readonly Transform root,stand;
         public readonly bool detailed;
-        public TileView(Transform t,bool full){root=t;detailed=full;}
+        public TileView(Transform t,Transform forest,bool full){root=t;stand=forest;detailed=full;}
     }
     public ResinField(Transform parent)
     {
@@ -238,7 +238,7 @@ public sealed partial class ResinField
             queue.Sort((a,b)=>(b.c-center).sqrMagnitude.CompareTo((a.c-center).sqrMagnitude));
             if(first)while(queue.Count>0&&(queue[queue.Count-1].c-center).sqrMagnitude<=2)LoadNext();
         }
-        for(int i=0;i<2&&queue.Count>0;i++){bool close=queue[queue.Count-1].detailed;LoadNext();if(close)break;}
+        if(queue.Count>0)LoadNext();
         foreach(var pair in view){
             if(!points.TryGetValue(pair.Key,out var ids))continue;
             foreach(int slot in ids){
@@ -264,13 +264,17 @@ public sealed partial class ResinField
     void LoadNext(){
         var task=queue[queue.Count-1];queue.RemoveAt(queue.Count-1);
         var q=task.c;
-        if(view.ContainsKey(q))Unload(q);
+        // A change of canopy LOD does not invalidate the soil, lake bed,
+        // harvest state or a tree in the middle of its fall.
+        bool swap=view.TryGetValue(q,out var tile);
+        if(swap){
+            groves?.Remove(q);Clear(tile.stand);
+        }
         groves?.Begin(q);
-        Transform t=Child(scene,"Квартал "+q);
-        view[q]=new TileView(t,task.detailed);
+        Transform t=swap?tile.root:Child(scene,"Квартал "+q);
         var g=visualScratch;var water=liquidScratch;g.Reset();water.Reset();
         rng=new System.Random(Seed(q));
-        Surface(q,g,false,water);
+        if(!swap&&CanHaveWater(q))Surface(q,g,false,water);
         Forest(q,g,false,task.detailed);
         if(task.detailed){
             Undergrowth(q,g);
@@ -278,6 +282,8 @@ public sealed partial class ResinField
         }
         var trees=g.Make(t,"Сосняк");
         SurfaceFinish(trees);
+        view[q]=new TileView(t,trees,task.detailed);
+        if(swap)return;
         Land(q,t,trees.GetComponent<MeshRenderer>().sharedMaterial);
         if(!water.Empty){
             var r=water.Make(t,"Затон").GetComponent<MeshRenderer>();
@@ -288,9 +294,18 @@ public sealed partial class ResinField
         if(points.TryGetValue(q,out var ids))foreach(int id in ids){
             var d=nodes[id];
             d.art=harvest[d.kind].Make(t,Names[d.kind]);d.art.position=d.p;
-            if(d.kind==0){PlantTimber(t,d,id,task.detailed);d.planted=true;}
+            if(d.kind==0){PlantTimber(t,d,id,true);d.planted=true;}
             if(d.kind==1||d.kind==3)d.art.localRotation=ResourceTurn(id);
         }
+    }
+    static bool CanHaveWater(Cell q){
+        V centre=Base(q)+new V(Tile*.5f,0,Tile*.5f);
+        foreach(var b in Lakes){
+            // Radius() varies by at most .12 and the shore margin is .15.
+            if(Mathf.Abs(centre.x-b.origin.x)<b.rx*1.28f+Tile*.5f&&
+               Mathf.Abs(centre.z-b.origin.z)<b.rz*1.28f+Tile*.5f)return true;
+        }
+        return false;
     }
     void Surface(Cell q,Geo g,bool physics,Geo water)
     {

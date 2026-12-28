@@ -15,12 +15,36 @@ public static class District
         new(-59,0,553),new(506,0,-343),new(-408,0,-397),new(-247,0,616),
         new(-630,0,-138),new(347,0,-792),new(697,0,631),new(-743,0,676)
     };
-    public static int CampAt(V p,float distance){
-        for(int i=0;i<Camps.Length;i++){
-            float x=p.x-Camps[i].x,z=p.z-Camps[i].z;
-            if(x*x+z*z<distance*distance)return i;
+    static readonly SiteGrid outposts=new SiteGrid(Camps);
+    public static int CampAt(V p,float distance)=>outposts.Near(p,distance);
+    // XZ only. The order of source IDs is retained, including overlapping sites.
+    internal sealed class SiteGrid
+    {
+        const int Side=64,Border=36;
+        readonly V[] centres;
+        readonly List<int>[] buckets=new List<int>[Side*Side];
+        static int Slot(float c)=>Mathf.FloorToInt(c/Tile)+Side/2;
+        public SiteGrid(V[] source){
+            centres=source;
+            for(int i=0;i<source.Length;i++){
+                var p=source[i];
+                for(int x=Slot(p.x-Border);x<=Slot(p.x+Border);x++)
+                    for(int z=Slot(p.z-Border);z<=Slot(p.z+Border);z++)
+                        if((uint)x<Side&&(uint)z<Side)(buckets[x*Side+z]??=new List<int>(3)).Add(i);
+            }
         }
-        return -1;
+        public int Near(V p,float radius){
+            int x=Slot(p.x),z=Slot(p.z);
+            bool local=radius>=0&&radius<=Border&&(uint)x<Side&&(uint)z<Side;
+            var ids=local?buckets[x*Side+z]:null;
+            int n=local?ids?.Count??0:centres.Length;
+            for(int j=0;j<n;j++){
+                int i=local?ids[j]:j;
+                float dx=p.x-centres[i].x,dz=p.z-centres[i].z;
+                if(dx*dx+dz*dz<radius*radius)return i;
+            }
+            return -1;
+        }
     }
     // Water is laid at the local shoreline plane. Forest floor dips beneath it.
     public readonly struct Basin {
