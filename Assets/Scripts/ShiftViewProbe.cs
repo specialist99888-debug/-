@@ -14,6 +14,29 @@ public sealed partial class Shift
     string viewOutput,viewName;
     int pageShot=-1;
     Camera uiShot;
+    RenderTexture temporalTarget;
+    // Each line can switch device features in place, keeping the same URP
+    // asset, camera, driver and process. The final pose is identical for
+    // stills and moving views so trails are visible next to a still sample.
+    bool cycling;
+    float pan,yawAtEnd;
+    int vendorFrames;
+    void SwitchGPU(string[] data){
+        if(!cycling)return;
+        var q=savedPicture.Copy();
+        q.filter=(PineFilter)int.Parse(data[11]);
+        q.precision=int.Parse(data[12]);
+        q.sharpness=int.Parse(data[13]);
+        q.effects=data[14]=="1";
+        q.latency=int.Parse(data[15]);
+        q.aa=q.effects?1:0;
+        q.scale=int.Parse(data[16]);
+        ApplyPicture(q);
+        if(gpu.Retry||gpu.Active!=PineGPU.Choose(q.filter,gpu.Spatial,gpu.Fsr,gpu.Dlss,gpu.Stp))
+            throw new Exception("Unavailable filter selected");
+        if(gpu.Vendor)vendorFrames+=18;
+        Debug.Log($"SWITCH {data[0]} requested={q.filter} active={gpu.Active} mode={q.precision} queue={QualitySettings.maxQueuedFrames}");
+    }
     bool ViewInit(){
         viewOutput=Option("-resinShots");
         if(!Application.isBatchMode||!Directory.Exists(viewOutput))return false;
@@ -25,8 +48,16 @@ public sealed partial class Shift
         alias="Пихта";publicEndpoint=relayHost=addr="";
         AudioListener.volume=0;
         Application.targetFrameRate=60;
+        cycling=Option("-gpuMode")=="cycle";
+        if(cycling)gpu.Pacing.hiddenTest=true;
         if(Option("-samples")!="")PrepareBench();
         else if(Option("-reel")=="yes")ReelBegin();
+        else if(cycling||gpu.Temporal||picture.aa==3){
+            int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
+            temporalTarget=new RenderTexture(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
+            temporalTarget.Create();eye.enabled=false;
+            eye.targetTexture=temporalTarget;eye.aspect=(float)w/h;
+        }
         return true;
     }
     void ViewSetup(string line){
@@ -34,6 +65,7 @@ public sealed partial class Shift
         float F(int n,float fallback=0f)=>fields.Length>n?float.Parse(fields[n],CultureInfo.InvariantCulture):fallback;
         viewName=Path.GetFileName(fields[0]);
         if(pictureOpen)ClosePicture(false);
+        SwitchGPU(fields);pan=F(17);yawAtEnd=F(3);
         pageShot=fields[1]=="picture"?(int)F(2):-1;
         if(fields[1]=="menu"||pageShot>=0){
             Home();connectionTab=pageShot<0?(int)F(2,-1):-1;if(connectionTab>=0)Show(ScreenMode.Connect);
@@ -45,7 +77,7 @@ public sealed partial class Shift
             var point=District.Ground(new V(F(1),0,F(2)))+up*F(9,.04f);
             body.enabled=false;body.transform.position=me.p=point;body.enabled=true;
             game.map.PhysicsNear(game.crew);Physics.SyncTransforms();
-            yaw=me.yaw=F(3);pitch=me.pitch=F(4);
+            yaw=me.yaw=F(3)-pan*17;pitch=me.pitch=F(4);
             me.tool=(int)F(5);game.time=F(6);me.beam=F(7)>0;
             game.bossHP=game.bossMax=4800;
             var ahead=Quaternion.Euler(0,yaw,0)*V.forward;
@@ -60,11 +92,19 @@ public sealed partial class Shift
             if(benchTarget){BenchTick();return;}
             if(reel){ReelTick();return;}
             if(viewIndex>=viewRows.Length){
-                if(viewFrame++==0){Debug.Log("VIEW DONE "+viewIndex);Application.Quit(0);}
+                if(viewFrame++==0){
+                    if(temporalTarget){
+                        eye.targetTexture=null;temporalTarget.Release();Destroy(temporalTarget);
+                        if(gpu.Retry||gpu.Completed<(cycling?vendorFrames:gpu.Vendor?18*viewIndex:0))throw new Exception("Temporal frames missing");
+                    }
+                    Debug.Log("VIEW DONE "+viewIndex+" temporal="+gpu.Completed);Application.Quit(0);
+                }
                 return;
             }
             if(viewFrame==0)ViewSetup(viewRows[viewIndex]);
+            if(pan!=0)yaw=me.yaw=yawAtEnd-(17-viewFrame)*pan;
             RenderWorld(.018f);
+            if(temporalTarget)eye.Render();
             if(++viewFrame<18)return;
             var filespec=Path.Combine(viewOutput,viewName);
             Measure(filespec);
@@ -86,7 +126,7 @@ public sealed partial class Shift
     }
     void DrawBoard(RenderTexture colour,RenderTexture source){
         if(pageShot<0)return;
-        OpenPicture(Mathf.Min(pageShot,3));
+        OpenPicture(pageShot==5?0:pageShot);
         if(!uiShot){
             uiShot=Piece("Проверка экрана").gameObject.AddComponent<Camera>();
             uiShot.enabled=false;uiShot.orthographic=true;
@@ -103,14 +143,20 @@ public sealed partial class Shift
         var bounds=backdrop.rectTransform;
         bounds.anchorMin=Vector2.zero;bounds.anchorMax=Vector2.one;
         bounds.offsetMin=bounds.offsetMax=Vector2.zero;
+        float scale=rendererCopy.renderScale;
+        var filter=rendererCopy.upscalingFilter;
         try{
+            rendererCopy.upscalingFilter=UnityEngine.Rendering.Universal.UpscalingFilterSelection.Linear;
+            rendererCopy.renderScale=1;
             uiShot.targetTexture=colour;
             board.canvas.renderMode=RenderMode.ScreenSpaceCamera;
             board.canvas.worldCamera=uiShot;board.canvas.planeDistance=1;
-            if(pageShot==4)confirmUntil=Time.realtimeSinceStartup+DisplaySeconds;
+            if(pageShot==5)confirmUntil=Time.realtimeSinceStartup+DisplaySeconds;
             board.Resize(colour.width,colour.height);
             board.Draw();Canvas.ForceUpdateCanvases();uiShot.Render();
         }finally{
+            rendererCopy.upscalingFilter=filter;
+            rendererCopy.renderScale=scale;
             scene.SetActive(false);Destroy(scene);
             uiShot.targetTexture=null;
             board.canvas.renderMode=RenderMode.ScreenSpaceOverlay;
@@ -119,12 +165,12 @@ public sealed partial class Shift
     }
     void Measure(string path){
         int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
-        var hdr=RenderTexture.GetTemporary(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
+        var hdr=temporalTarget?temporalTarget:RenderTexture.GetTemporary(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
         var rt=RenderTexture.GetTemporary(w,h,pageShot>=0?24:0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         var before=RenderTexture.active;var prev=eye.targetTexture;
         var shot=new Texture2D(w,h,TextureFormat.RGB24,false);
         try{
-            eye.targetTexture=hdr;eye.aspect=(float)w/h;eye.Render();
+            if(!temporalTarget){eye.targetTexture=hdr;eye.aspect=(float)w/h;eye.Render();}
             if(pageShot<0)CopyForDisplay(hdr,rt);
             else DrawBoard(rt,hdr);
             RenderTexture.active=rt;
@@ -144,8 +190,9 @@ public sealed partial class Shift
             if(magenta>15||mean<2||white>w*h*.0003f||bright>w*h*.0012f)
                 throw new Exception("Invalid or clipped image "+viewName);
         }finally{
-            eye.targetTexture=prev;eye.ResetAspect();RenderTexture.active=before;
-            RenderTexture.ReleaseTemporary(hdr);RenderTexture.ReleaseTemporary(rt);Destroy(shot);
+            RenderTexture.active=before;
+            if(!temporalTarget){eye.targetTexture=prev;eye.ResetAspect();RenderTexture.ReleaseTemporary(hdr);}
+            RenderTexture.ReleaseTemporary(rt);Destroy(shot);
         }
     }
 }

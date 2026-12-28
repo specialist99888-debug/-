@@ -60,6 +60,7 @@ public sealed partial class Shift
             return;
         }
         if(id==PictureBoard.Discard||id==PictureBoard.Close){ClosePicture(false);return;}
+        if(id==PictureBoard.DriverLink){PickTab(4);return;}
         if(id==PictureBoard.Save){
             if(!PreviewDisplay())ClosePicture(true);
             else{dragging=-1;pictureHover=-1;}
@@ -133,7 +134,7 @@ public sealed partial class Shift
     string paceText;
     int oldRate=-1,oldScale;
     void DisplayRate(){
-        int pct=resolutionBudget.Value;
+        int pct=RenderPercent;
         if(oldRate!=frameRate||oldScale!=pct){
             oldRate=frameRate;oldScale=pct;
             paceText=frameRate+" FPS    /    "+pct+"%";

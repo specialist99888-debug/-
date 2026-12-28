@@ -62,6 +62,8 @@ public sealed partial class Shift
         double now=ClockMs();
         if(index>0)routeSamples[index-1].time=now-previous;
         if(index==measureCount){
+            if(gpu.Retry||gpu.Vendor&&gpu.Completed<(viewIndex+1)*viewFrame)
+                throw new Exception("Missing temporal submissions "+gpu.Completed);
             if(renderCount!=viewFrame)throw new Exception("Offscreen frames missing: "+renderCount);
             EndSample();
             viewIndex++;viewFrame=0;

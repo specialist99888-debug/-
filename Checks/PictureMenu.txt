@@ -2,4 +2,5 @@ Display picture 0
 Detail picture 1
 Colour picture 2
 Lens picture 3
-Confirm picture 4
+Gpu picture 4
+Confirm picture 5

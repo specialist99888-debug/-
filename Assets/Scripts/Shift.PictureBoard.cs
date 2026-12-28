@@ -19,10 +19,11 @@ public sealed partial class Shift
         float W=>width/scale;
         float H=>height/scale;
         public const int Span=746,Height=852,RowTop=211,Pitch=52,SlideX=383,SlideSpan=228;
-        public const int None=-1,Close=1,Factory=2,Discard=3,Save=4,Keep=5,Undo=6,View=7,
+        public const int None=-1,Close=1,Factory=2,Discard=3,Save=4,Keep=5,Undo=6,View=7,DriverLink=8,
             Presets=10,Tabs=20,Rows=30;
         static readonly string[] presets={"Быстро","Баланс","Высоко","Ультра"};
-        static readonly string[] tabs={"Экран","Детали","Свет","Камера"};
+        static readonly string[] tabs={"Экран","Детали","Свет","Камера","GPU"};
+        const float TabW=688f/5;
         static readonly Color32 ground=new(16,23,26,250),rim=new(84,91,85,255),dark=new(12,18,21,255),
             slab=new(32,42,45,255),lined=new(47,59,61,255),accent=new(255,164,45,255),
             paperWhite=new(255,242,208,255),soft=new(193,205,202,255),off=new(141,154,154,255),
@@ -84,7 +85,8 @@ public sealed partial class Shift
             if(Inside(p,664,23,52,48))return Close;
             if(Inside(p,W-left-361,H-top-88,329,56))return View;
             if(Inside(p,159,94,560,47))return Presets+Mathf.FloorToInt((p.x-159)/140);
-            if(Inside(p,29,152,688,51))return Tabs+Mathf.FloorToInt((p.x-29)/172);
+            if(Inside(p,29,152,688,51))return Tabs+Mathf.FloorToInt((p.x-29)/TabW);
+            if(owner.pictureTab==0&&Inside(p,30,490,685,166))return DriverLink;
             if(Inside(p,29,RowTop,688,owner.PageRows.Length*Pitch))return Rows+Mathf.FloorToInt((p.y-RowTop)/Pitch);
             if(Inside(p,30,777,160,52))return Factory;
             if(Inside(p,329,777,173,52))return Discard;
@@ -122,14 +124,14 @@ public sealed partial class Shift
                 paper.Box(px,y+98,133,40,selected?accent:over?paperWhite:lined,6);
                 Title(px,y+97,133,40,presets[i],19,selected||over?dark:paperWhite,1);
             }
-            for(int i=0;i<4;i++){
-                float tx=x+29+i*172;
+            for(int i=0;i<tabs.Length;i++){
+                float tx=x+29+i*TabW;
                 bool selected=i==owner.pictureTab,over=owner.pictureHover==Tabs+i;
                 var c=selected?accent:over?paperWhite:soft;
-                paper.Box(tx,y+152,169,49,selected||over?lined:slab,5);
-                if(selected)paper.Bar(tx,y+197,169,4,accent);
-                Icon(i,tx+32,y+176,c);
-                Title(tx+52,y+151,113,49,tabs[i],21,c);
+                paper.Box(tx,y+152,TabW-3,49,selected||over?lined:slab,5);
+                if(selected)paper.Bar(tx,y+197,TabW-3,4,accent);
+                Icon(i,tx+(i==4?34:i==2?28:23),y+176,c);
+                Title(tx+(i==4?55:i==2?49:42),y+151,87,49,tabs[i],20,c);
             }
         }
         void Icon(int index,float x,float y,Color32 c){
@@ -144,6 +146,14 @@ public sealed partial class Shift
                     for(int i=0;i<8;i++){
                         float a=i*.785398f,dx=Mathf.Cos(a),dy=Mathf.Sin(a);
                         paper.Line(x+dx*8.6f,y+dy*8.6f,x+dx*13,y+dy*13,2.4f,c);
+                    }break;
+                case 4:
+                    paper.Box(x-10,y-10,20,20,c,2);
+                    paper.Box(x-7,y-7,14,14,slab,2);
+                    paper.Box(x-4,y-4,8,8,c,1);
+                    for(int i=-6;i<=6;i+=6){
+                        paper.Bar(x+i-1,y-14,2,5,c);paper.Bar(x+i-1,y+9,2,5,c);
+                        paper.Bar(x-14,y+i-1,5,2,c);paper.Bar(x+9,y+i-1,5,2,c);
                     }break;
                 case 3:
                     paper.Box(x-13,y-8,26,18,c,3);paper.Box(x-6,y-11,12,7,c,2);
@@ -168,12 +178,13 @@ public sealed partial class Shift
                 paper.Box(x+644,y+12,56,28,!allowed?lined:yes?mint:rim,8);
                 paper.Box(x+(yes?673:648),y+16,23,20,!allowed?off:yes?dark:paperWhite,5);
             }else if(row.Slider){
-                float a=x+SlideX,w=SlideSpan*row.Fraction;
+                bool fixedRatio=owner.gpu.Temporal&&row==owner.pictureRows[4][3];
+                float a=x+SlideX,w=SlideSpan*(fixedRatio?Mathf.InverseLerp(row.min,row.max,owner.RenderPercent):row.Fraction);
                 paper.Bar(a,y+23,SlideSpan,6,rim);
                 paper.Bar(a,y+23,w,6,allowed?accent:off);
                 if(row.min<0)paper.Bar(a+SlideSpan*.5f-1,y+17,2,18,off);
                 paper.Box(a+w-7,y+14,14,24,allowed?paperWhite:off,4);
-                Title(x+627,y,72,50,row.Value,19,c,2);
+                Title(x+627,y,72,50,fixedRatio?owner.RenderPercent+"%":row.Value,19,c,2);
             }else{
                 float l=x+377,r=x+682;
                 if(allowed){
@@ -181,6 +192,11 @@ public sealed partial class Shift
                     paper.Triangle(r+9,y+25,r,y+17,r,y+33,accent);
                 }
                 string value=row==owner.pictureRows[0][1]&&owner.wantFull?Pixels(owner.desktopSize):row.Value;
+                if(owner.gpu.Temporal){
+                    if(row==owner.pictureRows[4][1]&&owner.gpu.Quality==PineGPU.Native&&owner.gpu.Active==PineFilter.DLSS)value="DLAA";
+                    if(row==owner.pictureRows[4][4])value="Выкл";
+                    if(row==owner.pictureRows[1][0])value=FilterTitle(owner.gpu.Active);
+                }
                 Title(l+21,y,r-l-33,50,value,19,c,1);
             }
         }
@@ -189,6 +205,39 @@ public sealed partial class Shift
             paper.Box(x,y+3,width,52,primary?rust:dark,7);
             paper.Box(x,y,width,52,over?paperWhite:primary?accent:lined,7);
             Title(x,y,width,50,label,20,over||primary?dark:paperWhite,1);
+        }
+        void GpuStatus(bool link){
+            float x=left+30,y=top+(link?490:535);
+            var device=owner.gpu;
+            var input=owner.InternalPixels(width,height);
+            var active=device.Active;
+            if(device.Active==PineFilter.FSR1&&owner.RenderPercent>100)active=PineFilter.Linear;
+            bool hover=link&&owner.pictureHover==DriverLink;
+            paper.Box(x,y,685,link?166:137,hover?lined:slab,9);
+            paper.Bar(x,y+15,4,36,mint);
+            Icon(4,x+32,y+31,mint);
+            Title(x+56,y+8,416,42,device.Name,21,paperWhite);
+            var api=device.Api switch {
+                UnityEngine.Rendering.GraphicsDeviceType.Direct3D12=>"DX12",
+                UnityEngine.Rendering.GraphicsDeviceType.Direct3D11=>"DX11",_=>device.Api.ToString()
+            };
+            Title(x+470,y+10,195,39,api+"   /   "+SystemInfo.graphicsMemorySize+" МБ",16,soft,2);
+            paper.Bar(x+17,y+57,651,1,lined);
+            string label=active==PineFilter.Linear&&owner.RenderPercent==100?"Без масштабирования":FilterTitle(active);
+            Title(x+18,y+59,267,37,label,18,mint);
+            Title(x+283,y+59,381,37,Pixels(input)+"    →    "+Pixels(new Vector2Int(width,height)),18,paperWhite,2);
+            if(link){
+                paper.Box(x+17,y+103,651,47,hover?paperWhite:accent,6);
+                Title(x+27,y+104,586,42,"GPU     Масштаб, резкость и задержка ввода",19,dark,1);
+                paper.Triangle(x+638,y+119,x+648,y+126,x+638,y+134,dark);
+            }else{
+                string help=device.Dlss?(device.CanDLAA?"DLSS и DLAA доступны":"DLSS доступен"):device.Api!=UnityEngine.Rendering.GraphicsDeviceType.Direct3D12?
+                    "Для FSR 2 откройте игру в DirectX 12":"DLSS доступен на совместимых GeForce RTX";
+                if(device.Retry||owner.picture.filter!=device.Active)help="Этот фильтр недоступен. Выбран совместимый режим.";
+                if(owner.picture.latency>1&&!device.Pacing.Supports(owner.picture.latency))
+                    help="Драйвер не поддерживает выбранный режим задержки.";
+                Title(x+18,y+94,648,34,help,16,soft);
+            }
         }
         void Contents(){
             var rows=owner.PageRows;
@@ -200,13 +249,13 @@ public sealed partial class Shift
                 Icon(3,x+69,y+601,accent);
                 Title(x+98,y+560,579,79,"В прицеле и на экране планшета размытие, зерно и цветовые искажения отключаются автоматически.",19,soft,0,false,true);
             }
-            if(tab<2){
-                string line=tab==0?"Экран   "+Pixels(owner.desktopSize)+"    /    "+SystemInfo.graphicsDeviceName:
-                    "Смена профиля сохраняет угол обзора, лимит кадров и цветокоррекцию.";
-                Title(x+41,y+632,665,40,line,16,soft);
-            }
+            if(tab==0||tab==4)GpuStatus(tab==0);
+            if(tab==1)Title(x+41,y+632,665,40,"Профиль сохраняет угол обзора, фильтр GPU, лимит FPS и цвет.",16,soft);
             var help=rows[owner.selectedRow];
             string hint=help.Available?help.hint:help.blocked;
+            if(tab==4&&owner.selectedRow==0&&help.Available)hint=owner.ModeHelp();
+            if(tab==4&&owner.selectedRow==5&&help.Available)hint=owner.LatencyHelp();
+            if(owner.pictureHover==DriverLink)hint="Открыть настройки для этой видеокарты.";
             if(owner.pictureHover>=Presets&&owner.pictureHover<Presets+4)
                 hint=owner.pictureHover switch {
                     Presets=>"Снижает разрешение мира до 75%. Без теней, отражений и свечения.",
@@ -231,10 +280,10 @@ public sealed partial class Shift
             paper.Bar(x,y+12,4,46,mint);
             string fps=owner.frameRate>0?owner.frameRate+" FPS":"Замер FPS";
             Title(x+17,y+2,138,63,fps,29,mint,0,true);
-            int pct=owner.resolutionBudget.Value;
-            string target=owner.picture.adaptive>0?"АВТО  ":"РЕНДЕР  ";
+            int pct=owner.RenderPercent;
+            string target=owner.gpu.Temporal?owner.gpu.Active+"  ":owner.picture.adaptive>0?"АВТО  ":"РЕНДЕР  ";
             Title(x+144,y+5,158,29,target+pct+"%",16,paperWhite,2);
-            Title(x+133,y+31,169,30,Pixels(new Vector2Int(Mathf.RoundToInt(width*pct*.01f),Mathf.RoundToInt(height*pct*.01f))),16,soft,2);
+            Title(x+133,y+31,169,30,Pixels(owner.InternalPixels(width,height)),16,soft,2);
             if(owner.net!=null)Title(x,y+79,313,36,"Смена продолжается",20,red,2);
             x=W-361;y=H-88;
             paper.Box(x,y,329,56,ground,9);

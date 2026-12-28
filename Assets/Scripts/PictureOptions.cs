@@ -13,7 +13,8 @@ public sealed class PictureOptions
     public int version=Version;
     public bool vsync,showFPS;
     public int fps=120,scale=100,adaptive,fov=68;
-    public bool upscale=true;
+    public PineFilter filter=PineFilter.FSR1;
+    public int precision,sharpness=48,latency,dlssPreset;
     public int aa,shadows,range,grass,water,occlusion,shafts,rain;
     public bool effects=true;
     public int glow,tone=1,exposure=5,contrast=6,saturation=8,warmth=2,vignette=22;
@@ -25,7 +26,7 @@ public sealed class PictureOptions
         return Preset(videoMemory>0&&videoMemory<=3072?0:videoMemory>0&&videoMemory<=5120?1:2);
     }
     public static PictureOptions Preset(int tier){
-        var p=new PictureOptions();
+        var p=new PictureOptions{filter=tier<2?PineFilter.FSR1:PineFilter.Linear};
         p.SetQuality(tier);
         return p;
     }
@@ -65,7 +66,11 @@ public sealed class PictureOptions
         if(Array.IndexOf(Goals,adaptive)<0)adaptive=0;
         scale=Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp(scale,50,125)*.2f)*5,50,125);
         fov=Mathf.Clamp(fov,55,90);
-        aa=Mathf.Clamp(aa,0,2);shadows=Mathf.Clamp(shadows,0,4);
+        if((uint)filter>(int)PineFilter.STP)filter=PineFilter.FSR1;
+        precision=Mathf.Clamp(precision,0,PineGPU.Native);sharpness=Mathf.Clamp(sharpness,0,100);
+        if((uint)latency>4)latency=0;
+        if(!PineGPU.ValidModel(dlssPreset,int.MaxValue))dlssPreset=0;
+        aa=Mathf.Clamp(aa,0,3);shadows=Mathf.Clamp(shadows,0,4);
         range=Mathf.Clamp(range,0,3);grass=Mathf.Clamp(grass,0,3);water=Mathf.Clamp(water,0,3);
         occlusion=Mathf.Clamp(occlusion,0,2);shafts=Mathf.Clamp(shafts,0,3);rain=Mathf.Clamp(rain,0,2);
         glow=Mathf.Clamp(glow,0,100);tone=Mathf.Clamp(tone,0,2);

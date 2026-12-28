@@ -1,16 +1,18 @@
 {
   "dependencies": {
     "com.firstgeargames.fishnet": "https://github.com/FirstGearGames/FishNet.git?path=Assets/FishNet#feab0ac48b503dda6db6b9bdebf5161f46850825",
+    "com.unity.pipeline": "1.2.0",
     "com.unity.render-pipelines.universal": "17.3.0",
-    "com.unity.modules.audio": "1.0.0",
-    "com.unity.modules.imgui": "1.0.0",
-    "com.unity.modules.physics": "1.0.0",
-    "com.unity.modules.imageconversion": "1.0.0",
-    "com.unity.modules.screencapture": "1.0.0",
-    "com.unity.modules.jsonserialize": "1.0.0",
-    "com.unity.modules.terrain": "1.0.0",
-    "com.unity.modules.particlesystem": "1.0.0",
     "com.unity.ugui": "2.0.0",
-    "com.unity.pipeline": "1.2.0"
+    "com.unity.modules.amd": "1.0.0",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.nvidia": "1.0.0",
+    "com.unity.modules.particlesystem": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.screencapture": "1.0.0",
+    "com.unity.modules.terrain": "1.0.0"
   }
 }

@@ -38,8 +38,8 @@ public static class PicturePlayTests
                 Invoke(board,"Resize",shape.x,shape.y);
                 var scale=(float)Read(board,"scale");var margin=(float)Read(board,"left");var top=(float)Read(board,"top");
                 Check(margin>10&&top>10&&scale*(746+margin)<shape.x&&scale*(top+852)<shape.y,"Case clipped");
-                for(int i=0;i<4;i++){
-                    var local=(Vector2)Invoke(board,"Local",new Vector2((margin+77+i*172)*scale,shape.y-(top+179)*scale));
+                for(int i=0;i<5;i++){
+                    var local=(Vector2)Invoke(board,"Local",new Vector2((margin+77+i*137.6f)*scale,shape.y-(top+179)*scale));
                     Check((int)Invoke(board,"Hit",local)==20+i,"Tab hit "+i);
                 }
             }
@@ -54,7 +54,17 @@ public static class PicturePlayTests
                 Check(Shader.GetGlobalFloat("_GrassReach")>0,"Grass fade");
                 Check((Shader.GetGlobalFloat("_PineReflections")>0)==(i>0),"Water reflections");
             }
-            Click(475,174);
+            Click(96,174);
+            Click(534,612);
+            Check((int)Read(scene,"pictureTab")==4,"GPU shortcut");
+            Click(383,393);
+            Check(P().scale==50&&Mathf.Abs(asset.renderScale-.5f)<.001f,"Manual resolution");
+            Click(611,393);
+            Check(P().scale==125,"Supersampling");
+            int before=P().precision;
+            Click(649,290);
+            Check(P().precision==before,"Locked temporal presets");
+            Click(337,174);
             Check((int)Read(scene,"pictureTab")==2,"Light tab");
             var bloom=(Bloom)Read(scene,"bloom");
             Click(390,234);

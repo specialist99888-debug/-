@@ -51,6 +51,35 @@ public static class PictureTests
                 Require(Array.IndexOf(list,size)==i,"Duplicate size");
             }
         }
+        var pipeline=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+        Require(pipeline.upscalingFilter==UpscalingFilterSelection.STP,"Keep STP resources");
+        Require(pipeline.upscalerName==PineUpscaler.Id,"Bind temporal adapter");
+        foreach(PineFilter filter in Enum.GetValues(typeof(PineFilter))){
+            for(int flags=0;flags<16;flags++){
+                bool spatial=(flags&1)!=0,amd=(flags&2)!=0,nvidia=(flags&4)!=0,stp=(flags&8)!=0;
+                var actual=PineGPU.Choose(filter,spatial,amd,nvidia,stp);
+                Require(PineGPU.Supports(actual,spatial,amd,nvidia,stp),"Unsupported selection");
+                Require(filter==actual||!PineGPU.Supports(filter,spatial,amd,nvidia,stp),"Unnecessary fallback");
+            }
+        }
+        Require(PineGPU.Choose(PineFilter.DLSS,true,true,false,true)==PineFilter.FSR1,"RTX settings on Radeon");
+        Require(PineGPU.Choose(PineFilter.DLSS,true,true,true,true)==PineFilter.DLSS,"RTX device");
+        var invalid=PictureOptions.Decode("{\"filter\":77,\"sharpness\":200,\"precision\":-7,\"latency\":19}",4096);
+        Require(invalid.filter==PineFilter.FSR1&&invalid.sharpness==100&&invalid.precision==0&&invalid.latency==0,"Invalid device settings");
+        for(int i=0;i<5;i++){
+            var profile=PictureOptions.Preset(2);
+            profile.filter=PineFilter.FSR2;profile.latency=2;profile.precision=i;profile.sharpness=35;
+            var copy=PictureOptions.Decode(JsonUtility.ToJson(profile),4096);
+            Require(copy.filter==profile.filter&&copy.precision==i&&copy.latency==2&&copy.sharpness==35,"GPU persistence");
+        }
+        foreach(int mask in new[]{0,1,4,7,10,31,128,4096}){
+            int seen=0;
+            foreach(int model in PineGPU.Models(mask)){
+                Require(model==0||PineGPU.ValidModel(model,mask),"Preset matches device");
+                seen|=model;
+            }
+            Require(seen==mask&&!PineGPU.ValidModel(3,mask),"No compound or hidden presets");
+        }
         bool low=false,high=false,tone=false,grain=false,motion=false,focus=false,fringe=false;
         foreach(var id in AssetDatabase.FindAssets("t:VolumeProfile",new[]{"Assets"})){
             var profile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(AssetDatabase.GUIDToAssetPath(id));

@@ -55,6 +55,53 @@ public sealed partial class Shift
     PictureRow[][] pictureRows;
     PictureRow[] PageRows=>pictureRows[pictureTab];
     int pictureTab,selectedRow;
+    const string FixedScale="Этот режим сам задаёт масштаб. Для ручной настройки выберите линейный фильтр или AMD FSR 1.";
+    static string FilterTitle(PineFilter which)=>which switch {
+        PineFilter.FSR1=>"AMD FSR 1",PineFilter.FSR2=>"AMD FSR 2",PineFilter.DLSS=>"NVIDIA DLSS",
+        PineFilter.STP=>"Unity STP",_=>"Линейный"
+    };
+    static string DriverTitle(int method)=>method switch {
+        1=>"Очередь в 1 кадр",2=>"AMD Anti-Lag 2",3=>"NVIDIA Low Latency",4=>"NVIDIA + Boost",_=>"Стандарт"
+    };
+    string ModeHelp()=>gpu.Active switch {
+        PineFilter.DLSS=>"DLSS восстанавливает детали по нескольким кадрам. DLAA сглаживает без снижения разрешения.",
+        PineFilter.FSR2=>"FSR 2 использует движение и глубину. Попробуйте «Качество» для чёткости или «Баланс» для FPS.",
+        PineFilter.STP=>"Временное сглаживание Unity. Работает на разных видеокартах. Может смягчить детали при поворотах.",
+        PineFilter.FSR1=>"Быстрый фильтр AMD. Понизьте масштаб рендера для прироста FPS. При 100% доступна коррекция резкости.",
+        _=>"При 100% мир отрисовывается в полном размере. Снизьте масштаб вручную или выберите FSR, DLSS либо STP."
+    };
+    string LatencyHelp()=>gpu.Pacing.Effective(editPicture.latency) switch {
+        2=>"AMD Anti-Lag 2 согласует работу процессора и видеокарты перед опросом мыши и клавиатуры.",
+        3=>"Драйвер NVIDIA сокращает ожидание между вводом и выводом кадра. Работает и без DLSS.",
+        4=>"Режим Boost запрашивает высокие частоты GPU даже при слабой нагрузке. Выше нагрев и расход энергии.",
+        _=>"Более короткая очередь ускоряет отклик мыши и может снизить FPS. Сетевая задержка не изменится."
+    };
+    PictureRow[] VideoRows(PictureOptions p,string[] goals){
+        var methods=Array.FindAll((PineFilter[])Enum.GetValues(typeof(PineFilter)),gpu.Supports);
+        var drivers=Array.FindAll(new[]{0,1,2,3,4},gpu.Pacing.Supports);
+        var modes=new[]{"Качество","Баланс","Скорость","Макс. скорость","Родное разрешение"};
+        var qualities=Array.FindAll(new[]{0,1,2,3,4},gpu.AllowsQuality);
+        var models=gpu.CurrentModels();
+        var dlss=ListRow("Модель DLSS","«Авто» доверяет выбор библиотеке NVIDIA. Доступные профили зависят от режима качества и видеокарты.",
+            ()=>Math.Max(0,Array.IndexOf(models,gpu.Model)),i=>p.dlssPreset=models[i],
+            Array.ConvertAll(models,PineGPU.ModelName),()=>models.Length>1,"В этом режиме модель выбирает NVIDIA.");
+        Func<bool> manual=()=>!gpu.Temporal;
+        return new[]{
+            ListRow("Масштабирование","",()=>Math.Max(0,Array.IndexOf(methods,gpu.Active)),
+                i=>p.filter=methods[i],Array.ConvertAll(methods,FilterTitle),()=>methods.Length>1,"Нет поддерживаемых фильтров."),
+            ListRow("Режим качества","На максимальной скорости исходное разрешение уменьшается втрое. Для 1080p лучше начать с «Качества».",
+                ()=>Math.Max(0,Array.IndexOf(qualities,gpu.Quality)),i=>p.precision=qualities[i],Array.ConvertAll(qualities,i=>modes[i]),()=>gpu.Temporal,"Выберите FSR 2, STP или DLSS. Для FSR 1 масштаб задаётся вручную."),
+            gpu.Active==PineFilter.DLSS?dlss:RangeRow("Резкость","Контуры кромок, ветвей и вывесок. Если видны светлые ореолы, уменьшите значение.",
+                ()=>p.sharpness,i=>p.sharpness=i,0,100,1,"%",()=>gpu.Active==PineFilter.FSR2||
+                gpu.Active==PineFilter.FSR1&&p.scale<=100,"Резкость доступна для AMD FSR 1 при масштабе до 100% и для AMD FSR 2."),
+            RangeRow("Масштаб рендера","Влияет на чёткость мира и нагрузку на видеокарту. Меню и HUD сохраняют своё разрешение.",
+                ()=>p.scale,i=>p.scale=i,50,125,5,"%",manual,FixedScale),
+            ListRow("Автомасштаб","При просадках снижает масштаб на время. Цель ограничена лимитом FPS или частотой монитора.",
+                ()=>Array.IndexOf(PictureOptions.Goals,p.adaptive),i=>p.adaptive=PictureOptions.Goals[i],goals,manual,FixedScale),
+            ListRow("Задержка ввода","",()=>Math.Max(0,Array.IndexOf(drivers,gpu.Pacing.Effective(p.latency))),
+                i=>p.latency=drivers[i],Array.ConvertAll(drivers,DriverTitle),()=>gpu.CanQueue,"Недоступно для этого графического API.")
+        };
+    }
     void DefineOptions(){
         var p=editPicture;
         Func<bool> post=()=>p.effects;
@@ -68,12 +115,6 @@ public sealed partial class Shift
                 ListRow("Разрешение","Размер окна в пикселях. В режиме без рамки используется разрешение монитора.",
                     ()=>sizeChoice,i=>sizeChoice=i,sizes,()=>CanResize&&!wantFull,
                     "В режиме без рамки используется разрешение монитора. Для ускорения измените масштаб рендера."),
-                RangeRow("Масштаб рендера","Влияет на чёткость мира и нагрузку на видеокарту. Меню и HUD сохраняют своё разрешение.",
-                    ()=>p.scale,i=>p.scale=i,50,125,5,"%"),
-                ListRow("Масштабирование","FSR 1 повышает резкость при рендере ниже 100%. Линейный фильтр даёт более мягкую картинку.",
-                    ()=>p.upscale?1:0,i=>p.upscale=i==1,new[]{"Линейное","AMD FSR 1"},()=>p.scale<100||p.adaptive!=0,"Выберите масштаб ниже 100% или включите автомасштаб."),
-                ListRow("Автомасштаб","При просадках снижает масштаб на время. Цель ограничена лимитом FPS или частотой монитора.",
-                    ()=>Array.IndexOf(PictureOptions.Goals,p.adaptive),i=>p.adaptive=PictureOptions.Goals[i],goals),
                 SwitchRow("Вертикальная синхронизация","Убирает разрывы изображения. На некоторых мониторах увеличивает задержку управления.",
                     ()=>p.vsync,v=>p.vsync=v),
                 ListRow("Лимит кадров","Ограничивает FPS в игре. В главном меню лимит снижается до 60, чтобы видеокарта не грелась.",
@@ -81,8 +122,8 @@ public sealed partial class Shift
                 SwitchRow("Счётчик FPS","Показывает частоту кадров и текущий масштаб рендера во время смены.",()=>p.showFPS,v=>p.showFPS=v)
             },
             new[]{
-                ListRow("Сглаживание","FXAA сглаживает края с минимальной нагрузкой. SMAA лучше сохраняет мелкие детали.",
-                    ()=>p.aa,i=>p.aa=i,new[]{"Выкл","FXAA","SMAA"}),
+                ListRow("Сглаживание","FXAA работает быстро, SMAA сохраняет мелкие детали. TAA уменьшает мерцание движения.",
+                    ()=>p.aa,i=>p.aa=i,new[]{"Выкл","FXAA","SMAA","TAA"},()=>!gpu.Temporal,"Выбранный на вкладке GPU режим уже выполняет сглаживание."),
                 ListRow("Тени","Дальность и разрешение теней от солнца. Снижайте в первую очередь при просадках в лесу.",
                     ()=>p.shadows,i=>p.shadows=i,new[]{"Выкл","Низкие","Средние","Высокие","Ультра"}),
                 ListRow("Дальность прорисовки","Влияет на видимость дальних деревьев и детализацию крон. Условия охоты остаются прежними.",
@@ -127,7 +168,8 @@ public sealed partial class Shift
                     ()=>p.grain,i=>p.grain=i,0,100,1,"%",post),
                 RangeRow("Хроматическая аберрация","Лёгкое расхождение цветов у края объектива. При дискомфорте оставьте 0.",
                     ()=>p.fringe,i=>p.fringe=i,0,100,1,"%",post)
-            }
+            },
+            VideoRows(p,goals)
         };
     }
 }

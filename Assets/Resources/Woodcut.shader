@@ -6,7 +6,7 @@ Shader "Pine/Woodcut"
   Tags {"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry"}
   Cull Off
   HLSLINCLUDE
-  // The same displacement is used in all three passes, so the ink edge and
+  // The same displacement is used in all passes, so the ink edge and
   // shadow of a bending fern stay attached to the colour image.
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
   float _Woodland, _Held, _PilotCut, _HeldPeak;
@@ -361,6 +361,48 @@ Shader "Pine/Woodcut"
      o.uv=float3(uv,tint.a);return o;
    }
    float4 frag(DepthV i):SV_Target{ResinEdge(i.w);if(sprig(i.uv.z))Sprays(i.uv.xy,i.uv.z);return i.p.z;}
+   ENDHLSL
+  }
+  Pass
+  {
+   Name "MotionVectors"
+   Tags {"LightMode"="MotionVectors"}
+   ColorMask RG
+   HLSLPROGRAM
+   #pragma target 4.5
+   #pragma multi_compile_instancing
+   #pragma instancing_options assumeuniformscaling nolodfade nolightprobe nolightmap
+   #pragma vertex velocityVertex
+   #pragma fragment velocityPixel
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MotionVectorsCommon.hlsl"
+   struct MVIn {float4 pos:POSITION;float4 tint:COLOR;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
+   struct MVOut {
+     float4 pos:SV_POSITION;
+     float4 current:TEXCOORD0;
+     float4 previous:TEXCOORD1;
+     float3 world:TEXCOORD2;
+     float3 leaf:TEXCOORD3;
+     UNITY_VERTEX_INPUT_INSTANCE_ID
+   };
+   MVOut velocityVertex(MVIn i){
+     UNITY_SETUP_INSTANCE_ID(i);
+     MVOut o;
+     UNITY_TRANSFER_INSTANCE_ID(i,o);
+     float3 basePos=TransformObjectToWorld(i.pos.xyz);
+     float3 oldPos=(_Woodland>.5)?basePos:mul(UNITY_PREV_MATRIX_M,i.pos).xyz;
+     o.world=Wind(basePos,i.tint.rgb,_Time.y);
+     o.pos=TransformWorldToHClip(o.world);
+     o.current=mul(_NonJitteredViewProjMatrix,float4(o.world,1));
+     o.previous=mul(_PrevViewProjMatrix,float4(Wind(oldPos,i.tint.rgb,_Time.y-unity_DeltaTime.x),1));
+     o.leaf=float3(i.uv,i.tint.a);
+     return o;
+   }
+   float4 velocityPixel(MVOut i):SV_Target{
+     UNITY_SETUP_INSTANCE_ID(i);
+     ResinEdge(i.world);
+     if(sprig(i.leaf.z))Sprays(i.leaf.xy,i.leaf.z);
+     return float4(CalcNdcMotionVectorFromCsPositions(i.current,i.previous),0,0);
+   }
    ENDHLSL
   }
  }
