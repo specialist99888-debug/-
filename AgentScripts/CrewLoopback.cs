@@ -30,6 +30,11 @@ public static class CrewLoopback
             var root = new GameObject("Crew loopback");
             if(root.scene!=scene) SceneManager.MoveGameObjectToScene(root,scene);
             var field = new ResinField(root.transform);
+            // The eastern gallery has a real cut in the terrain. Use its
+            // walkable steel deck and gates in the authority tests too.
+            var pit=new GameObject("Mine").transform;
+            pit.SetParent(root.transform,false);pit.position=District.Sites[2];
+            Outposts.Build(2,pit);
             var bodies = new CharacterController[Contract.Limit];
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -235,6 +240,12 @@ public static class CrewLoopback
 
         void Stations()
         {
+            // Parked clients are unattended during the other five jobs.
+            // Start the combat trial separately once all machines are tested.
+            void WorkFrames(int n){
+                while(n>0){game.InitHorrors();int portion=Math.Min(n,140);Tick(portion);n-=portion;}
+            }
+            game.InitHorrors();
             for (int stage=0;stage<2;stage++)
             {
                 for (int i=0;i<N;i++) Place(i,District.Sites[i]+Outposts.Approach(i,stage));
@@ -249,13 +260,16 @@ public static class CrewLoopback
                 Tick(56);
                 for (int i=0;i<N;i++) Submit(i,Op.None);
                 for(int i=0;i<N;i++)if(Contract.HasWorkshop(i))
-                    SitePath.Run(game,i,stage,(op,n)=>Submit(i,op,select:n),Tick);
+                    SitePath.Run(game,i,stage,(op,n)=>Submit(i,op,select:n),WorkFrames);
                 Confirm("completed panels "+stage,c=>c.stations.All(v=>v==stage+1)&&c.crew.All(p=>p.task<0));
             }
             Confirm("regional bonuses", c=>c.Completed==6 && c.cash==1200 && c.Price(0)==60 && c.Price(3)==220);
             Submit(4,Op.SignalPing);
             Confirm("powered radio relay",c=>c.crew[4].signal==5 && c.crew[4].receiver==8);
             bool AnyEncounter(Contract c)=>c.crew.Any(p=>c.Danger(p).Length>0);
+            // Long jobs can outlast the first encounter. Exercise a fresh
+            // server-authored event instead of relying on random cooldowns.
+            if(!AnyEncounter(game))game.Attract(Contract.Machine(0),0);
             for (int i=0; i<240 && !AnyEncounter(game); i++) Tick(1);
             Confirm("active creature and warning",AnyEncounter);
             // Bring everyone back to the yard after the long-distance replication checks.

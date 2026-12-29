@@ -100,7 +100,13 @@ public sealed partial class Shift
             yaw=me.yaw=F(3)-pan*17;pitch=me.pitch=F(4);
             me.tool=(int)F(5);game.time=F(6);me.beam=F(7)>0;
             int works=(int)F(20);
-            if(works>0){
+            if(works>=4&&works<=7){
+                game.stations[2]=(byte)(works==4?0:2);game.pit.bottom=works>=5;
+                game.pit.core=works==6;game.pit.open=works>=6;game.pit.bridged=works==4?1:3;
+                game.pit.shield=works>=6?3:0;game.pit.strikes=works==6?3:0;
+                Outposts.SyncCage(game);
+            }
+            else if(works>0&&works<=3){
                 game.stations[0]=(byte)(works>1?2:0);
                 game.mill.pin=works==1?0:game.PinGoal;game.mill.gear=2;
                 game.mill.load=works==2?.44f:0;game.mill.detent=works==2?1:0;

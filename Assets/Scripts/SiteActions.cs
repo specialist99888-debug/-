@@ -8,9 +8,9 @@ using Op=Contract.ActionId;
 // fire at any time. No client chooses a location, a reward, or a target.
 public sealed partial class Contract
 {
-    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake }
-    public static bool HasWorkshop(int site)=>site==0;
-    public static readonly V[] DeskAt={new(1.97f,0,1.58f)};
+    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake, Fuses, Lift, Geode, Core, Release }
+    public static bool HasWorkshop(int site)=>site==0||site==2;
+    public static readonly V[] DeskAt={new(1.97f,0,1.58f),default,new(-2.39f,0,-2.36f)};
     public byte instructions,drawers,emptiedDrawers;
     readonly float[] drawerDelay=new float[6];
     public bool DrawerOpen(int s)=>(drawers&(1<<s))!=0;
@@ -18,7 +18,9 @@ public sealed partial class Contract
     public bool Knows(int s)=>(instructions&(1<<s))!=0;
     public int DrawerPrice(int s)=>45+10*((RouteRoll(43+s)>>4)%5);
     public static readonly string[] Tips={
-        "У пилы щёлкает? Глуши мотор и иди тихо."
+        "У пилы щёлкает? Глуши мотор и иди тихо.",
+        "",
+        "Без тока идите на юг. Лестница за засовом."
     };
     public V ServiceDesk(int s)=>District.Sites[s]+DeskAt[s];
     public bool Front(Crew p,V place,float reach=2.74f,float height=1.28f,float lip=.53f){
@@ -34,6 +36,7 @@ public sealed partial class Contract
         int site=District.Site(p.p);
         if(!HasWorkshop(site))return Fixture.None;
         if(Front(p,ServiceDesk(site),2.51f,.98f,DrawerOpen(site)?1.02f:.57f))return Fixture.Drawer;
+        if(site==2)return MineFixture(p);
         if(site==0){
             if(Front(p,MillStop,2.25f,1.32f,.27f))return Fixture.MillBrake;
             var a=District.Sites[0]+Outposts.Station(0,0);
@@ -45,7 +48,7 @@ public sealed partial class Contract
     }
     public bool TakesAlt(Crew p){
         var at=FixtureAt(p);
-        return at==Fixture.MillDriver||at==Fixture.MillPin;
+        return at==Fixture.MillDriver||at==Fixture.MillPin||at==Fixture.Fuses||at==Fixture.Core||at==Fixture.Lift;
     }
     bool UseFixture(int id,Crew p,Op op){
         if(op!=Op.Use&&op!=Op.AltUse&&op!=Op.Brake)return false;
@@ -70,6 +73,7 @@ public sealed partial class Contract
             return true;
         }
         if(s==0)UseMill(id,p,at,op);
+        if(s==2)UsePit(id,p,at,op);
         return true;
     }
     void AwardSite(int site){
@@ -79,21 +83,23 @@ public sealed partial class Contract
         News(District.Names[site]+"   +200 кр.   /   "+Benefits[site],"horn");
     }
     void WorksTick(float dt){
+        if(pit.Busy||pit.Guard||pit.lockout>0)PitTick(dt);
         if(state!=Result.Live){mill.power=false;return;}
         for(int i=0;i<drawerDelay.Length;i++)drawerDelay[i]=Mathf.Max(0,drawerDelay[i]-dt);
         MillTick(dt);
     }
     void ClearWorks(){
         drawers=emptiedDrawers=0;Array.Clear(drawerDelay,0,drawerDelay.Length);
-        mill=new Mill();
+        mill=new Mill();pit=new Pit();
+        Outposts.SyncCage(this);
     }
     void WriteWorks(BinaryWriter w){
         w.Write(instructions);w.Write(drawers);w.Write(emptiedDrawers);
-        mill.WriteTo(w);
+        mill.WriteTo(w);pit.WriteTo(w);
     }
     void ReadWorks(BinaryReader r){
         instructions=r.ReadByte();drawers=r.ReadByte();emptiedDrawers=r.ReadByte();
         if((emptiedDrawers&~drawers)!=0||drawers>63||instructions>63)throw new InvalidDataException("Содержимое тумбы");
-        mill.ReadFrom(r);
+        mill.ReadFrom(r);pit.ReadFrom(r);
     }
 }

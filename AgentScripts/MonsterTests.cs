@@ -85,7 +85,7 @@ public static class MonsterTests
             game.InitHorrors();
             // The daytime mill responds to engine noise. The unpowered
             // yard is still Watcher territory after dark.
-            if(site==0)game.time=Contract.Dusk+1;
+            if(site==0||site==2)game.time=Contract.Dusk+1;
             worker=game.crew[0]=new Contract.Crew{p=District.Sites[site],name="Дозор"};
             worker.beam=site==4;
             int attempts=0;

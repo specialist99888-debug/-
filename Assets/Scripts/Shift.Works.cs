@@ -4,6 +4,8 @@ using Fx=Contract.Fixture;
 public sealed partial class Shift
 {
     string SiteTitle(int post){
+        if(post==2&&game.stations[2]==1)return "Спустите клеть";
+        if(post==2&&game.stations[2]==2)return game.pit.core?"Выход по южной лестнице":"Геода или сердечник";
         if(post==0){
             if(game.stations[0]==0)return game.Belt?"Натяните приводной ремень":"Разблокируйте ролик";
             var m=game.mill;
@@ -18,7 +20,48 @@ public sealed partial class Shift
             if(m.power)return "Партия  "+(m.boxes+1)+" / 3     "+Mathf.FloorToInt(m.load*100)+"%     G   Стоп";
             if(!m.Exhausted)return "На выдаче   "+m.boxes+" / 3     Цех 2";
         }
+        if(post==2)return game.pit.core?"Ищите зелёные стрелки":game.stations[2]==0?"[6]   Замкните три контакта":game.stations[2]==1?"У вагонетки направо":"За сердечник отключат свет";
         return previous;
+    }
+    bool MineHint(Fx at,ref string hint,ref string extra){
+        var m=game.pit;
+        if(at==Fx.Fuses){
+            if(game.stations[2]>0){
+                hint=m.core?"Питание снято":"Питание подключено";
+                extra=m.core?"Уходите через южную лестницу":"По рельсам до вагонетки, затем направо";
+            }else{
+                hint=me.tool!=5?"[6]   Ключ для контактов":m.fuse==game.FuseOrder(m.bridged)?
+                   "R   Зажать контакт  "+(m.fuse+1):"E   Перейти к следующей клемме";
+                extra="Замкнуто   "+m.bridged+" / 3      Найдите зелёную клемму   "+(game.FuseOrder(m.bridged)+1);
+            }
+            return true;
+        }
+        if(at==Fx.Lift){
+            bool inside=game.AtCage(me);
+            if(m.core){hint="Клеть обесточена";extra="За зелёными стрелками до лестницы на юге";}
+            else if(game.stations[2]==0){hint="Нет тока";extra="Подключите щит у входа в шахту";}
+            else if(m.moving){hint=m.bottom?"Поднимаемся":"Спускаемся";extra="Глубина   "+(-m.Height).ToString("F1")+" м";}
+            else if(m.delay>0){hint=(m.bottom?"Вверх":"Вниз")+" через  "+Mathf.CeilToInt(m.delay)+" с";extra=game.Carrying(local)?"Встаньте в центре клети":"Отойдите от порога     G    Отмена";}
+            else{
+                bool below=me.p.y<Contract.PitOrigin.y-3;
+                hint="E   "+(inside?m.bottom?"Подняться":"Спуститься":below!=m.bottom?"Вызвать клеть":m.bottom?"Поднять клеть":"Опустить клеть");
+                extra=inside?"Встаньте в центре платформы":below!=m.bottom?"Удерживать кнопку не нужно":"R   Пуск с задержкой 6 с   /   Успейте войти";
+            }
+            return true;
+        }
+        if(at==Fx.Geode){
+            hint=m.strikes==3?"Жила разобрана":me.tool==6?"E   Отбить породу   "+m.strikes+" / 3":"[7]   Нужна кирка";
+            extra=m.strikes==3?"Контейнер справа":"Геода   "+game.GeodePrice+" кр.    /    Теряет цену при падении";
+            return true;
+        }
+        if(at==Fx.Release){
+            hint=m.open?"Засов снят":"E   Отпереть аварийный выход";
+            extra="Лестница выводит к вагонетке";return true;
+        }
+        if(at!=Fx.Core)return false;
+        hint=m.core?"Питания нет":m.Busy?"Клеть в пути":m.Ready?"R   Извлечь за "+game.HeartPrice+" кр.    /    E   Закрыть":m.Guard?"Кожух поднимается":"E   Открыть кожух   "+game.HeartPrice+" кр.";
+        extra=m.core?"Запасной выход на юге":"Без сердечника погаснет свет и встанет клеть";
+        return true;
     }
     bool FixtureHint(ref string hint,ref string extra){
         if(game.Carrying(local)||me.task>=0)return false;
@@ -30,6 +73,7 @@ public sealed partial class Shift
             extra=game.DrawerLooted(s)?"Пусто    /    J   Пометки бригады":game.DrawerOpen(s)?"Бинт для бригады   /   Припасы займут одно место":"Документы и припасы";
             return true;
         }
+        if(MineHint(at,ref hint,ref extra))return true;
         var m=game.mill;
         if(at==Fx.MillBrake){
             hint=m.power?"E    Аварийный стоп":"Аварийный выключатель";

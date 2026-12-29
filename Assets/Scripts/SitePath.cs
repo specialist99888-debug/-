@@ -27,6 +27,20 @@ public static class SitePath
                 }
             }
         }
+        if(site==2){
+            Wait(.51f);
+            if(phase==0){
+                send(Op.Use,0);
+                if(c.pit.fuse!=0||c.pit.bridged!=0)throw new Exception("Fuse spanner required");
+                for(int k=0;k<3;k++){
+                    for(int i=0;i<4&&c.pit.fuse!=c.FuseOrder(k);i++){send(Op.Use,5);Wait(.44f);}
+                    send(Op.AltUse,5);Wait(.49f);
+                }
+            }else{
+                send(Op.Use,0);Wait(Contract.TravelTime+2.01f);
+                if(!c.pit.bottom||c.pit.Busy)throw new Exception("Cage not docked at the lower floor");
+            }
+        }
         if(c.stations[site]!=phase+1)throw new Exception("Visit "+site+"/"+phase+" failed, mill "+c.mill.pin+"/"+c.PinGoal+", turns "+c.mill.cranks);
     }
 }

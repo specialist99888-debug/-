@@ -232,6 +232,10 @@ public static class District
     static float Smooth(float a,float b,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,x));
     static float Sample(float x,float z)
     {
+        // Only terrain vertices underneath the sealed eastern gallery
+        // are cut down. The steel deck above is a second, walkable surface.
+        V mine=Sites[2];float dx=x-mine.x,dz=z-mine.z;
+        if(dx>=10&&dx<=22&&dz>=-2&&dz<=19)return mine.y-Contract.SeamDepth;
         float h=BaseHeight(x,z);
         var p=new V(x,0,z);
         int i=CampAt(p,19);

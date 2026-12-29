@@ -25,6 +25,11 @@ public static class ContractTests
             var root = new GameObject("Contract smoke tests");
             if(root.scene!=scene) SceneManager.MoveGameObjectToScene(root,scene);
             var field = new ResinField(root.transform);
+            // The eastern gallery has a real cut in the terrain. Use its
+            // walkable steel deck and gates in the authority tests too.
+            var pit=new GameObject("Mine").transform;
+            pit.SetParent(root.transform,false);pit.position=District.Sites[2];
+            Outposts.Build(2,pit);
             var bodies = new CharacterController[Contract.Limit];
             for (int i = 0; i < bodies.Length; i++)
             {

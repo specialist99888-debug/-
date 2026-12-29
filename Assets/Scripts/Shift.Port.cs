@@ -95,6 +95,7 @@ public sealed partial class Shift
     bool CargoPrompt()=>Contract.AtShed(me)||game.AtScale(me)&&me.haul>0||game.ReachBale(local)!=null;
     bool PortHint(ref string hint,ref string extra){
         if(game.HeldBale(local) is { } held){
+            if(game.FixtureAt(me)==Contract.Fixture.Lift)return MineHint(Contract.Fixture.Lift,ref hint,ref extra);
             bool driver=held.lead==local;
             hint=game.CanStow(local)?"E    На весы    +"+held.value+" кр.":
                 !driver?"Вдвоём с "+game.crew[held.lead].name:

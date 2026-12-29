@@ -8,7 +8,7 @@ public static partial class Outposts
     static readonly V[,] panels = {
         {new(-11.82f,0,.61f), new(-8.06f,0,.58f)},
         {new(3.683f,.27f,-11), new(17.428f,.27f,5)},
-        {new(-3,0,-9), new(6,0,17)},
+        {new(-3,0,-9), new(8.15f,0,18.64f)},
         {new(-9,0,-5), new(4,0,8)},
         {new(-6,0,-5), new(6,0,10)},
         {new(-10,0,-7), new(8,0,10)}
@@ -16,7 +16,7 @@ public static partial class Outposts
     static readonly V[,] supply = {
         {new(-11,0,-4), new(8,0,-6), new(-6,0,12)},
         {new(-15.81f,.275f,5.91f), new(0,.275f,19), new(18.22f,.27f,-2.36f)},
-        {new(-3.1f,0,9), new(-2,0,23), new(17,0,16)},
+        {new(-3.1f,0,9), new(-2,0,23), new(18.52f,0,18.79f)},
         {new(-12,0,-2), new(1,0,5), new(10,0,15)},
         {new(-9,0,-3), new(7,0,2), new(-6,0,13)},
         {new(-6,0,-5), new(2.12f,0,7), new(15,0,-3)}
@@ -52,6 +52,7 @@ public static partial class Outposts
         public int active=-1;
         public Cabinet cabinet;
         public SawAssembly saw;
+        public PitRig cage;
         public Site(Transform parent){root=parent;}
         public void Block(V p,V size){
             var box=root.gameObject.AddComponent<BoxCollider>();box.center=p;box.size=size;
@@ -103,7 +104,7 @@ public static partial class Outposts
             case 0:break; // blade speed follows the motor, including its rundown
             case 1:s.motion.localPosition=Berth+Y*(Mathf.Sin(t*1.6f)*.022f);
                 s.motion.localRotation=Ry(-23)*Rz(Mathf.Sin(t*1.26f)*1.17f);break;
-            case 2:s.motion.localPosition=P(2.24f,.13f+(completed==2?2.45f:0),20);break;
+            case 2:s.motion.localPosition=P(2.24f,.026f,20);break;
             case 3:s.motion.localRotation=Ry(completed==2?Mathf.Sin(t*.53f)*87:-37);break;
             case 4:s.motion.localRotation=Ry(t*(completed==2?38:9));
                 if(completed==2)s.trace.localPosition=P(-1.5f+Mathf.Repeat(t*1.72f,3),3.315f,16.762f);
@@ -248,6 +249,7 @@ public static partial class Structures
                 '9'=>"40004046460606030343",
                 '0'=>"0006064646404000",
                 'Ш'=>"0600004040462026",
+                'Щ'=>"06010141414621264150",
                 'Х'=>"00460640",
                 'Н'=>"000640460343",
                 'З'=>"0616364544434323434241404000",

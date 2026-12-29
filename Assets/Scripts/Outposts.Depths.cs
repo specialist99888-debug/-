@@ -54,7 +54,11 @@ public static partial class Outposts
             B(g,x,3.346f,z,w,6.96f,d,"48404a");s.Block(x,3.346f,z,w,6.96f,d);
         }
         Wall(-12.2f,9.83f,13.66f,36.066f);
-        Wall(16.32f,2.1f,21.64f,20.449f);
+        Wall(11.25f,2.1f,11.50f,20.449f);
+        Wall(23.54f,2.1f,7.21f,20.449f);
+        Wall(18.47f,-4f,3.04f,8.2f);
+        B(g,18.47f,5.25f,6.17f,3.04f,3.18f,12.32f,"48404a");
+        s.Block(18.47f,5.25f,6.17f,3.04f,3.18f,12.32f);
         Wall(16.32f,24.121f,21.64f,7.823f);
         Wall(23.54f,17.243f,7.21f,10.1f);
         Wall(0,26.83f,11.38f,2.29f);
@@ -84,7 +88,7 @@ public static partial class Outposts
                 for(int h=0;h<2;h++)g.Box(a+Y*(.235f+4.57f*h),P(.499f,.38f,.533f),Metal);
                 if(k<0){
                     g.Bar(a+Y*2.771f,a+Y*2.771f+X*.927f,.143f,.125f,Gold);
-                    Lamp(g,a+Y*2.341f+X*.72f);
+                    Lamp(lit,a+Y*2.341f+X*.72f);
                     if(j>0)Cable(g,a+P(.18f,4.76f,-5.23f),a+P(.18f,4.76f,0),.753f,.069f);
                 }
             }
@@ -94,11 +98,12 @@ public static partial class Outposts
         for(int i=0;i<4;i++){
             float x=5.94f+4.123f*i;
             for(int k=-1;k<=1;k+=2){
+                if(i==3&&k<0)continue; // the stair landing spans the east bay
                 B(g,x,2.684f,17.236f+4.495f*k,.384f,5.37f,.391f,Board);
                 s.Block(x,2.684f,17.236f+4.495f*k,.384f,5.37f,.391f);
             }
             B(g,x,5.482f,17.236f,.42f,.421f,9.882f,Wood);
-            Lamp(g,P(x,4.944f,17.236f));
+            Lamp(lit,P(x,4.944f,17.236f));
         }
 
         for(int j=0;j<49;j++){
@@ -121,7 +126,7 @@ public static partial class Outposts
         B(g,0,5.433f,-8.54f,9.44f,.646f,.318f,Creosote);
         Lamp(g,P(4.458f,6.95f,-8.73f),1.36f);Lamp(g,P(-4.458f,6.95f,-8.73f),1.36f);
         Crate(s,g,-3.725f,0,-14.5f,1.568f,8);Crate(s,g,-1.62f,0,-14.3f,.952f,-3);
-        Crate(s,g,12.455f,0,14.127f,1.439f,3);
+        Crate(s,g,6.68f,0,19.36f,1.118f,3);
         StoneBed(g,P(-3,0,3.8f),1);
 
         var cart=new Geo();
@@ -136,8 +141,11 @@ public static partial class Outposts
         }
         Stripe(cart,P(0,1.022f,-1.284f),3,.249f);
         OreSeam(cart,Y*1.214f,.946f);
-        s.motion=cart.Make(s.root,"Подъёмник");
-        // Ground-level danger zone between the two guides stays closed while the hoist moves.
+        s.motion=cart.Make(s.root,"Вагонетка у развилки");
+        // The abandoned cart marks the turn into the east gallery.
+        Sign(g,P(2.24f,3.41f,19.92f),"ЛИФТ",2.35f,.57f,Gold,Coal);
+        for(int k=-1;k<=1;k+=2)g.Bar(P(3.21f,3.41f,19.737f),P(2.993f,3.41f+.173f*k,19.737f),.076f,.05f,Coal);
+        for(int k=-1;k<=1;k+=2)B(g,2.24f+k*.72f,4.59f,20,.083f,2.456f,.087f,Metal);
         s.Block(2.24f,.796f,20,2.566f,1.592f,2.496f);
     }
 

@@ -103,7 +103,7 @@ public sealed partial class Contract
         var body=bodies[i]; body.enabled=false;body.transform.position=crew[i].p;body.enabled=true;
     }
     public void Remove(int i){
-        ReleaseBale(i,false);sellUntil[i]=0;CancelRescue(FirstAid+i);
+        pit.riders&=~(1<<i);ReleaseBale(i,false);sellUntil[i]=0;CancelRescue(FirstAid+i);
         ballot[i]=Vote.None;readyForNight&=~(1<<i);ruckus[i]=0;DropCase(i,false);
         if(crew[i]!=null)ClearPanel(crew[i],true);
         if(courier==i)courier=-1;
@@ -137,6 +137,10 @@ public sealed partial class Contract
         }
         if(p.panel!=PanelKind.None){PanelAction(id,p,op);return;}
         if(Knocked(id)&&op!=ActionId.Flash||Dimmed(id)&&op==ActionId.Lamp)return;
+        if(Riding(id)&&op!=ActionId.Lamp&&op!=ActionId.CallCrew)return;
+        if((op==ActionId.Use||op==ActionId.AltUse)&&HeldBale(id)!=null&&FixtureAt(p)==Fixture.Lift){
+            UsePit(id,p,Fixture.Lift,op);return;
+        }
         if(CargoAction(id,p,op))return;
         if(OnDeck(p)&&(op==ActionId.Attack||op==ActionId.Flash)){
             Tell(id,"Оружие на борту убрано");return;
@@ -281,6 +285,7 @@ public sealed partial class Contract
             p.callDelay=Mathf.Max(0,p.callDelay-dt);
             p.signal=Mathf.Max(0,p.signal-dt);p.receiver=Mathf.Max(0,p.receiver-dt);
             if(p.Dead){TickDown(i,p,dt);continue;}
+            if(Riding(i)){nearest=nearest<0?i:nearest;continue;}
             p.sprint&=!Knocked(i);
             if(p.cool<=0)p.cycling=p.device=false;
             StepReload(p,dt);

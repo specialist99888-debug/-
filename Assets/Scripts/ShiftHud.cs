@@ -145,7 +145,7 @@ public sealed partial class Shift
         }
         if(quiet&&post>=0&&game.stations[post]<2&&game.NearbyJob(me)<0){
             var spot=game.ConsolePos(post);
-            if(me.Near(spot,24))TagAt(spot+up*2.45f,(post==0?game.stations[0]==0?"РОЛИК  ":"ПУЛЬТ  ":"ЩИТ   ")+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
+            if(me.Near(spot,24))TagAt(spot+up*2.45f,(post==0?game.stations[0]==0?"РОЛИК  ":"ПУЛЬТ  ":post==2&&game.stations[2]==1?"КЛЕТЬ   ":"ЩИТ   ")+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
         }
         if(quiet){
             bool here=post>=0;

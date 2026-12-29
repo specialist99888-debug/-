@@ -101,7 +101,8 @@ public sealed partial class Contract
         h.left=2;
         // A quiet hand feed should not start a fight just because someone
         // stayed in the shed. Existing pursuers and night hunts keep going.
-        if(!night&&!machinery&&p.Near(Machine(0),41)&&(!mill.power||!mill.clicked)&&p.cool<=.05f&&!p.sprint)return;
+        if(!night&&!machinery&&p.Near(Machine(0),41)&&p.cool<=.05f&&!p.sprint)return;
+        if(Riding(id)||p.Near(PitOrigin,39)&&(p.p.y<PitOrigin.y-1||!night&&!machinery&&!pit.core))return;
         if(Flat(p.p)<29 || (hunting&&p.Near(bear,28)))return;
         int nearby=0;
         for(int i=0;i<Limit;i++){

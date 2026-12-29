@@ -59,12 +59,14 @@ public static partial class Outposts
     static void Workshop(Site s,Geo g,int id){
         s.cabinet=ToolCabinet(s,g,Contract.DeskAt[id]);
         if(id==0)SawShop(s,g);
+        if(id==2)BuildPit(s,g);
     }
     static void Lit(Transform tr,bool on){
         if(tr&&tr.gameObject.activeSelf!=on)tr.gameObject.SetActive(on);
     }
     public static void AnimateWorks(Contract game,V viewpoint,float dt){
         if(game==null)return;
+        SyncCage(game);
         for(int id=0;id<sites.Length;id++){
             var s=sites[id];
             if(s==null||!s.root||s.cabinet==null||!s.root.gameObject.activeInHierarchy||
@@ -75,6 +77,7 @@ public static partial class Outposts
             desk.drawer.localPosition=Contract.DeskAt[id]-Z*Mathf.SmoothStep(0,.644f,desk.open);
             Lit(desk.kit,!game.DrawerLooted(id));
             if(id==0)SawPose(s,game,dt);
+            if(id==2)PitPose(s,game,dt);
         }
     }
 }

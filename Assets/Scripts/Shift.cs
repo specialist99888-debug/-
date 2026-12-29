@@ -199,6 +199,8 @@ public sealed partial class Shift : MonoBehaviour
     {
         if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="maul"||clip=="poweroff";}
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
+        else if(clip=="pitCut"){sound.At(PineAudio.ToolCue(6),Contract.PitOrigin+Contract.RareFace);swipe=1;}
+        else if(clip=="pitSnap"||clip=="pitDark")sound.At(clip=="pitSnap"?"knock":"poweroff",Contract.PitOrigin+Contract.CoreDock);
         else if(clip=="millSnap"||clip=="millBrake"||clip=="millDrop"||clip=="millKnock")
             sound.At(clip=="millSnap"?"knock":clip=="millBrake"?"poweroff":clip=="millDrop"?"crash":"latch",Contract.Machine(0));
         else if(clip=="poweroff"&&text=="")sound.At(clip,Contract.Engine);
@@ -452,7 +454,7 @@ public sealed partial class Shift : MonoBehaviour
                     V dir=(game.HeldBale(i)?.centre??freightRoot.position)-a.root.position;dir.y=0;
                     if(dir.sqrMagnitude>.02f)a.root.rotation=Quaternion.Slerp(a.root.rotation,Quaternion.LookRotation(dir),1-Mathf.Exp(-dt*12f));
                 }else a.root.rotation=Quaternion.Euler(0,p.yaw,0);
-                a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.tool>=Contract.Finder?Contract.DeviceMotion(p):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&p.tool==0?Mathf.Min(1,p.cool*2):0);
+                a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.tool>=Contract.Finder?Contract.DeviceMotion(p):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&(p.tool==0||p.tool==6)?Mathf.Min(1,p.cool*2):0);
                 a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0,p,game.Hands(i));
                 if(!p.Dead&&(game.freight.Holds(i)||p.task==game.FreightTask))
                     a.CaseGrip(Handle(i,-1),Handle(i,1));
@@ -567,7 +569,15 @@ public sealed partial class Shift : MonoBehaviour
                 }
                 // Limited shader budget. Pick only nearby practicals in the galleries
                 // and use the panel indicators as the two other pools of light.
-                if(post==2){
+                if(post==2&&me.p.y<site.y-1){
+                    if(!game.pit.core){
+                        Lamp(site.x+14.55f,site.y-3.23f,site.z+7.61f,-8.21f);
+                        Lamp(site.x+11.22f,site.y-2.71f,site.z+2.42f,5.64f);
+                        Lamp(site.x+12.96f,site.y-2.31f,site.z+13.82f,7.81f);
+                    }
+                    Lamp(site.x+17.1f,site.y-3.51f,site.z+1.35f,game.pit.core?-3.31f:5.72f);
+                }
+                else if(post==2&&!game.pit.core){
                     for(int i=0;i<7;i++){
                         V lamp=site+new V(-3.466f,2.339f,-7.56f+5.23f*i);
                         if(me.Near(lamp,10.38f))Lamp(lamp.x,lamp.y,lamp.z,on?7.34f:5.48f);
@@ -584,8 +594,8 @@ public sealed partial class Shift : MonoBehaviour
                     }
                 }
                 V lit=site+Outposts.Accent(post);
-                Lamp(lit.x,lit.y,lit.z,post==4?(on?-15:-10.51f):on?13:7);
-                for(int i=0;i<2;i++){
+                if(post!=2||!game.pit.core&&me.p.y>site.y-1)Lamp(lit.x,lit.y,lit.z,post==4?(on?-15:-10.51f):on?13:7);
+                if(post!=2||!game.pit.core&&me.p.y>site.y-1)for(int i=0;i<2;i++){
                     var a=site+Outposts.Station(post,i);Lamp(a.x,a.y+2,a.z-.44f,game.stations[post]>i?-4.3f:4.7f);
                 }
             }
