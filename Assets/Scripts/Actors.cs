@@ -159,6 +159,18 @@ public sealed partial class WorkerArt
         Pose(0,0,0,false,false);
     }
 
+    public V TorchLens=>equipment[1].TransformPoint(0,-.161f,.254f);
+    public V TorchAxis=>equipment[1].forward;
+    public void PointLight(V where,float lift){
+        Transform lamp=equipment[1];
+        V palm=new V(.278f,.435f,.494f);
+        Reach(arms[1],V.Lerp(lamp.localPosition,palm,lift));
+        lamp.position=arms[1].TransformPoint(grip);
+        lamp.rotation=Q.Slerp(lamp.rotation,Q.LookRotation(where-lamp.position),lift);
+        lamp.rotation=Q.Slerp(lamp.rotation,Q.LookRotation(where-TorchLens),lift);
+    }
+
+    public void LookBack(float lift,float turn){head.localRotation*=Q.Euler(-lift,-turn,0);}
     public void Speak(float strength){
         strength=Mathf.Clamp01(strength);
         mouth.localScale=new V(1-.17f*strength,.36f+strength*.9f,1);

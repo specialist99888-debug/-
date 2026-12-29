@@ -1,0 +1,18 @@
+cutWater 52
+cutGlance 46
+cutListen 41
+cutShout 41
+cutPath 30
+resource0 30 307 0 0 0 0 0 1.715
+cutCrank 23
+cutOre 22
+cutFull 30
+cutGauge 30
+cutTwo 45
+cutLamp 30
+cutCharge 30
+cutTeeth 35
+cutLast 28
+cutMira 52
+cutTeeth 20
+cutWater 135

@@ -15,7 +15,7 @@ public sealed partial class Shift
     const int fps=30;
     const float frameStep=1f/fps;
     bool reel,soundOffline;
-    RenderTexture filmRT;
+    RenderTexture filmRT,filmLinear;
     Texture2D filmFrame;
     byte[] frameData,pcm;
     float[] samples;
@@ -30,10 +30,13 @@ public sealed partial class Shift
         Application.targetFrameRate=20;
         var width=int.Parse(Option("-shotWidth"));
         var height=int.Parse(Option("-shotHeight"));
-        filmRT=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+        portraitFrame=width<height;
+        filmLinear=new RenderTexture(width,height,24,TestFormat,RenderTextureReadWrite.Linear);
+        filmLinear.Create();
+        filmRT=new RenderTexture(width,height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         filmRT.Create();
         filmFrame=new Texture2D(width,height,TextureFormat.RGB24,false);
-        eye.targetTexture=filmRT;eye.aspect=width/(float)height;
+        eye.targetTexture=filmLinear;eye.aspect=width/(float)height;
         frameData=new byte[width*height*3];
         rgb=new FileStream(Path.Combine(viewOutput,"frames.rgb"),FileMode.Create,FileAccess.Write,FileShare.Read,512*1024);
         stereo=new FileStream(Path.Combine(viewOutput,"audio.f32"),FileMode.Create,FileAccess.Write,FileShare.Read,65536);
@@ -50,6 +53,7 @@ public sealed partial class Shift
         soundOffline=false;
         eye.targetTexture=null;rgb?.Dispose();stereo?.Dispose();
         if(filmRT){filmRT.Release();Destroy(filmRT);}
+        if(filmLinear){filmLinear.Release();Destroy(filmLinear);}
         if(filmFrame)Destroy(filmFrame);
         reel=false;viewRows=Array.Empty<string>();
     }
@@ -80,6 +84,7 @@ public sealed partial class Shift
         Home();UpdateImpacts(.01f,true);
         game=new Contract(field,bodies);local=0;game.Add(0,"Пихта");Show(ScreenMode.Play);
         game.Signal=Dispatch;game.Shot=Fired;flare=notice=0;
+        if(Establish){NewTrack();return;}
         me.longGun=me.shellGun=true;me.mag=5;me.rounds=14;me.tube=6;me.ammo=11;
         game.time=F(2,35);me.tool=(int)F(3);me.beam=F(4)>0;
         float heading=F(7,-71);
@@ -131,6 +136,11 @@ public sealed partial class Shift
         }
         if(frameIndex==0&&viewFrame==0){ReelSetup();viewFrame=1;}
         int f=frameIndex;
+        if(Establish)Direct(f/(float)Math.Max(1,frameLimit-1),true);
+        else SimulateFilm(f);
+        WriteFilmFrame(f);
+    }
+    void SimulateFilm(int f){
         Op op=Op.None;float move=0;bool held=false;
         if(take.StartsWith("resource")||take.StartsWith("machine")){
             if(f==10)op=Op.Use;
@@ -156,9 +166,11 @@ public sealed partial class Shift
         if(f==11&&held)Debug.Log($"JOB {me.task} expected {targetId} {game.Condition(me,targetId)}");
         if(f==27&&take.StartsWith("target"))Debug.Log($"DOWN {game.Fallen(targetId==5?N:0,out _,out _,out _,out _)}");
         RenderWorld(frameStep);
+    }
+    void WriteFilmFrame(int f){
         if(f>=0){
             var prior=RenderTexture.active;
-            eye.Render();RenderTexture.active=filmRT;
+            eye.Render();CopyForDisplay(filmLinear,filmRT);RenderTexture.active=filmRT;
             filmFrame.ReadPixels(new Rect(0,0,filmRT.width,filmRT.height),0,0,false);
             RenderTexture.active=prior;
             filmFrame.GetRawTextureData<byte>().CopyTo(frameData);
@@ -175,6 +187,7 @@ public sealed partial class Shift
 
 public sealed partial class Contract
 {
+    internal V ReelSettle(V v)=>new V(v.x,OnSurface(v)+.314f,v.z);
     internal V ReelTarget(int species,V pos,V direction){
         if(species==6){
             bear=pos;face=direction;stun=ward=0;rest=5.8f;bossHP=bossMax=4800;

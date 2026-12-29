@@ -12,7 +12,8 @@ public sealed partial class Shift
     string[] viewRows;
     int viewIndex,viewFrame;
     string viewOutput,viewName;
-    int pageShot=-1,viewKind;
+    int pageShot=-1,viewKind,menuTier;
+    float menuBack,proofAt;
     Camera uiShot;
     RenderTexture temporalTarget;
     // Each line can switch device features in place, keeping the same URP
@@ -95,7 +96,24 @@ public sealed partial class Shift
         if(pictureOpen)ClosePicture(false);
         SwitchGPU(fields);pan=F(17);yawAtEnd=F(3);
         pageShot=fields[1]=="picture"?(int)F(2):-1;
-        if(fields[1]=="menu"||pageShot>=0){
+        if(fields[1]=="cinema"){
+            Home();viewKind=6;opening=stageClock=ReadyAt;menuTier=0;menuBack=0;
+            proofAt=F(2,1.3f);checkPhase=0;
+            UseChoice(Choice.Watch);
+            return;
+        }
+        if(fields[1]=="film"){
+            Home();UpdateImpacts(.01f,true);
+            game=new Contract(field,bodies);local=0;game.Add(0,"Пихта");Show(ScreenMode.Play);
+            take=viewName.Split('_')[0];portraitFrame=int.Parse(Option("-shotWidth"))<int.Parse(Option("-shotHeight"));
+            viewKind=5;proofAt=F(2,.5f);NewTrack();return;
+        }else if(fields[1]=="watch"){
+            Home();viewKind=4;opening=Mathf.Min(ReadyAt,F(2,ReadyAt));stageClock=F(2,ReadyAt);
+            menuTier=(int)F(3);menuBack=F(4);
+            markMenu=(Choice)(int)F(5);menuGrow=1;question=(Dialog)(int)F(6);
+            if(F(7)>0)error="Бригада не отвечает. Проверьте код комнаты.";
+            for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
+        }else if(fields[1]=="menu"||pageShot>=0){
             Home();connectionTab=pageShot<0?(int)F(2,-1):-1;if(connectionTab>=0)Show(ScreenMode.Connect);
             for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
         }else{
@@ -172,6 +190,27 @@ public sealed partial class Shift
         }
         for(int i=0;i<7;i++)RenderWorld(.04f);
     }
+    int checkPhase;
+    // Drive the shipping menu and decoder. Capture an advancing frame, or
+    // verify both seek and pause at the requested time before taking the shot.
+    bool FilmReady(){
+        if(!filming||Time.realtimeSinceStartup-filmStart>19)throw new Exception("Briefing did not play "+error+" phase "+checkPhase);
+        if(!projector||!projector.isPrepared||!projector.texture||projector.frame<1)return false;
+        if(projector.width!=1920||projector.height!=1080||Math.Abs(projector.length-64)>.06)
+            throw new Exception("Wrong briefing file "+projector.width+" / "+projector.length);
+        double time=projector.time;
+        if(checkPhase==0){
+            if(time<.4)return false;
+            if(proofAt<2){showControls=0;return time>=proofAt;}
+            if(!projector.canSetTime)throw new Exception("Briefing is not seekable");
+            SetFilmPause(true);projector.time=proofAt;checkPhase=1;
+            return false;
+        }
+        if(Math.Abs(projector.frame/30d-proofAt)>.13||Math.Abs(time-proofAt)>.13)return false;
+        if(checkPhase++<6)return false;
+        if(!filmPaused||projector.isPlaying)throw new Exception("Briefing did not pause");
+        return true;
+    }
     void ViewTick(){
         try{
             if(benchTarget){BenchTick();return;}
@@ -188,12 +227,18 @@ public sealed partial class Shift
             }
             if(viewFrame==0)ViewSetup(viewRows[viewIndex]);
             if(pan!=0)yaw=me.yaw=yawAtEnd-(17-viewFrame)*pan;
-            RenderWorld(.018f);
+            if(viewKind==5)Direct(proofAt,true);else RenderWorld(.018f);
             if(viewKind==1)hands.root.gameObject.SetActive(false);
             if(temporalTarget)eye.Render();
             if(++viewFrame<18)return;
+            if(viewKind==6&&!FilmReady())return;
             var filespec=Path.Combine(viewOutput,viewName);
             Measure(filespec);
+            if(viewKind==6){
+                Debug.Log($"BRIEFING display={projector.width}x{projector.height} frame={projector.frame} time={projector.time} paused={filmPaused}");
+                StopFilm();
+                if(filming||filmPaused||mode!=ScreenMode.Title||projector.isPlaying)throw new Exception("Failed to return to title");
+            }
             viewIndex++;viewFrame=0;
         }catch(Exception e){
             if(reel)ReelFinish();Debug.LogException(e);viewIndex=viewRows.Length;viewFrame=1;Application.Quit(2);
@@ -211,8 +256,9 @@ public sealed partial class Shift
         }finally{GL.sRGBWrite=wasWrite;}
     }
     void DrawBoard(RenderTexture colour,RenderTexture source){
-        bool hud=viewKind==2||viewKind==3;
-        if(hud)PaintField(colour.width,colour.height);
+        bool hud=viewKind==2||viewKind==3||viewKind==4||viewKind==6;
+        if(viewKind==4||viewKind==6)PaintWatch(colour.width,colour.height,menuTier,menuBack);
+        else if(hud)PaintField(colour.width,colour.height);
         else OpenPicture(pageShot==5?0:pageShot);
         var surface=hud?overlay.canvas:board.canvas;
         if(!uiShot){
@@ -254,7 +300,7 @@ public sealed partial class Shift
     void Measure(string path){
         int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
         var hdr=temporalTarget?temporalTarget:RenderTexture.GetTemporary(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
-        bool drawUI=pageShot>=0||viewKind==2||viewKind==3;
+        bool drawUI=pageShot>=0||viewKind==2||viewKind==3||viewKind==4||viewKind==6;
         var rt=RenderTexture.GetTemporary(w,h,drawUI?24:0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         var before=RenderTexture.active;var prev=eye.targetTexture;
         var shot=new Texture2D(w,h,TextureFormat.RGB24,false);

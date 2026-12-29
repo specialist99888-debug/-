@@ -28,9 +28,33 @@ public sealed partial class Shift
             rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(0,1);
             var view=node.GetComponent<T>();view.raycastTarget=false;return view;
         }
+        RawImage emblem,back,screen;
+        public void Emblem(float x,float y,float width,float alpha){
+            if(!emblem){emblem=Child<RawImage>("PINE & PANIC");emblem.texture=Resources.Load<Texture2D>("PineTitle");}
+            emblem.enabled=true;
+            emblem.rectTransform.anchoredPosition=new Vector2(x,-y);
+            emblem.rectTransform.sizeDelta=new Vector2(width,width*(2f/3));
+            emblem.color=new Color(1,1,1,alpha);
+        }
+        public void Cinema(Texture film,float w,float h){
+            if(!back){
+                back=Child<RawImage>("Затемнение");back.color=Color.black;
+                screen=Child<RawImage>("Инструктаж");
+                screen.transform.SetAsFirstSibling();back.transform.SetAsFirstSibling();
+            }
+            back.enabled=true;back.rectTransform.sizeDelta=new Vector2(w,h);
+            if(!film)return;
+            screen.enabled=true;screen.texture=film;
+            float size=Mathf.Min(w/film.width,h/film.height);
+            var extent=new Vector2(film.width,film.height)*size;
+            screen.rectTransform.sizeDelta=extent;
+            screen.rectTransform.anchoredPosition=new Vector2((w-extent.x)*.5f,(extent.y-h)*.5f);
+        }
         public void Begin(float scale,float w,float h){
             canvas.enabled=true;canvas.scaleFactor=scale;
             ink.rectTransform.sizeDelta=new Vector2(w,h);
+            if(emblem)emblem.enabled=false;
+            if(back){back.enabled=false;screen.enabled=false;screen.texture=null;}
             used=0;ink.Begin();
         }
         public void Write(float x,float y,float w,float h,string s,int size,Color32 fg,int align,bool display){
@@ -68,6 +92,7 @@ public sealed partial class Shift
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
         if(viewRows!=null||probing)return;
 #endif
+        if(MainDeck){PaintWatch(Screen.width,Screen.height,SavedTier,SeatTime);return;}
         bool play=running&&mode==ScreenMode.Play&&!pictureOpen&&!voiceMenu&&game!=null&&game.live&&!game.gathering&&me!=null;
         if(!play||me.panel!=Contract.PanelKind.None||me.ThroughScope||game.Airborne||
            Input.GetKey(KeyCode.J)||Input.GetKey(KeyCode.M)){

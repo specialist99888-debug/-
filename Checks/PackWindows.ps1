@@ -17,7 +17,7 @@ foreach($file in 'opus.dll','libsodium.dll','PineLatency.dll'){
     $binary=Join-Path $folder "PINE & PANIC_Data/Plugins/x86_64/$file"
     if((Get-FileHash -LiteralPath $binary).Hash -ne (Get-FileHash -LiteralPath "$root/Assets/Plugins/x86_64/$file").Hash){throw "Missing or changed $file"}
 }
-foreach($helper in 'ResinMic.exe','ResinOnline.exe'){
+foreach($helper in 'ResinMic.exe','ResinOnline.exe','Briefing.mp4'){
     $binary=Join-Path $folder "PINE & PANIC_Data/StreamingAssets/$helper"
     if((Get-FileHash $binary).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$helper").Hash){throw "Missing or changed $helper"}
 }

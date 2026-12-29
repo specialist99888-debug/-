@@ -104,14 +104,4 @@ public sealed partial class Shift
             returnUntil=Time.realtimeSinceStartup+Contract.GracePeriod;
         }
     }
-    bool ReturnButton(float x,float y){
-        float left=returnUntil-Time.realtimeSinceStartup;
-        if(left<=0||string.IsNullOrEmpty(returnAddress))return false;
-        RectFill(x,y,395,124,Ink,6);
-        Label(x+17,y+8,361,34,"Потеряли связь с бригадой?",18,Snow);
-        if(Btn(x+14,y+50,367,55,"Вернуться",true,Clock(left))){
-            addr=returnAddress;StartContract(2);return true;
-        }
-        return false;
-    }
 }

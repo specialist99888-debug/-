@@ -14,10 +14,11 @@ try{
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     # PreviewDisplay is the fifteen-second display confirmation used in the public build.
-    $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview(?!Display$)|Reel|FilmTick|BenchTick|PrepareBench|EndSample)')
+    $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview(?!Display$)|Reel|Direct$|FilmReady|FilmTick|BenchTick|PrepareBench|EndSample)')
     if($testMethods.Count){throw "Unexpected test driver in release: $($testMethods.Name)"}
     if($asm.MainModule.GetTypeReferences().FullName -contains 'UnityEngine.Microphone'){throw 'Synchronous Unity microphone left in player'}
     if($asm.MainModule.GetType('ResinNet').Methods.Name -contains 'Host'){throw 'Legacy transport in release'}
+    if(!($asm.MainModule.AssemblyReferences.Name -contains 'UnityEngine.VideoModule')){throw 'Missing video support'}
     if(!($asm.MainModule.AssemblyReferences.Name -contains 'FishNet.Runtime')){throw 'Missing network runtime'}
 }finally{$asm.Dispose()}
 foreach($lib in 'Opus','libsodium','PineLatency'){
@@ -26,7 +27,7 @@ foreach($lib in 'Opus','libsodium','PineLatency'){
 foreach($lib in 'AMDUnityPlugin','NVUnityPlugin','nvngx_dlss'){
     if(!(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $exe) "$lib.dll"))){throw "Missing $lib"}
 }
-foreach($name in 'ResinMic.exe','ResinOnline.exe'){
+foreach($name in 'ResinMic.exe','ResinOnline.exe','Briefing.mp4'){
     $helper=Join-Path $data "StreamingAssets/$name"
     if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$name").Hash){throw "Missing or changed $name"}
 }

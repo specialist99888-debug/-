@@ -39,6 +39,11 @@ public sealed class PinePaper : MaskableGraphic
         Vertex(x,y,tint);Vertex(a,b,tint);Vertex(u,v,tint);
         Tri(n,n+1,n+2);
     }
+    public void Wash(float x,float y,float w,float h,Color32 a,Color32 b,bool vertical=false){
+        int n=corners.Count;
+        Vertex(x,y,a);Vertex(x+w,y,vertical?a:b);Vertex(x+w,y+h,b);Vertex(x,y+h,vertical?b:a);
+        Tri(n,n+1,n+2);Tri(n+2,n+3,n);
+    }
     public void Bar(float x,float y,float w,float h,Color32 color,float lean=0){
         if(w<=0||h<=0)return;
         int n=corners.Count;

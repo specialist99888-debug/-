@@ -182,6 +182,17 @@ public sealed class PineAudio : IDisposable
 
     public void At(string id,V position,float volume=1f) => Emit(id,position,volume);
 
+    AudioSource titleSound;
+    public void TitleSound(string id,float volume){
+        if(Silent)return;
+        if(!titleSound)titleSound=Source("Вступление");
+        var clip=Next(id);if(clip)titleSound.PlayOneShot(clip,volume*Level(id));
+    }
+    public void EndTitleSound(){if(titleSound)titleSound.Stop();}
+    public void MuteScene(bool muted){
+        if(Silent||!group)return;
+        foreach(var s in group.GetComponentsInChildren<AudioSource>())s.mute=muted;
+    }
     public void HushPilot(){if(intercom&&!Silent)intercom.Stop();}
     void Pilot(string id){
         if(Silent)return;

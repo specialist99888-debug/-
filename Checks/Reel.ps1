@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$FileSound,[string]$InputFile='Checks/Takes.txt',[ValidateRange(640,1920)][int]$Width=1280,[int]$Timeout=320)
+param([switch]$FileSound,[string]$InputFile='Checks/Takes.txt',[ValidateRange(640,1920)][int]$Width=1280,[ValidateRange(0,2160)][int]$Height=0,[int]$Timeout=320)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/PinePanicProbe.exe").Path
@@ -7,7 +7,7 @@ $out=(New-Item -ItemType Directory -Path "$root/Logs/Reel-$((Get-Date).ToString(
 $lines=@(Get-Content -LiteralPath $InputFile|Where-Object {$_ -match '^[A-Za-z0-9_-]+ '})
 if(!$lines.Count){throw 'No review takes'}
 $lines | Set-Content -LiteralPath "$out/Views.txt" -Encoding utf8
-$height=[int]($Width*9/16)
+if(!$Height){$height=[int]($Width*9/16)}
 $expected=0
 foreach($line in $lines){$expected+=[int]($line.Split(' ')[1])}
 $audio=if($FileSound){'-fileSound yes'}else{'-noaudio'}

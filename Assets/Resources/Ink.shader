@@ -21,7 +21,7 @@ Shader "Pine/Ink" {
  float3 _Enemy,_Mist,_Aim;
  float4 _PineInk;
  float4 _Lamps[12];
- int _Count;
+ int _Count,_InvisibleSources;
  TEXTURE2D(_PineGrain);
  SAMPLER(sampler_PineGrain);
  float4 grain(float2 uv){return SAMPLE_TEXTURE2D(_PineGrain,sampler_PineGrain,uv);}
@@ -65,7 +65,7 @@ Shader "Pine/Ink" {
    float beam=pow(saturate(dot(_Aim,dir)),24.)*smoothstep(.72,7.,z);
    glow+=_Torch*beam*.032;
    float surfaceDepth=length(world-_WorldSpaceCameraPos);
-   [loop] for(int j=0;j<_Count;j++){
+   [loop] for(int j=_InvisibleSources;j<_Count;j++){
      float3 L=_Lamps[j].xyz-_WorldSpaceCameraPos;
      float along=dot(L,dir);
      float d=length(L-dir*along);

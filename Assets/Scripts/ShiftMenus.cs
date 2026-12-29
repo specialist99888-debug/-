@@ -113,37 +113,6 @@ public sealed partial class Shift
         GUI.DrawTexture(new Rect(0,0,Mathf.Max(840,W*.56f),H),fade);
         if(mode==ScreenMode.Guide){Guide();return;}
         if(mode==ScreenMode.Connect){ConnectMenu();return;}
-        float x=W*.061f,y=H*.5f-400;
-        Brand(x,y);
-        var mat=GUI.matrix;
-        GUI.matrix=mat*Matrix4x4.TRS(new V(x,y+161,0),Quaternion.Euler(0,0,-3),V.one)*Matrix4x4.Translate(new V(-x,-y-161,0));
-        Label(x+3,y+47,610,146,"PINE &",139,Ink,0,true);
-        Label(x,y+40,610,146,"PINE &",139,Snow,0,true);
-        Label(x+4,y+171,610,149,"PANIC",144,Ink,0,true);
-        Label(x,y+163,610,149,"PANIC",144,Gold,0,true);
-        GUI.matrix=mat;
-        y+=362;
-        if(mode==ScreenMode.Waiting){
-            Label(x,y,590,60,net?.Opening==true?"Устанавливаем прямую связь…":"Поиск бригады…",27,Snow);if(Btn(x,y+92,360,57,"Отменить"))Home();return;
-        }
-        {
-            Label(x,y-8,612,38,"Три смены на квоту. Сколько выдержит ваша бригада?",21,Snow);
-            y+=61;
-            if(ReturnButton(x+435,y))return;
-            if(soloSlot?.Tier>0){
-                y-=20;
-                if(Btn(x,y,412,54,"Продолжить",true,"КВОТА "+soloSlot.Tier)){DepartFromShip(0,true);return;}
-                y+=64;
-            }
-            if(Btn(x,y,412,62,"Начать рейс",!(soloSlot?.Tier>0),"СОЛО")){DepartFromShip(0);return;}
-            if(Btn(x,y+75,412,62,"Играть вместе",false,"ОНЛАЙН    1–6")){error="";ResinNet.RefreshAddresses();Show(ScreenMode.Connect);}
-            if(Btn(x,y+150,412,62,"Графика",false,"НАСТРОЙКИ")){OpenPicture();return;}
-            if(Btn(x,y+225,243,55,"Инструктаж")){beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);}
-            if(Btn(x+256,y+225,156,55,"Выход"))ExitGame();
-        }
-        if(error!=""){RectFill(x-10,H-89,780,54,Ink,4);Label(x,H-89,780,54,error,20,Coral);}
-        DisplayButton(W-266,H-72,237);
-        Label(x,H-52,520,34,"ЛЕСОЗАГОТОВКИ     /     РЕЙС 17     "+Application.version,15,Dim);
     }
     void ExitGame()
     {
