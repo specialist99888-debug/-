@@ -121,7 +121,7 @@ public sealed partial class ResinField
 
         void Tuft(V p)
         {
-            if(Clearing(p))return;
+            if(ClearOfPlants(p,false))return;
             float road=Road(p);
             if(road<-.21f)return;
             int pool=Pool(p,.12f);

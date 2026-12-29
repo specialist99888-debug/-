@@ -55,6 +55,16 @@ public static partial class Structures
             B(g,-1.49f,4.37f+i*.24f,2.3f,.756f,.041f,.675f,"b1775b");
         B(g,-1.49f,5.4f,2.3f,.885f,.186f,.794f,Iron);
         g.Rod(V(-1.49f,5.49f,2.3f),V(-1.49f,5.99f,2.3f),.2f,.2f,Ink);
+        // Service elevation facing the west trail, above the fence.
+        Window(g,V(-2.844f,1.927f,-2.502f),-Z,1.961f,1.071f,3);
+        Window(g,V(-2.844f,2.438f,1.915f),-Z,2.371f,.634f,4);
+        for(int j=-1;j<=1;j+=2){
+            B(g,-2.871f,1.544f,3.737f*j,.216f,3.265f,.205f,Wood);
+            B(g,-2.898f,1.442f,3.737f*j,.258f,.156f,.237f,Iron);
+        }
+        B(g,-2.87f,2.226f,-.237f,.195f,1.372f,1.243f,Tire);
+        B(g,-2.986f,2.226f,-.237f,.058f,1.217f,1.065f,"693c30");
+        Pine(g,V(-3.032f,2.226f,-.237f),-Z,.874f,White);
         Window(g,V(2.84f,1.72f,-2.36f),Z,1.71f,1.18f);
         Window(g,V(2.84f,1.72f,2.38f),Z,1.73f,1.18f);
         // The large type and pine emblem are visible from the southern approach.

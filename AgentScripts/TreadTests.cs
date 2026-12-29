@@ -39,6 +39,8 @@ public static class TreadTests
         Step(5,-7.811f,.044f,-15.733f,"metal");
         Step(5,-5.22f,.054f,-15.733f,"mud");
         Step(5,-4,.054f,-14,"mud");
+        Step(3,27,.02f,17,"grass");
+        Step(4,-25,.02f,17,"grass");
         return "PASS "+count+" real surface positions. Wood decks, steel stairs, rail and rotated dam plates, adjacent or underlying dirt.";
     }
 }

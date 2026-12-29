@@ -5,6 +5,7 @@ public static partial class Outposts
 {
     static void Laboratory(Site s,Geo g,Geo lit)
     {
+        ServiceWall(s,g,lit);
         const string Enamel="a0a9a0",Tile="63747c",Steel="3f4a54";
         // Closed clean rooms surround a walkable two-door decontamination corridor.
         void Wall(float x,float z,float w,float d){
@@ -143,6 +144,7 @@ public static partial class Outposts
 
     static void Dam(Site s,Geo g,Geo lit)
     {
+        Upstream(s,g,lit);
         const string Concrete="706a66",DarkWall="4a4645";
         // The reservoir begins directly behind the parapet. Open apron all the way to the controls.
         B(g,0,11.713f,14.676f,62.63f,23.65f,3.312f,Concrete);

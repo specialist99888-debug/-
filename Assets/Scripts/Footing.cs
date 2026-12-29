@@ -43,8 +43,10 @@ public static class Footing
         }
         if(id!=null)return id;
         if(District.Depth(position)>.08f)return District.Marsh(position)?"mud":"water";
-        if(District.Pool(position,.03f)>=0||District.Road(position)<0||
-            District.Clearing(position)||District.Site(position,32)>=0)return "mud";
+        if(District.Pool(position,.03f)>=0||District.Road(position)<0)return "mud";
+        int site=District.Site(position,40);
+        if(site>=0)return District.YardWear(site,position)>.51f?"mud":"grass";
+        if(District.Clearing(position))return "mud";
         return "grass";
     }
 }

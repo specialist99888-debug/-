@@ -101,7 +101,7 @@ public sealed partial class ResinField
         rng=new System.Random(Seed(q)+216);
         for(int i=0;i<1100;i++){
             var p=Ground(origin+new V(R(0,Tile),0,R(0,Tile)));
-            if(Clearing(p))continue;
+            if(ClearOfPlants(p,true))continue;
             int pool=Pool(p,.12f);
             float road=Road(p);
             Quaternion turn=Quaternion.Euler(0,R(0,360),0);

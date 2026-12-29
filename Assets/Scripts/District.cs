@@ -97,6 +97,36 @@ public static class District
         if(Mathf.Abs(p.x)<25&&p.z>=-37&&p.z<-12)return true;
         return Site(p,35)>=0||CampAt(p,6.6f)>=0||Trails.Near(p,7)>=0;
     }
+    // The woodland "no tree" footprint leaves room for visitors and doors.
+    // The actual worn yard is much smaller. Wet grass, sound and the soil
+    // material all consult this same edge, including the cut through the mine.
+    public static float YardWear(int i,V p){
+        V d=p-Sites[i];
+        float x=Mathf.Abs(d.x),z=Mathf.Abs(d.z);
+        float edge=i switch{
+            0=>Mathf.Max(x-18.7f,z-16),
+            1=>Mathf.Min(Mathf.Max(Mathf.Abs(d.x+.4f)-2.7f,z-34),Mathf.Max(x-19,Mathf.Abs(d.z-4)-14.9f)),
+            2=>Mathf.Min(Mathf.Max(Mathf.Abs(d.x-4)-26,Mathf.Abs(d.z-10)-21),Mathf.Max(x-5.8f,z-29)),
+            3=>Mathf.Max(Mathf.Abs(d.x+1)-15.4f,Mathf.Abs(d.z-3.1f)-13.2f),
+            4=>Mathf.Max(x-16,Mathf.Abs(d.z+1.6f)-21.83f),
+            _=>Mathf.Min(Mathf.Max(x-18.4f,z-15.69f),Mathf.Max(x-32.21f,Mathf.Abs(d.z-10.69f)-7.37f))
+        };
+        float v=edge+Mathf.Sin(d.z*.47f+d.x*.59f)*1.23f+Mathf.Sin(d.z*.819f-d.x*.122f)*.8f;
+        return Mathf.SmoothStep(1,0,Mathf.InverseLerp(-1.984f,6.21f,v));
+    }
+    public static bool ClearOfPlants(V p,bool taller){
+        if(!Clearing(p))return false;
+        int i=Site(p,35);
+        if(i<0)return true;
+        V a=p-Sites[i];
+        if(i==1){
+            float x=Mathf.Abs(a.x),z=a.z;
+            if(x<3&&z<24||x<22.26f&&Mathf.Abs(z+3)<2.78f||
+                Mathf.Abs(x-14)<2.75f&&z> -6&&z<16||x<7&&z<14&&z> -16||
+                Mathf.Abs(x-14)<5.35f&&Mathf.Abs(z-(a.x>0?12:5.48f))<5.2f)return true;
+        }
+        return YardWear(i,p)>(taller?.17f:.55f);
+    }
     public static int Pool(V p,float tolerance=0){
         if(Mathf.Abs(p.x-656)<46&&p.z< -270)return -1;
         if(tolerance>2){

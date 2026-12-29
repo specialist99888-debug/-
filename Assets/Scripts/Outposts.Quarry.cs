@@ -137,4 +137,87 @@ public static partial class Outposts
         g.Stamp(face,V.zero,1,Quaternion.identity);
         static Quaternion QFrom(V axis)=>Quaternion.LookRotation(Vector3.Cross(axis,V.up),V.up);
     }
+
+    // Headframe directly over the deep cage. Its four legs start inside
+    // solid rock. Nothing reaches the playable volume below the rock cap.
+    static void Headframe(Site site,Geo g){
+        var stacks=new Geo();
+        V shaft=P(12.55f,0,15.78f);
+        for(int i=0;i<4;i++){
+            V a=Ry(i*90)*P(1,0,1),b=Ry((i+1)*90)*P(1,0,1);
+            V End(V v,float height)=>shaft+v*Mathf.Lerp(4.128f,1.874f,(height-11)/22)+Y*height;
+            g.Bar(End(a,11),End(a,33.2f),.52f,.45f,Rust);
+            g.Bar(End(a,16),End(b,16),.58f,.52f,Metal);
+            for(int j=0;j<4;j++){
+                float h=16+j*4.25f;
+                g.Bar(End(a,h),End(b,h+4.25f),.226f,.239f,Dull);
+                g.Bar(End(a,h+4.25f),End(b,h),.239f,.221f,Dull);
+                g.Bar(End(a,h+4.25f),End(b,h+4.25f),.317f,.367f,Rust);
+            }
+            V v=shaft+a*2.554f+Y*28.875f;
+            g.Box(v,P(.184f,2.4f,.179f),IronRim);
+            for(int n=0;n<3;n++)g.Bar(v+Y*n*.578f,shaft+b*2.554f+Y*(28.875f+n*.578f),.127f,.119f,Gold);
+        }
+        g.Box(shaft+Y*28.531f,P(5.916f,.537f,5.878f),Metal);
+        g.Box(shaft+Y*33.041f,P(5.211f,.423f,5.271f),Metal);
+        g.Box(shaft+Y*33.527f,P(5.718f,.231f,5.746f),Rust,Rx(-7));
+        for(int k=-1;k<=1;k+=2){
+            V a=shaft+Y*30.922f+X*(k*2.147f);
+            g.Rod(a,a+k*X*.498f,1.698f,1.699f,Coal,12);
+            g.Rod(a+k*X*.474f,a+k*X*.529f,1.438f,1.421f,Metal,12);
+            g.Rod(a+k*X*.522f,a+k*X*.687f,.443f,.424f,Rust,8);
+            for(int t=0;t<6;t++){
+                var v=Rx(t*60)*Z;
+                g.Bar(a+k*X*.56f+v*.328f,a+k*X*.56f+v*1.472f,.126f,.123f,Silver);
+            }
+
+            V end=P(12.55f+k*2.147f,0,-14.876f);
+            V sheave=end+Y*18.77f;
+            // Keep the loaded line above the southern lip instead of driving it through the rock.
+            Cable(g,a-Z*1.493f,sheave,1.362f,.119f);
+            g.Rod(sheave,sheave-Y*16.493f,.074f,.074f,Coal,6);
+            g.Bar(end+X*k*.288f,sheave+X*k*.288f,.223f,.271f,Rust);
+            g.Bar(end-Z*.478f,sheave+X*k*.288f,.199f,.228f,Metal);
+            g.Rod(sheave-X*.328f,sheave+X*.327f,.427f,.427f,Gold,9);
+            g.Box(end+Y*1.275f,P(.545f,2.704f,.684f),Metal);
+            g.Box(end+Y*2.541f,P(.725f,.326f,.743f),Gold);
+            g.Box(end+Y*.65f,P(.912f,1.433f,1.205f),Dull);
+        }
+        for(int level=0;level<5;level++){
+            V a=P(12.55f,2.546f+level*3.245f,-14.876f);
+            B(g,a.x,a.y,a.z,5.055f,.237f,.307f,Metal);
+            g.Bar(a-X*2.442f,a+X*2.442f+Y*3.211f,.141f,.167f,Rust);
+            g.Bar(a+X*2.442f,a-X*2.442f+Y*3.211f,.139f,.159f,Dull);
+        }
+        B(g,12.55f,18.614f,-14.876f,5.174f,.463f,.65f,Metal);
+        B(g,12.55f,18.825f,-14.876f,2.62f,.34f,.661f,Gold);
+        B(g,12.55f,.633f,-14.876f,4.835f,1.24f,1.289f,Tar);
+        g.Rod(P(10.552f,1.638f,-14.874f),P(14.554f,1.638f,-14.874f),.814f,.819f,IronRim,12);
+        for(int j=-7;j<=7;j++){
+            V a=P(12.55f+j*.244f-.093f,1.638f,-14.874f);
+            g.Rod(a,a+X*.191f,.858f,.866f,j%5==0?Rust:Metal,12);
+        }
+        // Rigging to the rear exhaust stacks and rust stains on the hillside.
+        Column(g,shaft+Y*32.811f,2.524f,.217f,Coal);
+        Column(g,shaft+Y*35.267f,.657f,.293f,Red);
+        for(int j=0;j<2;j++){
+            V vent=P(-11.409f+j*3.911f,0,18.336f);
+            float top=24.866f-j*2.037f;
+            Column(g,vent+Y*11.713f,top-11.713f,1.196f,j==0?Zinc(2):IronRim,10);
+            for(int l=0;l<=4;l++)Column(g,vent+Y*(top-l*1.726f),.31f,1.271f,l==1?Gold:Metal,10);
+            Column(g,vent+Y*(top+.28f),.051f,1.037f,Coal,10);
+            for(int k=-1;k<=1;k+=2){
+                V a=P(k>0?29.324f:-21.723f,0,5.307f+j*3.063f);
+                Column(stacks,a-Y*.92f,14.4f,1.086f,j==0?IronRim:Metal,9);
+                g.Rod(a+Y*13.483f,a+Y*13.483f-X*k*5.61f,1.061f,1.069f,Dull,9);
+                g.Ball(a+Y*13.483f,V.one*1.081f,Metal,8,5);
+                for(int l=0;l<=4;l++)Column(g,a+Y*(2.514f+l*2.426f),.291f,1.19f,l==2?Gold:Rust,10);
+            }
+        }
+        // Use the exposed cylinders as collision surfaces. A single rectangle
+        // spanning both pipes would catch a player on empty space.
+        stacks.Collider(site.root,"Вентиляционные стволы");
+        g.Stamp(stacks,V.zero,1,Quaternion.identity);
+        Cable(g,shaft+Y*31.84f-X*2.45f,P(-11.42f,24.615f,18.36f),2.511f,.084f);
+    }
 }

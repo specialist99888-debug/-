@@ -70,6 +70,7 @@ public static partial class Structures
                 Wire(hull,V(x,7.797f,i*3.911f),V(j*4.102f,6.395f,i*2.527f),1.093f,.051f);
             }
         }
+        Airframe(hull);
         // Tail fins and cockpit blister.
         for(int i=-1;i<=1;i+=2)
         {
@@ -88,6 +89,54 @@ public static partial class Structures
         Hold(root);
         Ramp(root);
         return ship;
+    }
+
+    static void Airframe(Geo g){
+        // The extra cabin has a suspended tail. Diagonal stays run from the
+        // four cleats to the lower airframe longerons, clear of the hold.
+        float z=-5.18f-Contract.Cabin;
+        for(int k=-1;k<=1;k+=2){
+            float x=3.724f*k;
+            B(g,x,5.224f,z-.162f,.43f,4.958f,.42f,Iron);
+            B(g,x,5.222f,z-.383f,.281f,4.222f,.065f,Edge);
+            B(g,4.043f*k,8.214f,z+1.348f,.404f,.361f,1.66f,Iron);
+            B(g,4.043f*k,8.413f,z+1.263f,.469f,.119f,.56f,Gold);
+            var stay=V(4.047f*k,8.417f,z+1.29f);
+            g.Bar(stay,V(7.107f*k,11.169f,-4.927f),.157f,.144f,Tire);
+            g.Bar(stay,V(2.437f*k,10.12f,-4.622f),.097f,.094f,Iron);
+            B(g,4.003f*k,2.526f,-3.212f,.487f,.245f,14.871f,Tire);
+            for(int j=0;j<4;j++){
+                Vector3 p=V(4.512f*k,4.413f,z+1.456f+j*3.897f);
+                B(g,p.x,4.951f,p.z,.184f,5.033f,.284f,Iron);
+                B(g,p.x,3.291f,p.z,.243f,.286f,.326f,Gold);
+                B(g,p.x,7.362f,p.z,.37f,.34f,.364f,Edge);
+                g.Bar(V(p.x,2.584f,p.z),V(x,2.68f,p.z),.209f,.316f,Iron);
+                g.Bar(V(p.x,7.674f,p.z),V(x,7.694f,p.z),.238f,.355f,Iron);
+            }
+            B(g,x,6.994f,z-.469f,.215f,.464f,.14f,"!ec4b28");
+            B(g,x,3.253f,z-.423f,.291f,.131f,.118f,Glass);
+            for(int i=0;i<3;i++){
+                B(g,x*.858f,3.691f+i*.449f,z-.282f,.342f,.18f,.128f,Gold,Rz(36*k));
+            }
+            var pylon=V(3.12f*k,3.04f,z-.226f);
+            g.Bar(pylon,V(1.75f*k,4.49f,z-.226f),.177f,.226f,Iron);
+        }
+        // Opposite side lettering and an inset maintenance hatch.
+        Label(g,V(-.728f,14.059f,-6.271f),X,"СЕВЕР",1.872f,"302532");
+        for(int j=0;j<3;j++){
+            var a=V(-6.081f+.765f*j,13.191f,-6.279f);
+            g.Quad(a,a+.417f*X+1.663f*Y,a+.944f*X+1.663f*Y,a+.531f*X,"332936");
+        }
+        B(g,0,6.296f,z-.218f,6.588f,1.283f,.191f,Ink);
+        for(int j=-3;j<=3;j++){
+            B(g,j*.902f,6.352f,z-.339f,.78f,.807f,.064f,"!e08037");
+            B(g,j*.902f,6.164f,z-.384f,.772f,.407f,.037f,Glass);
+        }
+        B(g,0,7.127f,z-.412f,6.986f,.192f,.601f,Iron);
+        B(g,0,5.603f,z-.372f,6.693f,.139f,.417f,Edge);
+        B(g,0,4.287f,z-.261f,5.827f,1.846f,.249f,Iron);
+        Label(g,V(0,4.317f,z-.41f),X,"РЕЙС 17",.77f,White);
+        for(int j=-2;j<=2;j++)B(g,j*1.41f,2.905f,z-.205f,1.146f,.302f,.282f,Tire);
     }
 
     static void Hold(Transform parent)
@@ -195,6 +244,8 @@ public static partial class Structures
             B(posts,i*3.678f,1.051f,11.49f,.185f,.147f,.186f,Hot);
             B(posts,i*3.678f,1.157f,11.49f,.211f,.053f,.208f,Iron);
         }
-        Place(posts,parent,"Посадочные огни",Vector3.zero);
+        // The posts are ground markers, not part of the flying gondola.
+        // Preserve the vertical orientation in the ramp's deployed frame.
+        Place(posts,parent,"Посадочные огни",Vector3.zero).SetParent(ramp,true);
     }
 }

@@ -48,11 +48,7 @@ public sealed partial class ResinField
             float clearing=Mathf.Max(Mathf.Abs(p.x),Mathf.Abs(p.z+1));
             float yard=Mathf.InverseLerp(15,10,clearing);
             int site=Site(p,40);
-            if(site>=0){
-                V off=p-Sites[site];
-                float reach=Mathf.Max(Mathf.Abs(off.x)*.91f,Mathf.Abs(off.z));
-                yard=Mathf.InverseLerp(34,21,reach);
-            }
+            if(site>=0)yard=YardWear(site,p);
             int camp=CampAt(p,8);
             if(camp>=0)yard=Mathf.InverseLerp(7,3,Contract.Flat(p-Camps[camp]));
             int stop=Trails.Near(p,8);

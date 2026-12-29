@@ -9,6 +9,7 @@ public static partial class Outposts
         original.SetParent(s.root,false);
         original.localPosition=P(5-9.588f,0,9-55);
         Structures.Mill(original);
+        MillRear(s,g,lit);
 
         // Timber stock and stands flank the entrance sight line.
         for(int i=0;i<4;i++){
@@ -111,10 +112,10 @@ public static partial class Outposts
         }
         V mid=(start+stop)*.5f+Y*.142f;
         s.Floor(mid,P(Mathf.Abs(dir.x)>.5f?len:width,.256f,Mathf.Abs(dir.x)>.5f?width:len),"wood");
+        Landing(g,start,stop,width);
         for(int k=-1;k<=1;k+=2){
             V offset=q*X*k*(width*.5f-.177f);
             g.Bar(start+offset+Y*.107f,stop+offset+Y*.107f,.19f,.17f,Creosote);
-            for(int j=0;j<n;j+=7)Column(g,start+offset+dir*(len*j/n),.293f,.092f,Creosote,6);
         }
     }
 
@@ -216,6 +217,7 @@ public static partial class Outposts
             for(int j=0;j<10;j++)
                 B(g,x+side*2.24f,eave+1.488f,z-4.48f+j*.97f,5.52f,.12f,.117f,Silver,Rz(-side*31));
             g.Bar(P(x+side*4.68f,eave-.144f,z-4.63f),P(x,eave+2.72f,z-4.63f),.3f,.27f,Wood);
+            g.Bar(P(x+side*4.62f,eave-.15f,z+4.59f),P(x,eave+2.71f,z+4.59f),.255f,.273f,Wood);
             g.Tri(P(x-4,eave,z+side*3.91f),P(x,eave+2.677f,z+side*3.91f),P(x+4,eave,z+side*3.91f),Board);
             B(g,x+side*2.28f,1.02f,z+2.8f,1.73f,.16f,.93f,Wood);
             s.Block(x+side*2.28f,.61f,z+2.8f,1.73f,1.07f,.93f);
@@ -228,6 +230,7 @@ public static partial class Outposts
         g.Bar(hook+Y*1.296f,hook+Y*.226f,.047f,.045f,Coal);
         Lamp(g,hook,.76f);
         B(g,hook.x,3.407f,z+2.804f,.128f,.131f,1.774f,Wood);
+        StiltHouse(g,lit,x,z,eave,bell);
         WaterHouse(g,x,z,bell);
         if(!bell){
             B(g,x+2.88f,5.84f,z+1.84f,.79f,5,.85f,Rust);
@@ -313,7 +316,9 @@ public static partial class Outposts
             B(g,x,4.447f,z,2.093f,.184f,.191f,Board);
             B(g,x,1.05f,z,.313f,.32f,.305f,Gold);
             if(i>0)Cable(g,P(i==3?2.287f:-2.287f,4.65f,z-8.46f),P(x,4.65f,z),1.025f,.057f);
-            Lamp(lit,P(x-Mathf.Sign(x)*.742f,4,z));
+            V hook=P(x-Mathf.Sign(x)*.742f,4,z);
+            g.Bar(hook+Y*.313f,hook+Y*.46f,.066f,.067f,Coal);
+            Lamp(lit,hook);
         }
         for(int k=-1;k<=1;k+=2){
             for(int j=0;j<7;j++){

@@ -17,6 +17,7 @@ public static class VoyageTests
         var deck=(Transform)Field("ship");
         var ramp=(Transform)Field("shipRamp");
         var door=(Transform)Field("holdDoor");
+        var markers=ramp.Find("Посадочные огни");
         var bodies=(CharacterController[])Field("bodies");
         var redraw=typeof(Shift).GetMethod("RenderWorld",Hidden);
         var flight=typeof(Shift).GetMethod("CheckFlights",Hidden);
@@ -64,6 +65,7 @@ public static class VoyageTests
             for(int j=1;j<people;j++)c.Add(j,"Борт "+j);
             Frame();Step(6);
             Require(c.Planning&&c.time==0&&deck.gameObject.activeSelf&&door.gameObject.activeInHierarchy&&!ramp.gameObject.activeInHierarchy,"initial planning");
+            Require(markers&&!markers.gameObject.activeInHierarchy,"no approach lights left in midair");
             Require(c.Aboard==people&&c.Alive==people,"roster");
             Send(0,Op.Region4);Require(c.territory==0,"undiscovered region");
             Send(0,Op.None,0,1);Step(20);Send(0,Op.None);
@@ -81,6 +83,8 @@ public static class VoyageTests
             Require(!c.Landed&&c.state==Contract.Result.Evacuation&&c.open[2],"open southern gate");
             Step(129);Frame();
             Require(c.Landed&&!door.gameObject.activeInHierarchy&&ramp.gameObject.activeInHierarchy,"ramp deploys");
+            var box=markers.GetComponent<Renderer>().bounds;
+            Require(markers.gameObject.activeInHierarchy&&Mathf.Abs(box.min.y)<.012f&&Mathf.Abs(box.center.z+12.51f)<.03f,"landing markers touch ground");
         }
         void Load(int price){
             p.load[2]=1;p.cargo=1;p.haul=price;

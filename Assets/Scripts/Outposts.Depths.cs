@@ -63,6 +63,8 @@ public static partial class Outposts
         Wall(23.54f,17.243f,7.21f,10.1f);
         Wall(0,26.83f,11.38f,2.29f);
         Escarpment(s,g);
+        Headframe(s,g);
+        s.Block(12.55f,9.463f,-14.876f,5.187f,18.975f,1.483f);
         var seam=new Geo();
         for(int i=0;i<52;i++){
             float z=-7.64f+i*.643f;
@@ -152,6 +154,7 @@ public static partial class Outposts
     static void Tower(Site s,Geo g,Geo lit)
     {
         // Four tapering lattice legs. The braces start high enough to pass underneath.
+        RelayCourt(s,g,lit);
         V center=Z*8;
         V Point(int side,float height){
             float reach=6.131f-5.447f*(height/53);

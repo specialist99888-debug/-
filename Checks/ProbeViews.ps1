@@ -21,7 +21,7 @@ try {
     if(!$game.WaitForExit(35000+5000*$lines.Count)){throw 'Graphics test timeout'}
     $result=Get-Content "$out/player.log"
     if(($result -match "Exception|Shader error|GPU .+ / .+ / using single|Render Graph Execution error|^Error|[Cc]rash!!!").Count){throw "Rendering failed in $out"}
-    $result | Where-Object {$_ -match 'GPU |UPSCALE|VIEW|MEASURE|Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'} | Select-Object -First 60
+    $result | Where-Object {$_ -match 'GPU |UPSCALE|VIEW|MEASURE|Exception|^Error|[Cc]rash!!!|[Ss]hader.*unsupported'} | Select-Object -First ($lines.Count+24)
     if($game.ExitCode -ne 0 -or !($result -match 'VIEW DONE') -or @($result -match 'MEASURE').Count -ne $lines.Count){throw 'Unexpected result from player'}
 } finally {
     if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}
