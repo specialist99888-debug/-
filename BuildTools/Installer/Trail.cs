@@ -178,8 +178,8 @@ namespace PineDistrict {
     internal sealed class Trail : Form {
         const int W=970,H=606,L=404;
         readonly Bitmap art;
-        readonly Color night=Color.FromArgb(15,23,37),paper=Color.FromArgb(255,244,218),
-            orange=Color.FromArgb(255,153,49),cool=Color.FromArgb(160,178,199),slate=Color.FromArgb(36,51,70),
+        readonly Color night=Color.FromArgb(17,34,36),paper=Color.FromArgb(254,238,200),
+            orange=Color.FromArgb(255,170,56),cool=Color.FromArgb(165,198,193),slate=Color.FromArgb(37,61,64),
             tint=Color.FromArgb(91,225,182),coral=Color.FromArgb(255,133,108);
         readonly float units;
         readonly string older;
@@ -386,7 +386,7 @@ namespace PineDistrict {
             }else{
                 TextAt(g,"Папка игры",sans,18,paper,452,246,186,35,true);
                 TextAt(g,"На диске  "+Parcel.Size(Payload.Bytes),sans,16.3f,cool,657,246,264,35,false,2);
-                Box(g,Hot(1)?Color.FromArgb(51,72,93):slate,451,291,471,54,6);
+                Box(g,Hot(1)?Color.FromArgb(51,83,85):slate,451,291,471,54,6);
                 if(older==null){
                     Box(g,Hot(1)?orange:cool,879,308,13,9,2);Box(g,Hot(1)?orange:cool,879,312,26,15,2);
                     Line(g,night,1.3f,880,314,906,314);
