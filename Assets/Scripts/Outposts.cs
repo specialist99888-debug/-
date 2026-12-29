@@ -53,6 +53,7 @@ public static partial class Outposts
         public Cabinet cabinet;
         public SawAssembly saw;
         public PitRig cage;
+        public PierRig pier;
         public Site(Transform parent){root=parent;}
         public void Block(V p,V size){
             var box=root.gameObject.AddComponent<BoxCollider>();box.center=p;box.size=size;

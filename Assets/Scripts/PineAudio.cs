@@ -29,7 +29,7 @@ public sealed class PineAudio : IDisposable
     readonly bool[] leftSole=new bool[N];
     readonly AudioSource[] voices = new AudioSource[20];
     readonly Transform group;
-    readonly AudioSource day, nightForest, rain, engine, blade, rip, winding, station, falls, creek, radio, intercom;
+    readonly AudioSource day, nightForest, rain, engine, blade, rip, winding, crane, station, falls, creek, radio, intercom;
     readonly V[] previous = new V[N];
     readonly float[] stride = new float[N], reloadAge = new float[N], cooldown = new float[N], call = new float[N];
     readonly int[] lastTask = new int[N], lastBeat = new int[N];
@@ -62,6 +62,7 @@ public sealed class PineAudio : IDisposable
         V saw = District.Sites[0]+new V(-6,1.7f,1.6f);
         engine=Loop("engine",23,Contract.Engine+V.up*.8f);
         blade=Loop("blade",68,saw); rip=Loop("rip",94,saw);
+        crane=Loop("engine",28,Contract.Wharf+Contract.DockMotor+V.up);
         winding=Loop("generator",29,Contract.CageAt(2.8f));
         station=Loop("generator",25,Contract.Machine(4)+V.up);
         falls=Loop("dam",67,District.Sites[5]+V.forward*7);
@@ -427,6 +428,8 @@ public sealed class PineAudio : IDisposable
         Machine(rip,cutting ? .62f : 0,dt);
         bool lowering=world!=null&&world.pit.moving;
         if(!Silent&&winding&&lowering)winding.pitch=.56f+.28f*Mathf.Sin(world.pit.travel*Mathf.PI);
+        if(!Silent&&crane)crane.pitch=world!=null&&world.tide.Stage==1?.68f:1.28f;
+        Machine(crane,world!=null&&world.tide.running?.264f:0,dt);
         Machine(winding,lowering?.327f:0,dt);
         Machine(falls,.21f,dt);
         Machine(creek,.157f,dt);

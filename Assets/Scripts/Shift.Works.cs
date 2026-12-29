@@ -4,6 +4,11 @@ using Fx=Contract.Fixture;
 public sealed partial class Shift
 {
     string SiteTitle(int post){
+        if(post==1){
+            if(game.stations[1]==0)return "Ищите снимок в будке";
+            if(game.stations[1]==1)return Contract.HouseNames[game.MarkedHouse];
+            return game.PierOn?"Фонари привлекли Моль":game.tide.winch?game.tide.delivered?"Посылка на причале":"Кран у лодки":"Свет или посылка с лодки";
+        }
         if(post==2&&game.stations[2]==1)return "Спустите клеть";
         if(post==2&&game.stations[2]==2)return game.pit.core?"Выход по южной лестнице":"Геода или сердечник";
         if(post==0){
@@ -20,8 +25,39 @@ public sealed partial class Shift
             if(m.power)return "Партия  "+(m.boxes+1)+" / 3     "+Mathf.FloorToInt(m.load*100)+"%     G   Стоп";
             if(!m.Exhausted)return "На выдаче   "+m.boxes+" / 3     Цех 2";
         }
+        if(post==1)return game.stations[1]==1?"Код  "+game.PhotoCode+"   /   Сейф на столе":
+            game.PierOn?"Фонарь заряжается":game.tide.winch?game.tide.delivered?"Заберите оба груза":"Берегитесь Топляка":"Батарея под часами";
         if(post==2)return game.pit.core?"Ищите зелёные стрелки":game.stations[2]==0?"[6]   Замкните три контакта":game.stations[2]==1?"У вагонетки направо":"За сердечник отключат свет";
         return previous;
+    }
+    bool DockHint(Fx at,ref string hint,ref string extra){
+        var m=game.tide;
+        if(at==Fx.Trunk){
+            if(!game.DrawerOpen(1)){
+                hint="Личный сейф   /   Где код?";
+                extra="Снимок в будке у входа на причал";return true;
+            }
+            if(game.HutAt(me)!=game.MarkedHouse){
+                hint="На снимке другой дом";extra=game.PhotoHint;return true;
+            }
+            if(m.accepted==2){hint="Сейф открыт";extra="Посылка связиста    "+game.CaseReward+" кр.";return true;}
+            string number=m.accepted==0?"[ "+m.digit+" ]    _":game.Combination(0)+"    [ "+m.digit+" ]";
+            hint="Замок    "+number+"         E   Крутить     R   Принять";
+            extra="Снимок связиста    /    "+game.PhotoHint;return true;
+        }
+        if(at!=Fx.Winch)return false;
+        if(!m.winch){
+            hint=game.PierOn?"Энергия ушла на свет":"Лебёдка   "+game.SalvagePay+" кр.    /    Нужна батарея";
+            extra=game.PierOn?"Посылка останется в лодке":"Аккумулятор в часовне   /   Под часами";
+        }else if(m.delivered){hint="Лодка пуста";extra="Посылка на настиле у крана";}
+        else if(m.running){
+            hint=(m.Stage==0?"Крюк вверх":m.Stage==1?"На причал":"Крюк вниз")+"   "+Mathf.RoundToInt((m.haul-m.Stage)*100)+"%     G    Тормоз";
+            extra="Шум слышно под водой. Отойдёте далеко, кран встанет.";
+        }else{
+            hint=m.Stage==0?"E   Поднять посылку из лодки":m.Stage==1?"R   Перевести тележку на причал":"E   Опустить посылку";
+            extra="Шум привлечёт Топляка   /   G   Тормоз";
+        }
+        return true;
     }
     bool MineHint(Fx at,ref string hint,ref string extra){
         var m=game.pit;
@@ -71,9 +107,13 @@ public sealed partial class Shift
             int s=District.Site(me.p);
             hint=game.DrawerLooted(s)?"E   Перечитать запись":game.DrawerOpen(s)?"E   Полевой набор   +"+game.DrawerPrice(s)+" кр.":"E   Выдвинуть ящик";
             extra=game.DrawerLooted(s)?"Пусто    /    J   Пометки бригады":game.DrawerOpen(s)?"Бинт для бригады   /   Припасы займут одно место":"Документы и припасы";
+            if(s==1){
+                if(!game.DrawerOpen(1))hint="E   Посмотреть фотографию связиста";
+                else extra=game.PhotoHint+"     /     J   Журнал";
+            }
             return true;
         }
-        if(MineHint(at,ref hint,ref extra))return true;
+        if(DockHint(at,ref hint,ref extra)||MineHint(at,ref hint,ref extra))return true;
         var m=game.mill;
         if(at==Fx.MillBrake){
             hint=m.power?"E    Аварийный стоп":"Аварийный выключатель";

@@ -8,9 +8,9 @@ using Op=Contract.ActionId;
 // fire at any time. No client chooses a location, a reward, or a target.
 public sealed partial class Contract
 {
-    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake, Fuses, Lift, Geode, Core, Release }
-    public static bool HasWorkshop(int site)=>site==0||site==2;
-    public static readonly V[] DeskAt={new(1.97f,0,1.58f),default,new(-2.39f,0,-2.36f)};
+    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake, Fuses, Lift, Geode, Core, Release, Trunk, Winch }
+    public static bool HasWorkshop(int site)=>(uint)site<=2;
+    public static readonly V[] DeskAt={new(1.97f,0,1.58f),new(3.683f,.27f,-11),new(-2.39f,0,-2.36f)};
     public byte instructions,drawers,emptiedDrawers;
     readonly float[] drawerDelay=new float[6];
     public bool DrawerOpen(int s)=>(drawers&(1<<s))!=0;
@@ -19,7 +19,7 @@ public sealed partial class Contract
     public int DrawerPrice(int s)=>45+10*((RouteRoll(43+s)>>4)%5);
     public static readonly string[] Tips={
         "У пилы щёлкает? Глуши мотор и иди тихо.",
-        "",
+        "Батарея под часами. Фото на причале.",
         "Без тока идите на юг. Лестница за засовом."
     };
     public V ServiceDesk(int s)=>District.Sites[s]+DeskAt[s];
@@ -35,7 +35,8 @@ public sealed partial class Contract
         if(p==null||p.Dead||Airborne||gathering||state!=Result.Live||p.panel!=PanelKind.None)return Fixture.None;
         int site=District.Site(p.p);
         if(!HasWorkshop(site))return Fixture.None;
-        if(Front(p,ServiceDesk(site),2.51f,.98f,DrawerOpen(site)?1.02f:.57f))return Fixture.Drawer;
+        if(Front(p,ServiceDesk(site),2.51f,.98f,DrawerOpen(site)?Mathf.Clamp(ServiceDesk(site).z-p.p.z-.01f,.57f,1.02f):.57f))return Fixture.Drawer;
+        if(site==1)return ShoreFixture(p);
         if(site==2)return MineFixture(p);
         if(site==0){
             if(Front(p,MillStop,2.25f,1.32f,.27f))return Fixture.MillBrake;
@@ -48,7 +49,7 @@ public sealed partial class Contract
     }
     public bool TakesAlt(Crew p){
         var at=FixtureAt(p);
-        return at==Fixture.MillDriver||at==Fixture.MillPin||at==Fixture.Fuses||at==Fixture.Core||at==Fixture.Lift;
+        return at==Fixture.MillDriver||at==Fixture.MillPin||at==Fixture.Fuses||at==Fixture.Core||at==Fixture.Lift||at==Fixture.Trunk||at==Fixture.Winch;
     }
     bool UseFixture(int id,Crew p,Op op){
         if(op!=Op.Use&&op!=Op.AltUse&&op!=Op.Brake)return false;
@@ -62,17 +63,19 @@ public sealed partial class Contract
             if(!DrawerOpen(s)){
                 drawers|=(byte)(1<<s);instructions|=(byte)(1<<s);drawerDelay[s]=.62f;
                 PlayHands(p,Gesture.Pull);
-                News(District.Names[s]+"   /   "+Tips[s],"latch");
+                if(s==1&&stations[1]==0)stations[1]=1;
+                News(District.Names[s]+"   /   "+Clue(s),"latch");
             }else if(!DrawerLooted(s)){
                 if(p.cargo>=p.Capacity){Tell(id,"Освободите одно место");return true;}
                 emptiedDrawers|=(byte)(1<<s);
                 p.oddments++;p.cargo++;p.haul+=DrawerPrice(s);meds++;
                 PlayHands(p,Gesture.Search);
                 Tell(id,"Бинт в аптечку    /    Припасы   +"+DrawerPrice(s)+" кр.","loot");
-            }else Tell(id,Tips[s],"cloth");
+            }else Tell(id,Clue(s),"cloth");
             return true;
         }
         if(s==0)UseMill(id,p,at,op);
+        if(s==1)UseVillage(id,p,at,op);
         if(s==2)UsePit(id,p,at,op);
         return true;
     }
@@ -84,22 +87,22 @@ public sealed partial class Contract
     }
     void WorksTick(float dt){
         if(pit.Busy||pit.Guard||pit.lockout>0)PitTick(dt);
-        if(state!=Result.Live){mill.power=false;return;}
+        if(state!=Result.Live){mill.power=tide.running=false;return;}
         for(int i=0;i<drawerDelay.Length;i++)drawerDelay[i]=Mathf.Max(0,drawerDelay[i]-dt);
-        MillTick(dt);
+        MillTick(dt);VillageTick(dt);
     }
     void ClearWorks(){
         drawers=emptiedDrawers=0;Array.Clear(drawerDelay,0,drawerDelay.Length);
-        mill=new Mill();pit=new Pit();
+        mill=new Mill();pit=new Pit();tide=new Tide();
         Outposts.SyncCage(this);
     }
     void WriteWorks(BinaryWriter w){
         w.Write(instructions);w.Write(drawers);w.Write(emptiedDrawers);
-        mill.WriteTo(w);pit.WriteTo(w);
+        mill.WriteTo(w);pit.WriteTo(w);tide.WriteTo(w);
     }
     void ReadWorks(BinaryReader r){
         instructions=r.ReadByte();drawers=r.ReadByte();emptiedDrawers=r.ReadByte();
         if((emptiedDrawers&~drawers)!=0||drawers>63||instructions>63)throw new InvalidDataException("Содержимое тумбы");
-        mill.ReadFrom(r);pit.ReadFrom(r);
+        mill.ReadFrom(r);pit.ReadFrom(r);tide.ReadFrom(r);
     }
 }

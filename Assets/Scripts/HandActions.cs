@@ -88,7 +88,7 @@ public sealed partial class Contract
         if(w<FirstTrail)return District.Camps[w-FirstLocker]+Vector3.up*.89f;
         if(w<FirstMachine)return Trails.At(w-FirstTrail)+Vector3.up*.89f;
         int j=w-FirstMachine;
-        return Machine(j)+(j switch { 1 or 7=>Vector3.up*BatteryHeight,
+        return (j==7&&ByWinch(p)?Wharf+DockMotor+Vector3.up*.84f:Machine(j))+(j switch { 1 or 7=>Vector3.up*BatteryHeight,
             8=>new Vector3(-1.185f,1.696f,.99f),5 or 6=>new Vector3(0,1.34f,-.22f),
             >=9 and <15=>new Vector3(.76f,1.37f,-.31f),>=15=>new Vector3(0,1.137f,-.583f),_=>Vector3.up });
     }

@@ -30,6 +30,9 @@ public static class ContractTests
             var pit=new GameObject("Mine").transform;
             pit.SetParent(root.transform,false);pit.position=District.Sites[2];
             Outposts.Build(2,pit);
+            var wharf=new GameObject("Wharf").transform;
+            wharf.SetParent(root.transform,false);wharf.position=District.Sites[1];
+            Outposts.Build(1,wharf);
             var bodies = new CharacterController[Contract.Limit];
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -544,7 +547,7 @@ public static class ContractTests
             game.InitHorrors();
             int cash=game.cash,completed=game.Completed,bonus=game.serviceBonus;
             for(int step=0;step<2;step++){
-                Place(District.Sites[site]+Outposts.Approach(site,step));
+                Place(District.Sites[site]+game.Approach(site,step));
                 int tool=step==1?0:site==4?7:5;
                 Check(game.NearbyJob(player)==site,"active panel "+site+"/"+step);
                 if(Contract.HasWorkshop(site)){
@@ -567,6 +570,7 @@ public static class ContractTests
             }
             Act(Op.Use);
             Check(game.NearbyJob(player)<0&&game.cash==cash+200+game.serviceBonus-bonus,"completed job locked "+site);
+            if(game.HeldBale(0)!=null)Act(Op.DropCase);
         }
 
         void Stations()
@@ -594,6 +598,12 @@ public static class ContractTests
             Activate(1);
             player.charge=10;
             Tick(10);
+            Check(Close(player.charge,10),"opening the strongbox does not power the pier");
+            Place(Contract.Machine(1)-V.forward*1.67f);Input(0,Op.Use,true);Tick(29);
+            Check(game.courier==0,"battery collected");
+            Place(Contract.Machine(7)-V.forward*1.67f);Input(0,Op.Use,true);Tick(19);
+            Check(game.PierOn,"battery lights pier");
+            player.charge=10;Tick(10);
             Check(Close(player.charge,18),"village charger");
             Activate(2);
             Check(game.Price(3)==220&&!game.CanBoard,"mine bonus and unpaid debt");

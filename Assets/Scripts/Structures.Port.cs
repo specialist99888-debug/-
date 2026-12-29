@@ -215,7 +215,7 @@ public static partial class Structures
             Contract.PackageKind.Crystal=>"c171dc",Contract.PackageKind.Cell=>"70daea",
             Contract.PackageKind.Vessel=>"0ad7a8",Contract.PackageKind.Diving=>"567be1",
             Contract.PackageKind.Survey=>"6aae67",Contract.PackageKind.Vault=>"c6bb98",
-            Contract.PackageKind.Wild=>"dd9046",_=>Gold
+            Contract.PackageKind.Post=>"d74960",Contract.PackageKind.Wild=>"dd9046",_=>Gold
         };
         bool fragile=kind==Contract.PackageKind.Crystal||kind==Contract.PackageKind.Vessel;
         B(g,0,0,0,.874f,.57f,.656f,Tire);

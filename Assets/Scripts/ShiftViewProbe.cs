@@ -100,7 +100,23 @@ public sealed partial class Shift
             yaw=me.yaw=F(3)-pan*17;pitch=me.pitch=F(4);
             me.tool=(int)F(5);game.time=F(6);me.beam=F(7)>0;
             int works=(int)F(20);
-            if(works>=4&&works<=7){
+            if(works>=8&&works<=13){
+                game.stations[1]=(byte)(works==8?0:1);
+                int target=works==10?1:works==11?2:0;
+                game.PreviewHut(target);
+                if(works>8)game.drawers=2;
+                if(works==9){game.tide.digit=3;game.tide.accepted=1;}
+                if(works==10){
+                    game.tide.accepted=2;game.stations[1]=2;
+                    game.PlaceFind(Contract.Wharf+Contract.Strongbox(1)+new V(0,1.242f,-.049f),Contract.PackageKind.Post,game.CaseReward);
+                }
+                if(works>=11)game.perks|=2;
+                if(works>=12){
+                    game.tide.winch=true;game.tide.haul=works==12?1.49f:3;game.tide.running=works==12;game.tide.delivered=works==13;
+                    if(works==13)game.PlaceFind(Contract.Wharf+Contract.BoatTag,Contract.PackageKind.Diving,game.SalvagePay);
+                }
+            }
+            else if(works>=4&&works<=7){
                 game.stations[2]=(byte)(works==4?0:2);game.pit.bottom=works>=5;
                 game.pit.core=works==6;game.pit.open=works>=6;game.pit.bridged=works==4?1:3;
                 game.pit.shield=works>=6?3:0;game.pit.strikes=works==6?3:0;
@@ -230,5 +246,8 @@ public sealed partial class Shift
             RenderTexture.ReleaseTemporary(rt);Destroy(shot);
         }
     }
+}
+public sealed partial class Contract {
+    public void PreviewHut(int target){for(int seed=0;seed<256;seed++){routeSeed=seed;if(MarkedHouse==target)break;}}
 }
 #endif

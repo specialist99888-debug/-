@@ -35,6 +35,9 @@ public static class CrewLoopback
             var pit=new GameObject("Mine").transform;
             pit.SetParent(root.transform,false);pit.position=District.Sites[2];
             Outposts.Build(2,pit);
+            var wharf=new GameObject("Wharf").transform;
+            wharf.SetParent(root.transform,false);wharf.position=District.Sites[1];
+            Outposts.Build(1,wharf);
             var bodies = new CharacterController[Contract.Limit];
             for (int i = 0; i < bodies.Length; i++)
             {
@@ -248,7 +251,7 @@ public static class CrewLoopback
             game.InitHorrors();
             for (int stage=0;stage<2;stage++)
             {
-                for (int i=0;i<N;i++) Place(i,District.Sites[i]+Outposts.Approach(i,stage));
+                for (int i=0;i<N;i++) Place(i,District.Sites[i]+game.Approach(i,stage));
                 Physics.SyncTransforms();
                 Tick(4);
                 Confirm("six outposts "+stage,c=>c.crew.Select((p,i)=>District.Site(p.p)==i).All(at=>at));

@@ -100,7 +100,7 @@ public static class SiteTests
                 queue.Enqueue(p+Vector2Int.left);queue.Enqueue(p+Vector2Int.right);
             }
             for(int i=0;i<5;i++){
-                V a=i<2?Outposts.Approach(site,i):Outposts.Loot(site,i-2);
+                V a=i<2?game.Approach(site,i):Outposts.Loot(site,i-2);
                 if(i>=2&&map.nodes.Exists(d=>d.kind==3&&(d.p-anchor-a).sqrMagnitude<.01f)){
                     Check(!Clear(anchor+a),"ore should be solid");
                     a-=V.forward*1.52f;
@@ -155,7 +155,7 @@ public static class SiteTests
         }
 
         void Station(int phase){
-            Walk(anchor+Outposts.Approach(site,phase));
+            Walk(anchor+game.Approach(site,phase));
             Check(game.NearbyJob(worker)==site,"wrong panel");
             if(Contract.HasWorkshop(site)){
                 int before=game.cash;

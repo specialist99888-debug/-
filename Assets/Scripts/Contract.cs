@@ -154,7 +154,7 @@ public sealed partial class Contract
         }
         if(HandleLoad(id,op)||op==ActionId.DropCase||op==ActionId.BreakSeal)return;
         if(op==ActionId.ReturnCell){
-            if(courier==id){courier=-1;p.task=-1;p.progress=0;Tell(id,"Батарея возвращена на причал","repair");}
+            if(courier==id){courier=-1;p.task=-1;p.progress=0;Tell(id,"Батарея снова в часовне","repair");}
             return;
         }
         if(courier==id&&op!=ActionId.Jump&&op!=ActionId.Lamp&&op!=ActionId.SignalPing){
@@ -310,7 +310,7 @@ public sealed partial class Contract
             body.Move(dst-p.p+V.up*p.fall*dt);p.p=body.transform.position;
             TickPanel(i,p,dt);
             Work(i,p,dt);
-            bool docked=charger&&p.Near(Engine,7.5f)||stations[1]==2&&p.Near(District.Sites[1],35);
+            bool docked=charger&&p.Near(Engine,7.5f)||PierOn&&p.Near(District.Sites[1],35);
             p.charge=Mathf.Clamp(p.charge+dt*((docked?16:p.dynamo&&p.speed>.5f&&!p.Lamp?1.32f:0)-(p.Lamp?p.lens?.33f:.535f:0)),0,100);
             if(p.charge==0||Dimmed(i)){
                 p.beam=false;

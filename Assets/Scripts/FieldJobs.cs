@@ -18,7 +18,7 @@ public sealed partial class Contract
     public bool Searched(int i)=>(scavenged&(1UL<<i))!=0;
     public bool Unlocked(int i)=>(keyring&(1<<i))!=0;
     public bool Emptied(int i)=>(keyring&(1<<(i+6)))!=0;
-    public static readonly string[] Rewards={"Склад досок","Резервная батарея","Усиленный боёк","Ложный вызов","Сыворотка","Резерв на 105 с"};
+    public static readonly string[] Rewards={"Склад досок","Фонари или лебёдка","Усиленный боёк","Ложный вызов","Сыворотка","Резерв на 105 с"};
     public static readonly string[] MachineNames={
         "Распилить бревно","Забрать аккумулятор","Вскрыть рудную жилу","Направить антенну",
         "Выделить сыворотку","Повернуть левый вентиль","Повернуть правый вентиль","Вставить аккумулятор","Забрать доски"
@@ -30,20 +30,20 @@ public sealed partial class Contract
         return origin+(j switch{
             0=>new V(-10,0,.99f),1=>new V(0,.27f,21.4f),2=>new V(-3,0,3.8f),
             3=>new V(-7,0,-3.3f),4=>new V(-10.5f,0,1.4f),
-            5=>new V(-13,0,4),6=>new V(13,0,4),7=>new V(14,.27f,12),
+            5=>new V(-13,0,4),6=>new V(13,0,4),7=>new V(14,.27f,14.794f),
             8=>new V(-3,0,.9f),_=>ArchiveOffset+V.forward*(j<15?-3.1f:2.1f)
         });
     }
     public int Extra(int site,Crew p){
+        if(site==1)return Perk(1)?-1:courier<0?1:courier==System.Array.IndexOf(crew,p)?7:-1;
         if(site<0||stations[site]!=2)return -1;
         if(site==0)return mill.power||mill.load>0?-1:sawReady?8:0;
         if(Perk(site))return -1;
-        if(site==1&&courier>=0)return courier==System.Array.IndexOf(crew,p)?7:-1;
         if(site==5&&(wheels&1)!=0)return 6;
         return site;
     }
     public int FieldJob(Crew p){
-        if(courier>=0&&crew[courier]==p)return (Machine(7)-p.p).sqrMagnitude<2.8f*2.8f?FirstMachine+7:-1;
+        if(courier>=0&&crew[courier]==p)return ByWinch(p)||(Machine(7)-p.p).sqrMagnitude<2.8f*2.8f&&ReachMachine(p,7)?FirstMachine+7:-1;
         if(AtSwitch(p))return SurgeTask;
         int i=Trails.Near(p.p,2.7f);
         if(i>=0&&!Searched(i)&&Mathf.Abs(p.p.y-Trails.At(i).y)<1.9f)return FirstTrail+i;
@@ -152,8 +152,8 @@ public sealed partial class Contract
                 else{p.load[0]--;p.timber--;p.cargo--;p.haul-=p.premiumWood>0?60:30;if(p.premiumWood>0)p.premiumWood--;}
                 sawTime=9;Attract(Machine(0),id);Tell(id,"Ролики пошли","saw");return;
             case 8:boards+=5;sawReady=false;break;
-            case 1:courier=id;Tell(id,"Аккумулятор   /   Дом на восточном причале","repair");return;
-            case 7:courier=-1;cell=true;break;
+            case 1:courier=id;Tell(id,"Батарея   /   Фонари на востоке или кран у лодки","repair");return;
+            case 7:SupplyPier(p,id);return;
             case 2:Attract(p.p,id);steel+=3;break;
             case 3:radioDelay=0;break;
             case 4:p.load[4]--;p.cargo--;p.haul-=ResinField.Prices[4];meds+=4;break;

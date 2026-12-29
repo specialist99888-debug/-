@@ -145,7 +145,7 @@ public sealed partial class Shift
         }
         if(quiet&&post>=0&&game.stations[post]<2&&game.NearbyJob(me)<0){
             var spot=game.ConsolePos(post);
-            if(me.Near(spot,24))TagAt(spot+up*2.45f,(post==0?game.stations[0]==0?"РОЛИК  ":"ПУЛЬТ  ":post==2&&game.stations[2]==1?"КЛЕТЬ   ":"ЩИТ   ")+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
+            if(me.Near(spot,24)&&(post!=1||game.stations[1]==0))TagAt(spot+up*2.45f,(post==1?"ФОТО   ":post==0?game.stations[0]==0?"РОЛИК  ":"ПУЛЬТ  ":post==2&&game.stations[2]==1?"КЛЕТЬ   ":"ЩИТ   ")+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
         }
         if(quiet){
             bool here=post>=0;
@@ -199,8 +199,9 @@ public sealed partial class Shift
             }
         }
         else if(game.courier==local&&game.FieldJob(me)<0){
-            hint="Отнесите батарею на восточный причал";
-            extra="G   Вернуть на место     "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м";
+            hint="Свет в восточном доме или кран у лодки";
+            extra="Фонари  "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(7)))+" м     Кран  "+
+                Mathf.RoundToInt(Contract.Flat(me.p-Contract.Wharf-Contract.DockMotor))+" м    G   Вернуть";
         }
         else if(who>=0){
             if(me.task>=game.FirstAid&&me.task<game.FirstPack)who=me.task-game.FirstAid;
@@ -239,6 +240,10 @@ public sealed partial class Shift
             int task=game.FieldJob(me),need=game.WorkTool(task);
             hint=game.FieldName(task);extra=game.Condition(me,task);
             if(extra=="")extra=need<0?"Удерживайте E   /   Свободные руки":me.tool==need?"Удерживайте E":"["+(need+1)+"]    "+ResinField.Gear[need];
+            if(task==game.FirstMachine+7){
+                hint=game.ByWinch(me)?"Запитать лебёдку":"Включить свет на причале";
+                extra=game.ByWinch(me)?"Удерживайте E   /   Тяжёлый груз, останетесь без света":"Удерживайте E   /   Зарядка и свет, груз останется в лодке";
+            }
             if(task==game.FirstMachine+3){
                 hint="Антенна   /   Курс "+game.Bearing+"°";
                 if(game.Condition(me,task)=="")extra="Удерживайте E    /    Откроется ложный вызов [T]";

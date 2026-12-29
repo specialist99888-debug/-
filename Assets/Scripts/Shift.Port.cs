@@ -13,7 +13,7 @@ public sealed partial class Shift
     Transform holdDoor,shipRamp,portArt;
     readonly Transform[] parcels=new Transform[Contract.Slots+18];
     readonly Transform[] lashing=new Transform[6];
-    readonly Transform[] cargoSamples=new Transform[10];
+    readonly Transform[] cargoSamples=new Transform[(int)Contract.PackageKind.Post+1];
     Structures.Tally rackSign,deckSign;
     readonly Contract.PackageKind[] colors=new Contract.PackageKind[Contract.Slots+18];
     void MakePort(Transform scene){

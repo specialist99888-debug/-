@@ -152,11 +152,11 @@ public sealed partial class Contract
         }
         return velocity;
     }
-    bool FitsCase(Crew p,float yaw,out V point){
+    bool FitsCase(Crew p,float yaw,out V point,float tuck=0){
         var q=Q.Euler(0,yaw,0);
         V along=q*V.forward;
         float drop=Mathf.SmoothStep(0,.166f,Mathf.InverseLerp(2,26,p.pitch));
-        point=p.p+along*(1.008f-drop*.39f)+V.up*(.912f-drop);
+        point=p.p+along*(1.008f-drop*.39f-tuck)+V.up*(.912f-drop);
         point.y=Mathf.Max(point.y,OnSurface(point)+.438f);
         if(point.y>p.p.y+1.072f||!ClearReach(p.p+V.up*.935f,point))return false;
         int n=Physics.OverlapBoxNonAlloc(point,caseHalf,caseTouch,q,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);

@@ -182,7 +182,7 @@ public sealed partial class Shift
             int site=Contract.Area(i);
             bool show=title||!game.Perk(site)||i==0;
             if(!title&&i==1&&(game.courier>=0||game.Transferred(1)))show=false;
-            if(i==7)show=!title&&(game.Perk(1)||game.Transferred(7));
+            if(i==7)show=!title&&(game.PierOn||game.Transferred(7)&&!game.WinchHandoff);
             Active(projects[i],show);
         }
         if(!title)for(int j=5;j<=6;j++){

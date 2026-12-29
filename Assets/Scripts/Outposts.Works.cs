@@ -59,6 +59,7 @@ public static partial class Outposts
     static void Workshop(Site s,Geo g,int id){
         s.cabinet=ToolCabinet(s,g,Contract.DeskAt[id]);
         if(id==0)SawShop(s,g);
+        if(id==1)BuildPier(s,g);
         if(id==2)BuildPit(s,g);
     }
     static void Lit(Transform tr,bool on){
@@ -77,6 +78,7 @@ public static partial class Outposts
             desk.drawer.localPosition=Contract.DeskAt[id]-Z*Mathf.SmoothStep(0,.644f,desk.open);
             Lit(desk.kit,!game.DrawerLooted(id));
             if(id==0)SawPose(s,game,dt);
+            if(id==1)PierPose(s,game,dt);
             if(id==2)PitPose(s,game,dt);
         }
     }

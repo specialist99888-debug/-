@@ -66,7 +66,7 @@ public static class FieldSession
         }
         for(int i=0;i<6;i++)for(int j=0;j<2;j++){
             c.InitHorrors();
-            Place(District.Sites[i]+Outposts.Approach(i,j));
+            Place(District.Sites[i]+c.Approach(i,j));
             if(Contract.HasWorkshop(i)){
                 SitePath.Run(c,i,j,(op,n)=>c.InputFor(0,0,0,0,0,false,n,op),Tick,.04f);
                 continue;

@@ -102,6 +102,7 @@ public sealed partial class Contract
         // A quiet hand feed should not start a fight just because someone
         // stayed in the shed. Existing pursuers and night hunts keep going.
         if(!night&&!machinery&&p.Near(Machine(0),41)&&p.cool<=.05f&&!p.sprint)return;
+        if(!night&&p.Near(Wharf,34)&&!Bog(p.p)&&!machinery)return;
         if(Riding(id)||p.Near(PitOrigin,39)&&(p.p.y<PitOrigin.y-1||!night&&!machinery&&!pit.core))return;
         if(Flat(p.p)<29 || (hunting&&p.Near(bear,28)))return;
         int nearby=0;
@@ -197,8 +198,8 @@ public sealed partial class Contract
             float d=Flat(candidate.p-h.pos);
             if(d>32)continue;
             if(h.species==Species.Rattle&&!Noisy(candidate))continue;
-            if(h.species==Species.Drowned&&!Bog(candidate.p))continue;
-            if(h.species==Species.Moth&&!candidate.Lamp)continue;
+            if(h.species==Species.Drowned&&!ExposedToWater(candidate))continue;
+            if(h.species==Species.Moth&&!UnderLamp(candidate))continue;
             if(i==h.focus)d-=3;
             if(d>=best)continue;
             if(i!=h.focus&&h.species!=Species.Rattle&&!Visible(AtEyes(candidate),h.Body))continue;
@@ -234,11 +235,11 @@ public sealed partial class Contract
                 return true;
             }
         }
-        if(h.species==Species.Drowned&&!Bog(target.p)){
+        if(h.species==Species.Drowned&&!ExposedToWater(target)){
             h.Set(Hunt.Retreat,1.4f);
             return true;
         }
-        if(h.species==Species.Moth&&!target.Lamp){
+        if(h.species==Species.Moth&&!UnderLamp(target)){
             h.quiet+=dt;
             if(h.quiet>2.65f)h.Set(Hunt.Retreat,1.9f);
             else h.Set(Hunt.Listen);

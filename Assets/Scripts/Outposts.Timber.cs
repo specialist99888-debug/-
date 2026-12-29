@@ -172,9 +172,6 @@ public static partial class Outposts
         }
         // Counter props touch the existing table tops at 1.10 m.
         float shelf=x>0?1:-1;
-        Part(2.26f*shelf,1.368f,2.94f,1.12f,.539f,.511f,Metal);
-        Part(2.26f*shelf,1.667f,2.94f,1.16f,.076f,.558f,Zinc(4));
-        for(int i=-1;i<=1;i+=2)Part(2.26f*shelf+.364f*i,1.528f,2.676f,.096f,.194f,.04f,Gold);
         Part(-2.234f*shelf,1.115f,2.708f,.68f,.024f,.431f,Bone,Ry(14));
         for(int j=0;j<4;j++)Part(-2.23f*shelf,1.139f,2.614f+j*.053f,.41f,.008f,.009f,Board,Ry(14));
         for(int j=0;j<3;j++){
@@ -187,14 +184,6 @@ public static partial class Outposts
         for(int j=0;j<20;j++){
             V a=ring+Rz(j*18)*X*.5f,b=ring+Rz((j+1)*18)*X*.5f;
             g.Rod(a,b,.119f,.119f,j%5<=1?Bone:"ca4c26",7);
-        }
-        Part(2.204f*shelf,2.14f,3.335f,1.814f,.109f,.552f,Wood);
-        for(int i=-1;i<=1;i+=2)Part(2.204f*shelf+i*.65f,1.965f,3.429f,.085f,.304f,.294f,Creosote);
-        for(int j=0;j<4;j++){
-            V foot=P(x+(1.576f+j*.371f)*shelf,2.195f,z+3.344f);
-            Column(g,foot,.338f,.132f,j%2==0?Rust:Metal);
-            Column(g,foot+Y*.218f,.059f,.135f,Gold);
-            Column(g,foot+Y*.325f,.05f,.148f,Tar);
         }
     }
 
@@ -305,7 +294,7 @@ public static partial class Outposts
         Boardwalk(s,g,P(14,0,-1.15f),P(14,0,7.927f),3.64f);
         Boardwalk(s,g,P(-14,0,-1.15f),P(-14,0,1.37f),3.64f);
         SwitchBay(s,g,0,P(2.287f,4.65f,-7.08f));
-        SwitchBay(s,g,1,P(-2.287f,4.65f,1.38f));
+
         Cottage(s,g,lit,-14,5.48f);Cottage(s,g,lit,14,12);
         Cottage(s,g,lit,0,19,true);
         // Fungal beds stay visibly damp after the fruiting bodies have been cut.
@@ -324,7 +313,7 @@ public static partial class Outposts
             B(g,x,4.447f,z,2.093f,.184f,.191f,Board);
             B(g,x,1.05f,z,.313f,.32f,.305f,Gold);
             if(i>0)Cable(g,P(i==3?2.287f:-2.287f,4.65f,z-8.46f),P(x,4.65f,z),1.025f,.057f);
-            Lamp(i%2==0?g:lit,P(x-Mathf.Sign(x)*.742f,4,z));
+            Lamp(lit,P(x-Mathf.Sign(x)*.742f,4,z));
         }
         for(int k=-1;k<=1;k+=2){
             for(int j=0;j<7;j++){
@@ -376,11 +365,8 @@ public static partial class Outposts
             }
             B(boat,k*1.014f,.22f,-.19f,.032f,.072f,3.22f,Gold);
         }
-        // The oar lies across both seats, inside the gunwales.
-        boat.Rod(P(.462f,.341f,1.363f),P(-.236f,.341f,-.865f),.046f,.054f,Gold,8);
-        boat.Bar(P(-.227f,.345f,-.82f),P(-.422f,.345f,-1.447f),.216f,.093f,Wood);
-        boat.Bar(P(-.323f,.345f,-1.102f),P(-.388f,.345f,-1.31f),.222f,.098f,Gold);
-        boat.Rod(P(.434f,.341f,1.271f),P(.516f,.341f,1.519f),.06f,.06f,Creosote,7);
+        boat.Rod(P(.684f,.44f,1.22f),P(.76f,.44f,-1.34f),.044f,.058f,Gold,8);
+        boat.Bar(P(.757f,.412f,-.79f),P(.76f,.416f,-1.413f),.152f,.073f,Wood);
         var hull=new GameObject("Швартовка").transform;
         hull.SetParent(s.root,false);hull.localPosition=Berth;hull.localRotation=Ry(-23);
         void Hull(V at,V size){

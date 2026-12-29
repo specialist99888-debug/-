@@ -29,7 +29,7 @@ public sealed partial class Contract
         if(!Dragged(id)||crew[id]==null)return velocity;
         V pos=crew[id].p;
         int basin=District.Pool(pos,.14f);
-        if(basin<0||!Bog(pos))return velocity;
+        if(basin<0||!ExposedToWater(crew[id]))return velocity;
         V deeper=FlatDir(District.Lakes[basin].origin-pos);
         var hook=hooks[id];
         if(hook!=null)deeper=FlatDir(deeper+.52f*FlatDir(hook.pos-pos));
@@ -55,7 +55,7 @@ public sealed partial class Contract
             }
             if(Dragged(i)){
                 towTime[i]-=dt;
-                if(!Bog(p.p)||hooks[i]==null||!hooks[i].Active||hooks[i].mode==Hunt.Blind)
+                if(!ExposedToWater(p)||hooks[i]==null||!hooks[i].Active||hooks[i].mode==Hunt.Blind)
                     towTime[i]=0;
             }
         }

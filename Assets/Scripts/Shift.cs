@@ -199,6 +199,7 @@ public sealed partial class Shift : MonoBehaviour
     {
         if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="maul"||clip=="poweroff";}
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
+        else if(clip=="boatWind"||clip=="boatLand"||clip=="boatWake")sound.At(clip=="boatWind"?"lock":clip=="boatLand"?"crash":"splash",Contract.Wharf+Contract.BoatTag);
         else if(clip=="pitCut"){sound.At(PineAudio.ToolCue(6),Contract.PitOrigin+Contract.RareFace);swipe=1;}
         else if(clip=="pitSnap"||clip=="pitDark")sound.At(clip=="pitSnap"?"knock":"poweroff",Contract.PitOrigin+Contract.CoreDock);
         else if(clip=="millSnap"||clip=="millBrake"||clip=="millDrop"||clip=="millKnock")
@@ -550,7 +551,7 @@ public sealed partial class Shift : MonoBehaviour
             int post=District.Site(me.p,72);
             if(post>=0){
                 V site=District.Sites[post];
-                bool on=game.stations[post]==2;
+                bool on=post==1?game.PierOn:game.stations[post]==2;
                 V store=site+Contract.ArchiveOffset;
                 if(me.Near(store,14)){
                     Lamp(store.x,store.y+3.04f,store.z-3.68f,4.91f);
@@ -561,6 +562,12 @@ public sealed partial class Shift : MonoBehaviour
                     Lamp(site.x+1.84f,site.y+2.55f,site.z+.36f,6.41f);
                 }
                 if(post==1){
+                    Lamp(site.x+3.683f,site.y+2.555f,site.z-12.219f,6.079f);
+                    if(on)for(int j=0;j<5;j++){
+                        V lamp=site+new V(j==2?1.54f:-1.54f,4,-24+8.46f*j);
+                        if(me.Near(lamp,12))Lamp(lamp.x,lamp.y,lamp.z,8.48f);
+                    }
+                    Lamp(site.x-4.1f,site.y+2.55f,site.z-2.27f,game.tide.running?7.46f:3.895f);
                     void PierLamp(float x,float z){
                         V a=site+Outposts.PierLight(x,z);
                         if(me.Near(a,14))Lamp(a.x,a.y,a.z,on?7.3f:5.74f);
@@ -595,7 +602,7 @@ public sealed partial class Shift : MonoBehaviour
                 }
                 V lit=site+Outposts.Accent(post);
                 if(post!=2||!game.pit.core&&me.p.y>site.y-1)Lamp(lit.x,lit.y,lit.z,post==4?(on?-15:-10.51f):on?13:7);
-                if(post!=2||!game.pit.core&&me.p.y>site.y-1)for(int i=0;i<2;i++){
+                if(post!=1&&(post!=2||!game.pit.core&&me.p.y>site.y-1))for(int i=0;i<2;i++){
                     var a=site+Outposts.Station(post,i);Lamp(a.x,a.y+2,a.z-.44f,game.stations[post]>i?-4.3f:4.7f);
                 }
             }

@@ -27,6 +27,20 @@ public static class SitePath
                 }
             }
         }
+        if(site==1){
+            Wait(.51f);
+            if(phase==0){
+                send(Op.Use,0);Wait(.82f);
+                if(!c.DrawerOpen(1)||!c.Knows(1))throw new Exception("No photo");
+            }else{
+                for(int i=0;i<2;i++){
+                    int code=c.Combination(i);
+                    for(int j=0;j<code;j++){send(Op.Use,0);Wait(.32f);}
+                    send(Op.AltUse,0);Wait(.37f);
+                    if(c.tide.accepted!=i+1)throw new Exception("Wrong photo code "+c.PhotoHint+" / "+i);
+                }
+            }
+        }
         if(site==2){
             Wait(.51f);
             if(phase==0){

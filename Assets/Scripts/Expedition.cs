@@ -11,16 +11,18 @@ public sealed partial class Contract
     public bool ReadNote(int i)=>((looted|archiveNotes)&(1<<i))!=0;
     public static readonly string[,] Jobs={
         {"Снять блокировку ролика","Выбрать подачу в цехе 2"},
-        {"Подключить батарею","Включить фонари причала"},
+        {"Найти фото связиста","Открыть личный сейф"},
         {"Подключить щит у входа","Спустить клеть в восточной штольне"},
         {"Настроить приёмник","Передать сигнал"},
         {"Взять пробу из резервуара","Запустить анализатор"},
         {"Собрать трансформатор","Открыть затворы"}
     };
-    public static readonly string[] Benefits={"Дрова дороже на 30 кр.","Зарядка в посёлке","Чёрная смола дороже на 75 кр.",
+    public static readonly string[] Benefits={"Дрова дороже на 30 кр.","Посылка связиста на столе","Чёрная смола дороже на 75 кр.",
          "Пеленг каждые 8 секунд","Усиленные вспышки","Расход топлива вдвое ниже"};
     public static int JobTool(int site,int step)=>step==1? -1:site==4?7:5;
-    public V ConsolePos(int site)=>District.Sites[site]+Outposts.Station(site,Mathf.Min(1,stations[site]));
+    public V Controls(int site,int step)=>site==1&&step==1?Strongbox(MarkedHouse):Outposts.Station(site,step);
+    public V Approach(int site,int step)=>Controls(site,step)-V.forward*1.65f;
+    public V ConsolePos(int site)=>District.Sites[site]+Controls(site,Mathf.Min(1,stations[site]));
     public int NearbyJob(Crew p){
         int site=District.Site(p.p);
         if(site<0||stations[site]>=2)return -1;

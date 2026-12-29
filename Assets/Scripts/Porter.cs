@@ -12,10 +12,10 @@ public sealed partial class Contract
     public const int Slots=12;
     public static readonly V Shed=new(-5.43f,0,-5.56f);
     public static readonly V RampScale=new(0,3.24f,-21.22f);
-    public enum PackageKind:byte { Mixed, Timber, Freight, Crystal, Cell, Vessel, Diving, Survey, Vault, Wild }
+    public enum PackageKind:byte { Mixed, Timber, Freight, Crystal, Cell, Vessel, Diving, Survey, Vault, Wild, Post }
     public static string PackageName(PackageKind kind)=>kind switch {
         PackageKind.Timber=>"Брус",PackageKind.Freight=>"Груз 17",PackageKind.Crystal=>"Геода",
-        PackageKind.Cell=>"Сердечник",PackageKind.Vessel=>"Живая капсула",PackageKind.Diving=>"Посылка",
+        PackageKind.Cell=>"Сердечник",PackageKind.Vessel=>"Живая капсула",PackageKind.Diving=>"Груз с лодки",PackageKind.Post=>"Посылка связиста",
         PackageKind.Survey=>"Радиокейс",PackageKind.Vault=>"Сейф",PackageKind.Wild=>"Редкий груз",_=>"Сырьё"
     };
     public sealed class Bale
@@ -124,10 +124,12 @@ public sealed partial class Contract
     void TakeBale(int id,Bale b){
         var p=crew[id];
         if(b.lead<0){
-            if(b.stored){
-                b.centre=p.p+V.up*.92f;b.bearing=p.yaw;
+            // Start with a clear grip. A tabletop or cupboard edge may occupy
+            // the normal extended hold even when we can reach over it.
+            if(!FitBale(p,p.yaw,out var v)){
+                Tell(id,"Тесно   /   Отступите на шаг от ящика","cloth");return;
             }
-            b.stored=false;b.lead=id;
+            b.centre=v;b.bearing=p.yaw;b.stored=false;b.lead=id;
         }else b.mate=id;
         p.beam=p.Lamp;if(p.tool==1)p.tool=0;
         p.actionTime=p.progress=p.reload=0;p.task=-1;p.scoped=p.cycling=p.sprint=false;
@@ -154,6 +156,7 @@ public sealed partial class Contract
         if(line.magnitude<1.46f)v+=line.normalized*(1.46f-line.magnitude)*2;
         return CaseSlide(v,dt,b.centre,b.bearing,1);
     }
+    bool FitBale(Crew p,float yaw,out V v)=>FitsCase(p,yaw,out v)||FitsCase(p,yaw,out v,.283f)||FitsCase(p,yaw,out v,.435f);
     void MoveBales(float dt){
         foreach(var b in crates){
             if(b.lead<0)continue;
@@ -284,7 +287,7 @@ public sealed partial class Contract
             var b=crates[i];b.Clear();
             if((mask&(1u<<i))==0)continue;
             b.value=r.ReadInt32();int code=r.ReadByte();b.kind=(PackageKind)(code&127);b.stored=code>=128;
-            if(b.value<=0||b.value>20000000||b.kind>PackageKind.Wild||b.stored&&i>=Slots)
+            if(b.value<=0||b.value>20000000||b.kind>PackageKind.Post||b.stored&&i>=Slots)
                 throw new InvalidDataException("Место груза");
             if(b.stored){b.centre=Shelf(i);b.bearing=90;continue;}
             int ids=r.ReadByte();b.lead=(ids&7)-1;b.mate=(ids>>3)-1;b.centre=Read(r);b.bearing=r.ReadInt16()*.01f;

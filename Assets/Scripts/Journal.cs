@@ -108,16 +108,16 @@ public sealed partial class Shift
         Label(x,y+671,604,24,cache?CacheReading():me.callDelay>0?"Рация   /   Повтор через "+Mathf.CeilToInt(me.callDelay)+" с":"Сигнал стоит 4% заряда. Напарники видят место вызова 8 секунд.",15,Teal);
         float right=x+632;
         Label(right,top+18,505,40,"ПРЕМИАЛЬНЫЕ ОБЪЕКТЫ     "+game.Completed+" / 6",23,game.Completed==6?Green:Gold);
-        Label(right,top+59,519,31,"На каждом два щита. Завершите оба этапа за 200 кр.",17,Snow);
+        Label(right,top+59,519,31,"Каждый объект приносит 200 кр. в кассу бригады.",17,Snow);
         for(int i=0;i<6;i++){
             int state=game.stations[i];
             float sy=y+i*67;
             Color tint=state==2?Green:Gold;
             RectFill(right,sy,508,62,Panel,6);
             Label(right+12,sy+1,388,30,(i+1)+"     "+District.Names[i],19,Snow);
-            Label(right+389,sy+1,103,30,state==2?"В СЕТИ":state+" / 2",16,tint,2);
-            string job=state==2?"":Contract.Jobs[i,state]+"   /   ";
-            Label(right+38,sy+29,465,29,job+Contract.Benefits[i],15,state==2?Green:Dim);
+            Label(right+389,sy+1,103,30,state==2?"ГОТОВО":state+" / 2",16,tint,2);
+            string job=state==2?"":Contract.HasWorkshop(i)?SiteTitle(i):Contract.Jobs[i,state];
+            Label(right+38,sy+29,465,29,state==2?Contract.Benefits[i]:Contract.HasWorkshop(i)?job:job+"   /   "+Contract.Benefits[i],15,state==2?Green:Dim);
         }
         float vy=y+418;
         Label(right,vy,505,34,"РЮКЗАК    "+me.cargo+" / "+me.Capacity+"     "+me.haul+" кр.",20,Gold);
@@ -127,6 +127,6 @@ public sealed partial class Shift
             Label(right+202,sy,220,30,"["+ (k+1)+"]   "+ResinField.Gear[k],17,me.tool==k?Gold:Dim);
             Label(right+412,sy,90,30,game.Price(i)+" кр.",17,Teal,2);
         }
-        Label(right,vy+213,513,31,"Удерживайте E для работы. Отпустите M для выхода.",16,Dim);
+        Label(right,vy+213,513,31,"J    Записи бригады         M    Закрыть схему",16,Dim);
     }
 }
