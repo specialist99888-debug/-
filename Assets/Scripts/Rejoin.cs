@@ -26,7 +26,7 @@ public sealed partial class Contract
         worker.acceptedInput=worker.acceptedEvent=0;
         worker.strafe=worker.move=worker.speed=worker.progress=worker.fall=0;
         worker.recall=worker.callDelay=worker.signal=worker.reload=worker.actionTime=0;
-        worker.task=-1;worker.action=Gesture.Idle;worker.callPoint=Vector3.zero;
+        worker.task=-1;worker.stroke=SwingKind.Rest;worker.action=Gesture.Idle;worker.callPoint=Vector3.zero;
         worker.aimHeld=worker.scoped=worker.holding=worker.sprint=worker.cycling=worker.device=worker.beam=false;
         int free=0;
         for(int i=0;i<absent.Length;i++){

@@ -63,6 +63,8 @@ public sealed partial class ResinField
                 var g=trees[lod,kind,i]=new Geo();
                 BuildTree(g,kind,lod==0);
             }
+            rng=new System.Random(1798+i*3104);
+            BuildTree(crowns[i]=new Geo(),0,true,i);
             var b=stones[i]=new Geo();
             b.Ball(V.zero,new V(1,1.07f,.91f),rock[i%rock.Length],7,4,Quaternion.Euler(7*i,0,9));
             if(i%3!=0)b.Ball(up*.67f,new V(.73f,.43f,.63f),i%2==0?"465035":"616636",6,3,Quaternion.Euler(-14,0,15));
@@ -73,7 +75,7 @@ public sealed partial class ResinField
         rng=new System.Random(173);
     }
 
-    void BuildTree(Geo g,int kind,bool close)
+    void BuildTree(Geo g,int kind,bool close,int cut=-1)
     {
         bool white=kind==1,dead=kind==2,spire=kind==3;
         float h=white?R(12,16):dead?R(7,14):spire?R(17,21):R(15,19);
@@ -85,14 +87,22 @@ public sealed partial class ResinField
         float radius=white?.404f:dead?.46f:.534f;
         V bend=At(.34f),crown=At(.74f),tip=At(1);
         if(close){
-            g.Rod(V.zero,bend,radius,radius*.78f,coat,8);
+            if(cut<0)g.Rod(V.zero,bend,radius,radius*.78f,coat,8);
+            else{
+                TimberRoot(cut,coat);
+                V heel=up*(BreakHeight+.145f);
+                g.Rod(heel,bend,.515f,radius*.78f,coat,8);
+                g.Rod(heel-up*.011f,heel,.451f,.455f,"bc7943",8);
+                g.Rod(heel-up*.013f,heel-up*.009f,.336f,.336f,"da9e59",8);
+                g.Rod(heel-up*.016f,heel-up*.012f,.092f,.093f,"8f5531",7);
+            }
             g.Rod(bend,crown,radius*.81f,radius*.42f,coat,7);
             g.Rod(crown,tip,radius*.43f,dead?.115f:.04f,coat,6);
         }else g.Rod(V.zero,tip,radius,.045f,coat,5);
         var accents=new System.Random(rng.Next());
         float A(float min,float max)=>min+(float)accents.NextDouble()*(max-min);
         if(close){
-            for(int j=0;j<7;j++){
+            if(cut<0)for(int j=0;j<7;j++){
                 float angle=j*.898f;
                 V d=Dir(angle),side=Dir(angle+1.57f);
                 V root=d*A(.99f,1.6f)-up*.14f,a=d*radius*.7f+up*.08f;
@@ -264,14 +274,18 @@ public sealed partial class ResinField
     {
         var g=new Geo();
         if(kind==0){
-            // Hatchet cuts with a dab of reflective paint. No luminous ring.
+            // Four painted blazes follow the octagonal bark instead of floating
+            // on a bar across a curved surface.
             for(int j=0;j<4;j++){
-                V n=Dir(j*1.570796f),t=Dir(j*1.570796f+1.57f);
-                V p=n*.531f+up*1.23f;
+                V n=Dir(j*1.570796f),t=Dir(j*1.570796f+1.570796f);
+                V Paint(float a,float b,float lift=0)=>n*(.522f-.4142f*Mathf.Abs(a)-.018f*b+lift)+t*a+up*(1.17f+b);
                 for(int sign=-1;sign<=1;sign+=2){
-                    V stroke=t*.15f+up*(sign*.18f);
-                    g.Bar(p-stroke,p+stroke,.068f,.047f,"d68e31");
-                    g.Bar(p+n*.013f-stroke,p+stroke*.8f+n*.023f,.033f,.045f,"!e6a233");
+                    for(int i=-1;i<=0;i++){
+                        float a=i*.142f,b=a+.142f;
+                        g.Quad(Paint(a,sign*a-.049f),Paint(a,sign*a+.038f),Paint(b,sign*b+.038f),Paint(b,sign*b-.049f),"aa4a20");
+                        g.Quad(Paint(a,sign*a-.028f,.004f),Paint(a,sign*a+.032f,.004f),Paint(b,sign*b+.033f,.004f),Paint(b,sign*b-.021f,.004f),"ffc254");
+                    }
+                    g.Tri(Paint(sign*.088f,-.076f,.007f),Paint(sign*.135f,-.146f,.007f),Paint(sign*.154f,-.181f,.007f),"f18a31");
                 }
             }
         }else if(kind==1){

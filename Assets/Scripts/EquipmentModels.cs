@@ -332,8 +332,10 @@ internal static partial class EquipmentModels
     // flares into a flat axe-like chisel.
     static void Pick(Geo g,bool detail)
     {
-        g.Rod(new V(0,-.276f,0),new V(0,.393f,0),.026f,.034f,Oak,10);
-        g.Rod(new V(0,-.257f,0),new V(0,.09f,0),.03f,.031f,Leather,9);
+        g.Rod(new V(0,-.341f,0),new V(0,.393f,0),.026f,.034f,Oak,10);
+        g.Rod(-Y*.348f,-Y*.313f,.034f,.028f,Black,10);
+        g.Rod(-Y*.324f,-Y*.316f,.031f,.031f,Brass,10);
+        g.Rod(new V(0,-.314f,0),new V(0,.09f,0),.03f,.031f,Leather,9);
         for(int j=0;j<6;j++){
             float y=-.253f+j*.056f;
             g.Rod(new V(0,y,0),new V(0,y+.016f,0),.033f,.033f,Black,9);

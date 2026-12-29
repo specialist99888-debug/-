@@ -10,44 +10,6 @@ public sealed partial class Shift
         RectFill(x,y,w,h,new Color(.22f,.19f,.22f),2);
         RectFill(x,y,w*Mathf.Clamp01(value),h,color,2);
     }
-    void Icon(float x,float y,int slot,bool enabled)
-    {
-        Color metal=enabled?Snow:Dim;
-        if(slot==0){
-            Line(x-14,y+20,48,8,-56,new Color(.75f,.39f,.17f));
-            Line(x-3,y-20,29,18,31,metal);Line(x-6,y-19,18,7,111,metal);
-        } else if(slot==1){
-            Line(x-14,y+7,35,22,-24,Gold);Line(x-15,y+8,11,26,-24,metal);
-            Line(x-8,y+18,5,11,-24,Dim);
-        } else if(slot<4){
-            Line(x-21,y+9,21,13,-21,slot==2?Coral:Green);
-            Line(x-6,y+1,slot==3?35:26,slot==3?4:8,-24,metal);
-            if(slot==3){Line(x-6,y-6,21,6,-24,Dim);Line(x+9,y-4,14,9,66,metal);}
-            else Line(x+3,y+3,17,5,-24,Gold);
-        } else if(slot==4||slot==7){
-            RectFill(x-10,y-11,20,27,metal,4);RectFill(x-8,y-7,16,19,slot==4?Teal:Green,3);
-            RectFill(x-6,y-16,12,5,Gold,1);
-            if(slot==4){Line(x,y-15,15,4,-33,Gold);Line(x+12,y-23,9,4,43,Gold);}
-            else {Line(x-16,y-16,36,4,85,Dim);Line(x+16,y-16,36,4,95,Dim);}
-        } else if(slot==5){
-            Line(x-13,y+15,31,9,-51,metal);
-            RectFill(x-3,y-17,20,19,metal,6);RectFill(x+4,y-18,9,11,Ink,2);
-            RectFill(x-15,y+10,5,5,Ink,3);
-        } else if(slot==Contract.Finder){
-            RectFill(x-13,y-14,26,26,Gold,4);RectFill(x-10,y-11,20,13,Ink,2);
-            Line(x-1,y,9,2,-63,Teal);Line(x-8,y+7,11,3,0,Teal);Line(x+9,y-20,13,4,90,metal);
-            Line(x,y+12,7,9,90,metal);
-        } else if(slot==Contract.Launcher){
-            Line(x-15,y,33,13,-21,Coral);Line(x-13,y,18,10,102,metal);Line(x+9,y-9,8,15,-21,Gold);
-            Line(x-5,y+5,9,3,-21,Dim);
-        } else if(slot==Contract.Prod){
-            Line(x-13,y+15,31,9,-50,metal);Line(x-13,y+15,12,10,-50,Gold);
-            Line(x+3,y-10,9,4,-50,Teal);Line(x+9,y-5,9,4,-50,Teal);
-            Line(x+7,y-17,9,2,34,Teal);
-        } else {
-            Line(x-12,y+18,36,7,-54,Gold);Line(x-14,y-20,21,7,24,metal);Line(x+4,y-12,21,7,55,metal);
-        }
-    }
     static string Clock(float sec)
     {
         int n=Mathf.Max(0,Mathf.CeilToInt(sec));return (n/60).ToString("00")+":"+(n%60).ToString("00");
@@ -90,20 +52,7 @@ public sealed partial class Shift
         }
         bool quiet=!me.ThroughScope;
         bool camp=Contract.InCamp(me);
-        if(quiet){
-            RectFill(22,20,256,47,Ink,6);
-            Color phase=game.night?new Color(.72f,.81f,1):Gold;
-            RectFill(39,33,20,20,phase,11);
-            if(game.night)RectFill(45,28,17,17,Ink,10);
-            Label(71,20,112,47,depart?"ВЫЛЕТ":(game.night?"НОЧЬ ":"ДЕНЬ ")+game.ShiftNumber.ToString("00"),23,Snow,0,true);
-            Label(181,20,81,47,Clock(left),25,left<18?Coral:phase,2,true);
-            if(camp||game.broken||game.fuel<18||game.backup>0){
-                RectFill(22,72,256,33,Panel,5);
-                string energy=game.lampTrip>0?"Сбой прожектора   "+Clock(game.lampTrip):game.backup>0?"Резерв   "+Clock(game.backup):game.broken?"Дизель разбит":!game.powered?"Бак пуст":
-                    "Бак  "+Mathf.CeilToInt(game.fuel)+"%    /    "+(game.boosted?"8 кВт":game.lampOn?"Прожектор":"Зарядка");
-                Label(36,72,229,33,energy,16,game.broken?Coral:Snow);
-            }
-        }
+        if(quiet&&drawField!=null)ClockFace(camp,depart,left);
         int row=0;
         for(int i=0;i<N;i++){
             var p=game.crew[i];if(i==local||p==null)continue;
@@ -136,39 +85,16 @@ public sealed partial class Shift
             float range=Contract.Flat(me.p-parcel.centre);
             if(me.Calling&&range>3.1f&&range<140)
                 TagAt(parcel.centre+up*1.4f,"ГРУЗ   "+Mathf.RoundToInt(range)+" м",Gold,164,true);
-            if(camp&&!depart&&game.time<54){
-                float xr=W-322;
-                RectFill(xr,123,300,59,Panel,7);
-                Label(xr+15,124,270,29,"ГРУЗ 17    /    "+parcel.Price+" кр. за ящик",16,Coral);
-                Label(xr+15,150,270,28,"TAB   "+parcel.Sector+"     Z   сигнал",15,Snow);
-            }
+            if(camp&&!depart&&game.time<54&&drawField!=null)FreightPlaque(parcel.Sector,parcel.Price);
         }
         if(quiet&&post>=0&&game.stations[post]<2&&game.NearbyJob(me)<0){
             var spot=game.ConsolePos(post);
             if(me.Near(spot,24)&&(post!=1||game.stations[1]==0))TagAt(spot+up*2.45f,(post==1?"ФОТО   ":post==0?game.stations[0]==0?"РОЛИК  ":"ПУЛЬТ  ":post==2&&game.stations[2]==1?"КЛЕТЬ   ":"ЩИТ   ")+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
         }
-        if(quiet){
-            bool here=post>=0;
-            float right=W-322;
-            if(here||camp||depart||game.day==1&&game.time<32||game.restWindow>0){
-                RectFill(right,20,300,here||camp?97:67,Panel,7);
-                Label(right+15,22,270,31,here?District.Names[post]:(depart?"Трюм   "+game.boardValue:"Собрано   "+game.Packed)+" / "+game.target,18,Snow);
-                Label(right+15,51,270,30,here?SiteTitle(post):
-                    depart?"Навес  "+game.GroundValue+"    Несут  "+game.MovingValue:"Смена "+game.day+" из 3      Касса "+game.cash+" кр.",16,Gold);
-                if(camp&&!here)Label(right+15,80,270,28,depart?"На борту   "+game.Aboard+" / "+game.Alive+"     TAB   Вылет":game.restWindow>0?"Сумерки   "+game.RestVotes+"/"+game.Alive+"     TAB  Рейс 17":game.day==1&&game.time<22&&me.cargo==0&&game.paid==0?
-                    "Первая смола    /    за северными воротами":"B   Верстак       TAB   Планшет",16,Dim);
-                if(here){
-                    int jobId=game.Extra(post,me);
-                    string jobText=jobId>=0?(jobId==0&&game.sawTime>0?"Пила   "+Clock(game.sawTime):Contract.MachineNames[jobId]):
-                        game.stations[post]==2?Contract.Rewards[post]:"Линия   "+game.stations[post]+" / 2";
-                    Label(right+15,80,270,28,SiteDetail(post,jobText),16,Teal);
-                    if(jobId>=0&&!me.Near(Contract.Machine(jobId),2.8f)&&me.Near(Contract.Machine(jobId),22))
-                        TagAt(Contract.Machine(jobId)+up*2.15f,"+   "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(jobId)))+" м",Gold,85);
-                }
-            }
-            int heading=Mathf.RoundToInt(Mathf.Repeat(yaw,360))%360;
-            RectFill(mx-63,22,126,29,Panel,6);
-            Label(mx-62,22,124,29,directions[((heading+22)/45)%8]+"    "+heading.ToString("000")+"°",16,Snow,1);
+        if(quiet&&drawField!=null){
+            if(post>=0&&!depart)LocationPlaque(post);
+            else if(camp||depart||game.day==1&&game.time<32||game.restWindow>0)QuotaPlaque(camp,depart);
+            Compass(mx);
         }
         if(game.breach>0&&game.assault>=0&&(camp||me.Near(V.zero,27))){
             string weak=game.assault==4?"ДИЗЕЛЬ":Contract.Sides[game.assault].ToUpperInvariant()+"   /   ВОРОТА";
@@ -293,42 +219,9 @@ public sealed partial class Shift
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел");
             EdgePrompt(status,me.Stock==0?Coral:Gold,H-194);
         }
-        if(hint!=""&&quiet){
-            RectFill(mx-242,my+86,484,extra==""?46:84,Ink,7);
-            Label(mx-234,my+86,468,42,hint,21,Gold,1);
-            if(extra!="")Label(mx-232,my+122,464,31,extra,17,Snow,1);
-            if(me.task>=0)Meter(mx-207,my+(extra==""?122:155),414,6,me.progress/game.Duration(me.task),Gold);
-        }
+        if(hint!=""&&quiet&&drawField!=null)Prompt(hint,extra,mx,my);
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}
-        if(quiet){
-        if(game.meds>0&&me.hp<100&&!me.Dead){
-            RectFill(26,H-163,152,28,Ink,4);Label(36,H-163,135,28,"H    Бинты ×"+game.meds,16,Green);
-        }
-        RectFill(26,H-133,293,109,Ink,10);
-        Label(43,H-126,105,30,"ЗДОРОВЬЕ",15,Snow);Meter(148,H-116,150,12,me.hp*.01f,Coral);
-        Label(43,H-96,105,30,"СИЛЫ",15,Snow);Meter(148,H-86,150,12,me.stamina*.01f,Green);
-        Label(43,H-66,110,30,"F   ФОНАРЬ",15,me.Lamp?Gold:Snow);Meter(148,H-56,150,12,me.charge*.01f,Gold);
-        float spacing=Mathf.Min(59,(W-378)/Contract.ToolCount);
-        float start=W-Contract.ToolCount*spacing-19;
-        RectFill(start,H-150,W-start-26,45,Panel,6);
-        Label(start+12,H-150,164,45,"Груз  "+me.cargo+"/"+me.Capacity+"     "+me.haul+" кр.",17,Snow);
-        string tool=ResinField.Gear[me.tool];
-        if(game.Hands(local).Manual)tool=carrying?"Груз 17":game.courier==local?"Батарея":"Руки";
-        else if(me.tool==2||me.tool==3)tool+="   "+me.Loaded+"/"+(me.Stock-me.Loaded);
-        else if(me.tool==Contract.Launcher)tool+="   ×"+me.rockets;
-        else if(me.tool==Contract.Prod)tool+="   ×"+me.coils;
-        Label(start+164,H-150,187,45,tool,17,Gold,2);
-        if(spacing>=50)Label(start+357,H-150,W-start-489,45,me.armor>0?"Броня  ×"+me.armor:me.banks>0?"L  ×"+me.banks:me.beacons>0?"K  ×"+me.beacons:"",16,Teal,1);
-        Label(W-114,H-150,75,45,"X  ×"+me.flashes,18,me.flashes>0?Gold:Coral,2);
-        for(int i=0;i<Contract.ToolCount;i++){
-            float x=start+i*spacing+(spacing-59)*.5f,y=H-98;
-            bool available=game.CanUse(me,i),selected=!carrying&&me.tool==i;
-            RectFill(x,y,52,73,selected?Gold:Panel,7);RectFill(x+2,y+2,48,69,Ink,6);
-            if(available)Icon(x+26,y+28,i,true);
-            else {RectFill(x+18,y+13,16,19,Dim,8);RectFill(x+21,y+16,10,13,Ink,4);RectFill(x+14,y+23,24,16,Dim,2);}
-            Label(x+1,y+47,50,24,Contract.Key(i),15,selected?Gold:Snow,1);
-        }
-        }
+        if(quiet&&drawField!=null){Vitals();Belt(carrying);}
         if(hitMarker>0&&!me.Dead){
             float k=1-hitMarker/.18f;
             Color hit=flesh?Coral:Gold;hit.a=Mathf.Clamp01(1.44f-1.42f*k);

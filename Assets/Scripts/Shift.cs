@@ -35,7 +35,7 @@ public sealed partial class Shift : MonoBehaviour
     bool client=>net!=null&&!net.IsHost;
     string alias="Лесоруб",addr="",publicEndpoint="",relayHost="",toast="",error="";
     float holster;
-    float notice,sendAt,swipe,flare,yaw,pitch,sensitivity=2.3f,volume=.72f;
+    float notice,sendAt,flare,yaw,pitch,sensitivity=2.3f,volume=.72f;
     bool running=>game!=null&&me!=null&&mode!=ScreenMode.Waiting;
     bool locked=>running&&game.live&&mode==ScreenMode.Play;
     readonly Vector4[] pools=new Vector4[12];
@@ -119,6 +119,7 @@ public sealed partial class Shift : MonoBehaviour
         voice?.Dispose();net?.Dispose();sound?.Dispose();
         if(Confirming)RevertDisplay();
         if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
+        if(overlay!=null&&overlay.canvas)Destroy(overlay.canvas.gameObject);
         field?.ReleaseForest();ReleasePicture();
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
@@ -167,7 +168,7 @@ public sealed partial class Shift : MonoBehaviour
         UpdateDetail(true,0);
         ship.gameObject.SetActive(false);
         Physics.SyncTransforms();
-        notice=swipe=flare=yaw=0;pitch=-3;sendAt=0;
+        notice=flare=yaw=0;pitch=-3;sendAt=0;
         game.Signal=Dispatch;game.Shot=Fired;
         if(kind>0){
             net=new FishSession();
@@ -200,13 +201,12 @@ public sealed partial class Shift : MonoBehaviour
         if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="maul"||clip=="poweroff";}
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
         else if(clip=="boatWind"||clip=="boatLand"||clip=="boatWake")sound.At(clip=="boatWind"?"lock":clip=="boatLand"?"crash":"splash",Contract.Wharf+Contract.BoatTag);
-        else if(clip=="pitCut"){sound.At(PineAudio.ToolCue(6),Contract.PitOrigin+Contract.RareFace);swipe=1;}
+        else if(clip=="pitCut"){sound.At(PineAudio.ToolCue(6),Contract.VeinPoint);}
         else if(clip=="pitSnap"||clip=="pitDark")sound.At(clip=="pitSnap"?"knock":"poweroff",Contract.PitOrigin+Contract.CoreDock);
         else if(clip=="millSnap"||clip=="millBrake"||clip=="millDrop"||clip=="millKnock")
             sound.At(clip=="millSnap"?"knock":clip=="millBrake"?"poweroff":clip=="millDrop"?"crash":"latch",Contract.Machine(0));
         else if(clip=="poweroff"&&text=="")sound.At(clip,Contract.Engine);
         else if(!string.IsNullOrEmpty(clip))sound.Play(clip);
-        if(clip=="swing"||clip=="chop"&&me!=null&&me.task<0)swipe=1;
         if(clip=="flash")flare=1;
     }
     void Receive(int id,byte[] payload)
@@ -378,13 +378,35 @@ public sealed partial class Shift : MonoBehaviour
 #endif
         RenderWorld(dt);
     }
+    // The host simulates hits. Guests interpolate between ~25 Hz snapshots,
+    // with an upper bound just before each unconfirmed impact.
+    readonly int[] viewJob=new int[N];
+    readonly float[] viewSource=new float[N];
+    void ViewStrokes(float dt){
+        for(int i=0;i<N;i++){
+            var p=game.crew[i];
+            if(p==null)continue;
+            if(!ToolStroke.Active(p.tool)||p.Dead||p.task<0&&p.stroke==Contract.SwingKind.Rest){
+                p.viewStroke=-1;continue;
+            }
+            float now=p.task>=0?p.progress:p.StrokeTime;
+            if(p.task!=viewJob[i]||now<viewSource[i]||p.viewStroke<0)p.viewStroke=now;
+            else{
+                float next=ToolStroke.Period(p.tool)*(ToolStroke.Count(p.tool,now)+ToolStroke.Impact);
+                float rate=p.task>=0&&p.task<game.hits.Length&&p.bits?1.35f:1;
+                float cap=Mathf.Max(now,Mathf.Min(now+.055f*rate,next-.002f));
+                p.viewStroke=Mathf.Clamp(p.viewStroke+dt*rate,now,cap);
+            }
+            viewJob[i]=p.task;viewSource[i]=now;
+        }
+    }
     void RenderWorld(float dt)
     {
         float t=Time.unscaledTime, night, twilight;
         bool title=!running||game.gathering;
-        if(!title)FieldSounds(dt);
+        if(!title){if(client)ViewStrokes(dt);FieldSounds(dt);}
         ShowFreight(title,t,dt);ShowBales(title,t,dt);ShowPacks(title,t);
-        flare=Mathf.MoveTowards(flare,0,dt*2.85f);swipe=Mathf.MoveTowards(swipe,0,dt*3.35f);
+        flare=Mathf.MoveTowards(flare,0,dt*2.85f);
         notice-=dt;
         if(title){
             night=.91f;twilight=.13f;
@@ -416,7 +438,7 @@ public sealed partial class Shift : MonoBehaviour
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
             else beast.Pose(t,game.bearPace,game.WeakSpot,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game,sound.Startles);
             hands.Focus(game.WorkContact(me));
-            hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):Mathf.Sin(Mathf.PI*swipe),false,me,game.Hands(local));
+            hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress,me.tool):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):0,false,me,game.Hands(local));
             if(me.tool==Contract.Finder)hands.Tune(game.Strength(me));
             hands.Battery(me.charge*.01f);
             bool busy=me.actionTime>0||me.task>=0||me.reload>0||me.cool>0||me.ThroughScope||game.Carrying(local);
@@ -446,7 +468,7 @@ public sealed partial class Shift : MonoBehaviour
             a.Speak(!title&&voice!=null?voice.Level(i):0);
             if(title){
                 a.root.SetPositionAndRotation(i==0?new V(1.09f,0,.4f):new V(.17f,0,2.4f),Quaternion.Euler(0,i==0?219:262,0));
-                a.Act(0);a.Pose(t+i,0,i==0?0:1,false,false);
+                a.Focus(null);a.Act(0);a.Pose(t+i,0,i==0?0:1,false,false);
             } else {
                 V anchor=p.Dead?Contract.Seated(p.p):p.p;
                 a.root.position=was&&(a.root.position-anchor).sqrMagnitude<9?
@@ -455,7 +477,8 @@ public sealed partial class Shift : MonoBehaviour
                     V dir=(game.HeldBale(i)?.centre??freightRoot.position)-a.root.position;dir.y=0;
                     if(dir.sqrMagnitude>.02f)a.root.rotation=Quaternion.Slerp(a.root.rotation,Quaternion.LookRotation(dir),1-Mathf.Exp(-dt*12f));
                 }else a.root.rotation=Quaternion.Euler(0,p.yaw,0);
-                a.Act(p.task>=0?Contract.WorkBeat(p.progress):p.tool>=Contract.Finder?Contract.DeviceMotion(p):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&(p.tool==0||p.tool==6)?Mathf.Min(1,p.cool*2):0);
+                a.Focus(ToolStroke.Active(p.tool)?game.WorkContact(p):null);
+                a.Act(p.task>=0?Contract.WorkBeat(p.progress,p.tool):p.tool>=Contract.Finder?Contract.DeviceMotion(p):p.cycling?GunTiming.Recoil(p.ShotAge,p.tool):p.cool>0&&(p.tool==0||p.tool==6)?Mathf.Min(1,p.cool*2):0);
                 a.Pose(t+i,p.speed,p.tool,p.Dead,p.cargo>0,p,game.Hands(i));
                 if(!p.Dead&&(game.freight.Holds(i)||p.task==game.FreightTask))
                     a.CaseGrip(Handle(i,-1),Handle(i,1));

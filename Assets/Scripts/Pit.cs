@@ -112,12 +112,7 @@ public sealed partial class Contract
         if(at==Fixture.Geode){
             if(op!=Op.Use||m.strikes==3)return;
             if(p.tool!=6){Tell(id,"Кирка [7]   /   Отбейте породу вокруг геоды");return;}
-            if(m.strikes==2&&!PlaceFind(PitOrigin+RareDrop,PackageKind.Crystal,GeodePrice)){
-                Tell(id,"Сначала освободите место для тары");return;
-            }
-            m.strikes++;m.lockout=1.08f;
-            p.cool=.83f;p.device=false;
-            Tell(id,m.strikes==3?"Геода в контейнере справа   /   Хрупкое":"Удар по жиле   "+m.strikes+" / 3","pitCut");
+            StartStroke(p,SwingKind.Mining);m.lockout=1.08f;
             return;
         }
         if(at!=Fixture.Core||m.core)return;

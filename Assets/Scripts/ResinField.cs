@@ -57,7 +57,7 @@ public sealed partial class ResinField
     public static readonly int[] Tool={0,4,5,6,7};
     public static readonly string[] Gear={"Топор","Фонарь","Дробовик","Винтовка","Подсочник","Ключ","Кирка","Пробоотборник","Детектор","Ракетница","Дубинка"};
     public static readonly int[] Prices={30,65,90,145,115};
-    public static readonly float[] Seconds={1.45f,1.75f,1.2f,2.1f,1.65f};
+    public static readonly float[] Seconds={3*ToolStroke.Chop,1.75f,1.2f,3*ToolStroke.Mine,1.65f};
     public readonly List<Deposit> nodes=new();
     readonly Dictionary<Cell,List<int>> points=new();
     readonly Dictionary<Cell,MeshCollider> solid=new();
@@ -293,7 +293,7 @@ public sealed partial class ResinField
         if(points.TryGetValue(q,out var ids))foreach(int id in ids){
             var d=nodes[id];
             d.art=harvest[d.kind].Make(t,Names[d.kind]);d.art.position=d.p;
-            if(d.kind==0){PlantTimber(t,d,id,true);d.planted=true;}
+            if(d.kind==0){PlantTimber(t,d,id);d.planted=true;}
             if(d.kind==1||d.kind==3)d.art.localRotation=ResourceTurn(id);
         }
     }

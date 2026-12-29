@@ -42,9 +42,9 @@ public static class CutterTests
         var orig=c.Signal;
         c.Signal=(who,msg,sfx)=>{if(sfx=="chop")sounds++;orig(who,msg,sfx);};
         c.InputFor(0,0,0,0,6,false,0,Contract.ActionId.Use,true);
-        Tick(11);Check(sounds==0&&Chips()==0,"hit during windup");
-        Tick(3);Check(sounds==1&&Chips()>0&&Contract.WorkBeat(p.progress)>.94f,"contact out of sync");
-        Tick(62);Check(c.hits[id]==0&&p.timber==1&&falls==1&&sounds==3&&!Trunk(),"missing harvest");
+        Tick(20);Check(sounds==0&&Chips()==0,"hit during windup");
+        Tick(1);Check(sounds==1&&Chips()>0&&Contract.WorkBeat(p.progress,0)>.94f,"contact out of sync");
+        Tick(95);Check(c.hits[id]==0&&p.timber==1&&falls==1&&sounds==3&&!Trunk(),"missing harvest");
         Tick(49);Check(Crown().up.y<.94f&&Crown().up.y>.21f,"pine swinging");
         Tick(67);Check(Mathf.Abs(Crown().up.y)<.22f&&Chips()==0,"pine on ground");
         map.Timber=saved;

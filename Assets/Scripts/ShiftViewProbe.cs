@@ -12,7 +12,7 @@ public sealed partial class Shift
     string[] viewRows;
     int viewIndex,viewFrame;
     string viewOutput,viewName;
-    int pageShot=-1;
+    int pageShot=-1,viewKind;
     Camera uiShot;
     RenderTexture temporalTarget;
     // Each line can switch device features in place, keeping the same URP
@@ -60,10 +60,38 @@ public sealed partial class Shift
         }
         return true;
     }
+    // Real deposits and rigs at a fixed point of the simulation timeline.
+    // 1 first person, 2/3 lateral checks, 4 crew from behind, 5 frontal.
+    void ToolPreview(ref V point,float beat,int camera){
+        bool external=camera>1;
+        if(!external&&game.crew[1]!=null)game.Remove(1);
+        if(external&&game.crew[1]==null)game.Add(1,"Сосна");
+        var actor=external?game.crew[1]:me;
+        int n=field.nodes.FindIndex(node=>node.kind==(me.tool==0?0:3));
+        V site=field.nodes[n].p;
+        V feet=District.Ground(site-V.forward*(me.tool==0?1.688f:camera>5?1.55f:2.022f))+up*.045f;
+        V spot=field.HarvestPoint(n,feet);
+        void AimAt(V from,V to,out float h,out float tilt){
+            var v=to-from;
+            h=Mathf.Atan2(v.x,v.z)*Mathf.Rad2Deg;
+            tilt=-Mathf.Atan2(v.y,Contract.Flat(v))*Mathf.Rad2Deg;
+        }
+        actor.tool=me.tool;actor.p=feet;actor.task=n;actor.progress=ToolStroke.Period(actor.tool)*beat;
+        AimAt(feet+up*1.62f,spot,out actor.yaw,out actor.pitch);
+        if(external){
+            var b=bodies[1];b.enabled=false;b.transform.position=feet;b.enabled=true;
+            point=feet+(camera switch{2 or 6=>new V(-2.33f,0,.49f),3 or 7=>new V(2.33f,0,.49f),4=>new V(.952f,.291f,-1.741f),_=>new V(1.235f,.08f,2.185f)});
+            AimAt(point+up*1.62f,feet+new V(0,1.116f,.479f),out yaw,out pitch);
+            me.task=-1;me.progress=0;viewKind=1;
+        }else{point=feet;yaw=actor.yaw;pitch=actor.pitch;}
+        me.yaw=yaw;me.pitch=pitch;
+        var body=bodies[0];body.enabled=false;body.transform.position=point;me.p=point;body.enabled=true;
+        field.PhysicsNear(game.crew);Physics.SyncTransforms();
+    }
     void ViewSetup(string line){
         string[] fields=line.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
         float F(int n,float fallback=0f)=>fields.Length>n?float.Parse(fields[n],CultureInfo.InvariantCulture):fallback;
-        viewName=Path.GetFileName(fields[0]);
+        viewName=Path.GetFileName(fields[0]);viewKind=(int)F(22);
         if(pictureOpen)ClosePicture(false);
         SwitchGPU(fields);pan=F(17);yawAtEnd=F(3);
         pageShot=fields[1]=="picture"?(int)F(2):-1;
@@ -95,6 +123,10 @@ public sealed partial class Shift
                 }
                 if(F(19)>0)OpenTablet((TabletScreen.Page)((int)F(19)-1));
             }
+            if(F(21)!=0)point.y=F(21);
+            if(viewKind==2)me.shellGun=me.longGun=false;
+            if(viewKind==3){me.hp=57;me.stamina=82;me.charge=38;me.armor=1;me.cargo=3;me.haul=340;}
+            if(viewKind==2||viewKind==3)Show(ScreenMode.Play);
             body.enabled=false;body.transform.position=me.p=point;body.enabled=true;
             game.map.PhysicsNear(game.crew);Physics.SyncTransforms();
             yaw=me.yaw=F(3)-pan*17;pitch=me.pitch=F(4);
@@ -130,6 +162,8 @@ public sealed partial class Shift
                 game.drawers=works>1?(byte)1:(byte)0;
                 for(int j=0;j<(works==2?1:works==3?3:0);j++)game.PlaceFind(Contract.Outfeed(j),Contract.PackageKind.Timber,game.MillPay(j));
             }
+            if(F(24)>0)ToolPreview(ref point,F(23),(int)F(24));
+            else {me.task=-1;me.progress=0;if(game.crew[1]!=null)game.Remove(1);}
             game.bossHP=game.bossMax=4800;
             var ahead=Quaternion.Euler(0,yaw,0)*V.forward;
             game.bear=District.Ground(point+ahead*F(10,18));game.face=-ahead;
@@ -155,6 +189,7 @@ public sealed partial class Shift
             if(viewFrame==0)ViewSetup(viewRows[viewIndex]);
             if(pan!=0)yaw=me.yaw=yawAtEnd-(17-viewFrame)*pan;
             RenderWorld(.018f);
+            if(viewKind==1)hands.root.gameObject.SetActive(false);
             if(temporalTarget)eye.Render();
             if(++viewFrame<18)return;
             var filespec=Path.Combine(viewOutput,viewName);
@@ -176,8 +211,10 @@ public sealed partial class Shift
         }finally{GL.sRGBWrite=wasWrite;}
     }
     void DrawBoard(RenderTexture colour,RenderTexture source){
-        if(pageShot<0)return;
-        OpenPicture(pageShot==5?0:pageShot);
+        bool hud=viewKind==2||viewKind==3;
+        if(hud)PaintField(colour.width,colour.height);
+        else OpenPicture(pageShot==5?0:pageShot);
+        var surface=hud?overlay.canvas:board.canvas;
         if(!uiShot){
             uiShot=Piece("Проверка экрана").gameObject.AddComponent<Camera>();
             uiShot.enabled=false;uiShot.orthographic=true;
@@ -187,7 +224,7 @@ public sealed partial class Shift
             data.requiresColorTexture=data.requiresDepthTexture=data.renderPostProcessing=data.renderShadows=false;
         }
         var scene=new GameObject("Кадр из игры",typeof(RectTransform),typeof(CanvasRenderer),typeof(UnityEngine.UI.RawImage)){layer=5};
-        scene.transform.SetParent(board.canvas.transform,false);
+        scene.transform.SetParent(surface.transform,false);
         scene.transform.SetAsFirstSibling();
         var backdrop=scene.GetComponent<UnityEngine.UI.RawImage>();
         backdrop.texture=source;
@@ -200,29 +237,30 @@ public sealed partial class Shift
             rendererCopy.upscalingFilter=UnityEngine.Rendering.Universal.UpscalingFilterSelection.Linear;
             rendererCopy.renderScale=1;
             uiShot.targetTexture=colour;
-            board.canvas.renderMode=RenderMode.ScreenSpaceCamera;
-            board.canvas.worldCamera=uiShot;board.canvas.planeDistance=1;
+            surface.renderMode=RenderMode.ScreenSpaceCamera;
+            surface.worldCamera=uiShot;surface.planeDistance=1;
             if(pageShot==5)confirmUntil=Time.realtimeSinceStartup+DisplaySeconds;
-            board.Resize(colour.width,colour.height);
-            board.Draw();Canvas.ForceUpdateCanvases();uiShot.Render();
+            if(!hud){board.Resize(colour.width,colour.height);board.Draw();}
+            Canvas.ForceUpdateCanvases();uiShot.Render();
         }finally{
             rendererCopy.upscalingFilter=filter;
             rendererCopy.renderScale=scale;
             scene.SetActive(false);Destroy(scene);
             uiShot.targetTexture=null;
-            board.canvas.renderMode=RenderMode.ScreenSpaceOverlay;
-            ClosePicture(false);
+            surface.renderMode=RenderMode.ScreenSpaceOverlay;
+            if(hud)surface.enabled=false;else ClosePicture(false);
         }
     }
     void Measure(string path){
         int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
         var hdr=temporalTarget?temporalTarget:RenderTexture.GetTemporary(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
-        var rt=RenderTexture.GetTemporary(w,h,pageShot>=0?24:0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+        bool drawUI=pageShot>=0||viewKind==2||viewKind==3;
+        var rt=RenderTexture.GetTemporary(w,h,drawUI?24:0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         var before=RenderTexture.active;var prev=eye.targetTexture;
         var shot=new Texture2D(w,h,TextureFormat.RGB24,false);
         try{
             if(!temporalTarget){eye.targetTexture=hdr;eye.aspect=(float)w/h;eye.Render();}
-            if(pageShot<0)CopyForDisplay(hdr,rt);
+            if(!drawUI)CopyForDisplay(hdr,rt);
             else DrawBoard(rt,hdr);
             RenderTexture.active=rt;
             shot.ReadPixels(new Rect(0,0,w,h),0,0);shot.Apply();

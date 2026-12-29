@@ -29,7 +29,7 @@ public sealed partial class Shift
     }
     void EnterPhase(){
         seenPhase=game.flight;travel.Clear();trigger.Clear();
-        yaw=me.yaw;pitch=me.pitch;notice=swipe=flare=0;
+        yaw=me.yaw;pitch=me.pitch;notice=flare=0;
         Active(ship,game.Airborne||game.Landed);
         ship.localPosition=V.up*game.Altitude;
         Active(holdDoor,game.Airborne);Active(shipRamp,!game.Airborne);

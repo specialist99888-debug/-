@@ -53,7 +53,10 @@ public static class PitTests
         t.Check(c.FixtureAt(p)==Fx.Geode,"seam access");t.Send(0,Op.Use,0);
         t.Check(m.strikes==0,"axe cannot mine");
         for(int i=1;i<=3;i++){
-            t.Send(0,Op.Use,6);t.Send(0,Op.Use,6);t.Wait(1.15f);
+            t.Send(0,Op.Use,6);t.Send(0,Op.Use,6);t.Tick(11);
+            t.Check(m.strikes==i-1&&p.stroke==Contract.SwingKind.Mining,"no hit on press "+i);
+            t.Tick(1);t.Check(p.stroke==Contract.SwingKind.Fragment&&m.strikes==i,"contact "+i);
+            t.Wait(.67f);
             t.Check(m.strikes==i,"bound pick strike "+i);
         }
         t.Move(0,a+Contract.RareDrop-V.up*.49f-V.forward*1.422f,0,35);

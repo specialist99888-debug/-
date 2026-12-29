@@ -32,7 +32,8 @@ public sealed class PineAudio : IDisposable
     readonly AudioSource day, nightForest, rain, engine, blade, rip, winding, crane, station, falls, creek, radio, intercom;
     readonly V[] previous = new V[N];
     readonly float[] stride = new float[N], reloadAge = new float[N], cooldown = new float[N], call = new float[N];
-    readonly int[] lastTask = new int[N], lastBeat = new int[N];
+    readonly int[] lastTask = new int[N], lastBeat = new int[N], lastArc=new int[N];
+    readonly bool[] fragment=new bool[N];
     readonly bool[] tracking = new bool[N];
     Contract world;
     Contract.Crew listener;
@@ -129,7 +130,7 @@ public sealed class PineAudio : IDisposable
         "notice" => .66f, "bellow" => .82f, "maul" => .79f, "tread" => .63f, "sniff" => .53f,
         "launch" => .77f, "spark" => .63f, "pulse" or "lockon" or "pip" => .36f,
         "stride" => .66f, "snap" => .41f, "thunder" => .32f,
-        "chop" => .67f, "pick" or "wrench" => .49f, "tap" or "sample" => .55f,
+        "arcWood" => .391f,"arcPick" => .434f,"chop" => .73f, "pick" => .639f,"wrench" => .49f, "tap" or "sample" => .55f,
         _ => .51f
     };
 
@@ -138,7 +139,7 @@ public sealed class PineAudio : IDisposable
         "notice" or "launch" => 64, "tread" or "fell" or "growl" or "stride" or "crash" or "owl" or "poweroff" => 58,
         "sniff" => 30, "pulse" or "lockon" => 12,
         "grass" or "mud" or "metal" or "water" or "wood" => 17,
-        "chop" or "pick" => 27, _ => 40
+        "arcWood" or "arcPick" => 15, "chop" or "pick" => 27, _ => 40
     };
 
     void Emit(string id, V? origin=null, float gain=1,float balance=0)
@@ -251,7 +252,12 @@ public sealed class PineAudio : IDisposable
             var p=world.crew[i];
             if (p==null || p.Dead) { tracking[i]=false; continue; }
             bool mine=i==local;
-            int beat=Contract.WorkStrikes(p.progress);
+            int beat=Contract.WorkStrikes(p.progress,p.tool);
+            bool shaft=ToolStroke.Active(p.tool);
+            bool swing=shaft&&(p.stroke!=Contract.SwingKind.Rest||p.task>=0&&world.WorkTool(p.task)==p.tool&&!world.Hands(i).Manual);
+            float seconds=p.viewStroke>=0?p.viewStroke:p.task>=0?p.progress:p.StrokeTime;
+            int arcs=swing?ToolStroke.Count(p.tool,seconds,.329f):0;
+            bool seam=p.stroke==Contract.SwingKind.Fragment;
             V? where=mine ? null : p.p+V.up;
             if (tracking[i]) {
                 // Step the actual displacement. Pushing against a wall or jumping makes no loop.
@@ -268,8 +274,10 @@ public sealed class PineAudio : IDisposable
                         if(mine&&random.Next(running?4:6)==0)Emit("cloth",null,running?.86f:.59f);
                     }
                 }
+                if(arcs>0&&(p.task!=lastTask[i]||arcs>lastArc[i]))
+                    Emit(p.tool==0?"arcWood":"arcPick",where,mine?1:.72f);
                 if (!mine) {
-                    if (p.cool>cooldown[i]+.13f && p.cool>.39f && p.tool==0)Emit("swing",where,.8f);
+                    if(seam&&!fragment[i])Emit("pick",Contract.VeinPoint,.75f);
                     if (p.task>=0 && (lastTask[i]!=p.task || beat!=lastBeat[i])) {
                         int required=world.WorkTool(p.task);
                         if(required>=0&&!world.Hands(i).Manual&&beat>0)Emit(ToolCue(required),where,.73f);
@@ -304,7 +312,7 @@ public sealed class PineAudio : IDisposable
                 }
             }
             previous[i]=p.p; cooldown[i]=p.cool; reloadAge[i]=p.reload>0?p.ReloadAge:-.01f;
-            lastBeat[i]=beat; lastTask[i]=p.task; tracking[i]=true;
+            fragment[i]=seam; lastArc[i]=arcs;lastBeat[i]=beat;lastTask[i]=p.task; tracking[i]=true;
         }
     }
 

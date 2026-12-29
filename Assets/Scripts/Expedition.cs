@@ -96,10 +96,10 @@ public sealed partial class Contract
         if(!p.holding||!inRange||required>=0&&required!=p.tool||p.Dead||p.speed>.1f){
             p.task=-1;p.progress=0;return;
         }
-        int beat=WorkStrikes(p.progress);
+        int beat=WorkStrikes(p.progress,required);
         p.progress+=dt*(resource&&p.bits?1.35f:1);
         if(p.progress<Duration(work)){
-            if(required>=0&&!Hands(id).Manual&&WorkStrikes(p.progress)!=beat)Tell(id,"",PineAudio.ToolCue(required));
+            if(required>=0&&!Hands(id).Manual&&WorkStrikes(p.progress,required)!=beat)Tell(id,"",PineAudio.ToolCue(required));
             return;
         }
         p.task=-1;p.progress=0;p.cool=.33f;
@@ -151,15 +151,17 @@ public sealed partial class Contract
             p.reload=0;
         }
         if(p.tool==1){Do(id,ActionId.Flash);return;}
+        if(ToolStroke.Active(p.tool)){StartStroke(p,SwingKind.Free);return;}
         if(p.tool>3)return;
         p.actionTime=0;
         if(p.tool>=2&&p.Loaded<=0){p.cool=.32f;Reload(id,p);return;}
         if(p.tool==2){p.ammo--;p.tube--;}
         if(p.tool==3){p.rounds--;p.mag--;}
-        p.cool=p.tool==0?.52f:p.tool==2?GunTiming.Pump:GunTiming.Bolt;
+        p.cool=p.tool==2?GunTiming.Pump:GunTiming.Bolt;
         p.cycling=p.tool==2||p.tool==3;
         if(p.cycling){BearNoise(id,p.tool==3?15:11);FireRound(p,id);return;}
-        Tell(id,"","swing");
+    }
+    void AxeBite(int id,Crew p){
         if(ShootHorror(p,id)||!hunting)return;
         V ray=Heart-AtEyes(p);
         float dist=ray.magnitude, depth=V.Dot(p.Aim,ray);

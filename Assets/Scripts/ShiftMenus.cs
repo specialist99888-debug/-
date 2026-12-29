@@ -30,16 +30,19 @@ public sealed partial class Shift
     void RectFill(float x,float y,float w,float h,Color c,float radius=0)
     {
         if(w<=0||h<=0)return;
+        if(drawField!=null){drawField.ink.Box(x,y,w,h,c,radius);return;}
         GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,c,0,radius);
     }
     void Line(float x,float y,float length,float width,float angle,Color color)
     {
+        if(drawField!=null){float a=angle*Mathf.Deg2Rad;drawField.ink.Line(x,y,x+Mathf.Cos(a)*length,y+Mathf.Sin(a)*length,width,color);return;}
         Matrix4x4 mat=GUI.matrix;
         GUI.matrix=mat*Matrix4x4.TRS(new V(x,y,0),Quaternion.Euler(0,0,angle),V.one);
         RectFill(0,-width*.5f,length,width,color);GUI.matrix=mat;
     }
     void Label(float x,float y,float w,float h,string s,int size,Color color,int align=0,bool display=false)
     {
+        if(drawField!=null){drawField.Write(x,y,w,h,s,size,color,align,display);return;}
         textStyle.font=display?heavy:bold;
         // Fit translated labels, including long resource names and crew callsigns.
         textStyle.fontSize=size;textStyle.fontStyle=display?FontStyle.Normal:FontStyle.Bold;
@@ -83,7 +86,7 @@ public sealed partial class Shift
     }
     void OnGUI()
     {
-        if(!eye||sound==null)return;
+        if(!eye||sound==null||overlay!=null&&overlay.canvas.enabled)return;
         if(pictureOpen)return;
         // The in-shift HUD is read only. Input, voice options, the workshop
         // and menus keep their event passes. Skip redundant label formatting.

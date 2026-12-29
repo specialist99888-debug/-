@@ -83,11 +83,6 @@ public sealed partial class HandArt
         V turn=new V(rock*.55f+drop*24,breath*.15f+sway*.5f,-sway*.65f);
         switch(tool)
         {
-            case 0:
-            case 6:
-                turn+=(tool==0?new V(27,-30,3):new V(31,-4,12))*strike;
-                offset+=new V(-.128f,.004f,.054f)*strike;
-                break;
             case 1:
                 offset+=new V(0,.026f,-.034f)*strike;
                 turn+=new V(-6,-4,4)*strike;
@@ -134,7 +129,8 @@ public sealed partial class HandArt
         wrists.localPosition=offset+pivot-q*pivot;
         if(centreLine)LineUp(tool,drop,strike);
         FirearmPose(tool,actor);
-        UseTool(tool,strike,motion);
+        if(ToolStroke.Active(tool))StrokePose(tool,actor,motion,offset,q);
+        else UseTool(tool,strike,motion);
         if(tool==Contract.Launcher)BreakOpen(actor);
         SeatSleeve(tool);
     }
@@ -203,7 +199,11 @@ public sealed partial class HandArt
     Transform Axe()
     {
         var g=new Geo();
-        V heel=axeHeel,poll=axeEye;
+        tips[0]=BuildAxe(g);
+        return g.Make(wrists,"No. 9     Hudson axe");
+    }
+    internal static V BuildAxe(Geo g){
+        V heel=axeHeel-Haft(0)*.184f,poll=axeEye;
         V dir=(poll-heel).normalized;
         V side=V.Cross(dir,V.forward).normalized, face=V.Cross(dir,side);
         g.Rod(heel,poll,.024f,.03f,"ae7040",9);
@@ -220,13 +220,12 @@ public sealed partial class HandArt
             g.Tri(end,end+side*.004f+dir*.011f,end+dir*.045f,Leather);
         }
         // A forged socket and leather collar sit just under the blade.
-        var collar=V.Lerp(heel,poll,.672f);
+        var collar=V.Lerp(axeHeel,poll,.672f);
         g.Rod(collar,collar+dir*.043f,.0308f,.032f,Leather,10);
         g.Rod(collar+dir*.008f,collar+dir*.016f,.0314f,.0315f,"c08046",10);
         g.Rod(collar+dir*.038f,collar+dir*.086f,.0325f,.035f,"3a3336",10);
         g.Rod(collar+dir*.041f,collar+dir*.046f,.033f,.0335f,"766161",10);
-        tips[0]=AxeHead(g);
-        return g.Make(wrists,"No. 9     Hudson axe");
+        return AxeHead(g);
     }
 
     // Head, neck, top wedge and strike point share the same local frame.

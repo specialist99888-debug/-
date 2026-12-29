@@ -61,7 +61,7 @@ internal static class ShiftArt
     }
 }
 
-public sealed class WorkerArt
+public sealed partial class WorkerArt
 {
     public Transform root;
     readonly Transform body, head, eyes, cargo, mouth, backpack;
@@ -138,7 +138,7 @@ public sealed class WorkerArt
             coat.Box(new V(s*.228f,.045f,.206f),new V(.129f,.05f,.015f),"976139");
             coat.Box(new V(s*.228f,.016f,.215f),new V(.03f,.043f,.017f),Safety);
             legs[j]=Leg(root,s);
-            arms[j]=Arm(body,s);
+            arms[j]=Arm(body,s);ToolArms(j,s);
         }
         coat.Make(body,"Belt & frame");
         backpack=pack.Make(body,"Rucksack");
@@ -297,15 +297,10 @@ public sealed class WorkerArt
         return e.Make(parent,"Goggles");
     }
 
-    static Transform SmallTool(Transform parent,int tool)
+    Transform SmallTool(Transform parent,int tool)
     {
         var g=new Geo();
-        if(tool==0)
-        {
-            g.Rod(new V(0,-.217f,0),new V(0,.456f,0),.033f,.039f,"915536");
-            g.Box(new V(0,.361f,.041f),new V(.103f,.138f,.265f),"913623",Q.Euler(0,39,0));
-            g.Box(new V(.079f,.345f,.138f),new V(.089f,.192f,.065f),Bolt,Q.Euler(0,39,0));
-        }
+        if(tool==0)axePoint=HandArt.BuildAxe(g);
         else if(tool==1)
         {
             Press(g,new V(0,-.148f,0),new V(.269f,.196f,.308f),.038f,Safety);
@@ -401,6 +396,7 @@ public sealed class WorkerArt
         Transform held=equipment[tool];
         EquipmentModels.Articulate(moving[tool],tool,work,work);
         held.gameObject.SetActive(!down&&!motion.Manual);
+        ShowWorkArms(!down&&!motion.Manual&&ToolStroke.Active(tool));
         if(down||!motion.Manual){
             if(display>=0)items[display].gameObject.SetActive(false);
             display=-1;
@@ -426,6 +422,9 @@ public sealed class WorkerArt
         if(motion.Manual){
             ActWithHands(motion);
             return;
+        }
+        if(ToolStroke.Active(tool)){
+            SwingTool(held,tool,actor,motion,bounce+breath);return;
         }
         if(gun)
         {

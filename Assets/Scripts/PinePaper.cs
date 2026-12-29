@@ -2,13 +2,27 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-// One untextured mesh for the frame, controls and pictograms. Only the text
+// One shared mesh for the frame, controls and pictograms. Only the text
 // has separate renderers. No textures are allocated on a settings change.
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class PinePaper : MaskableGraphic
 {
     readonly List<UIVertex> corners=new(1740);
     readonly List<int> triangles=new(2740);
+    Texture2D sheet;
+    public void Sheet(Texture2D t){sheet=t;SetMaterialDirty();}
+    public override Texture mainTexture=>sheet?sheet:Texture2D.whiteTexture;
+    void SpriteCorner(float x,float y,float u,float v,Color32 tint){
+        var a=UIVertex.simpleVert;a.position=new Vector3(x,-y,0);a.color=tint;a.uv0=new Vector2(u,v);corners.Add(a);
+    }
+    public void Badge(int symbol,float x,float y,float w,float h,Color32 tint){
+        int n=corners.Count;
+        const float dx=.125f,dy=192f/780;
+        float u=symbol%8*dx,v=1-symbol/8*dy;
+        SpriteCorner(x,y,u,v,tint);SpriteCorner(x+w,y,u+dx,v,tint);
+        SpriteCorner(x+w,y+h,u+dx,v-dy,tint);SpriteCorner(x,y+h,u,v-dy,tint);
+        Tri(n,n+1,n+2);Tri(n+2,n+3,n);
+    }
     public void Begin(){corners.Clear();triangles.Clear();}
     public void Finish()=>SetVerticesDirty();
     protected override void OnPopulateMesh(VertexHelper mesh){
@@ -16,7 +30,7 @@ public sealed class PinePaper : MaskableGraphic
     }
     void Vertex(float x,float y,Color32 tint){
         UIVertex v=UIVertex.simpleVert;
-        v.position=new Vector3(x,-y,0);v.color=tint;
+        v.position=new Vector3(x,-y,0);v.color=tint;v.uv0=new Vector2(.0025f,.005f);
         corners.Add(v);
     }
     void Tri(int a,int b,int c){triangles.Add(a);triangles.Add(b);triangles.Add(c);}

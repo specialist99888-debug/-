@@ -134,9 +134,9 @@ public sealed partial class HandArt
             switch(i){
                 case 0:
                     axis=(axeEye-axeHeel).normalized;
-                    centre=V.Lerp(axeHeel,axeEye,.347f);
+                    centre=Upper(i,0);
                     side=V.Cross(axis,Z).normalized;
-                    side=Q.AngleAxis(12,axis)*side;
+                    side=Q.AngleAxis(-18,axis)*side;
                     w=d=.026f;break;
                 case 1:
                     axis=-Z;centre=new V(0,.222f,.012f);w=.037f;d=.029f;break;
@@ -150,9 +150,10 @@ public sealed partial class HandArt
                     axis=new V(0,.169f,.055f);centre=new V(0,-.106f,-.041f);
                     w=.035f;d=.036f;break;
                 case 5:centre=-Y*.012f;w=.034f;d=.025f;break;
-                case 6:centre=-Y*.028f;break;
+                case 6:side=Q.AngleAxis(-36,Y)*X;centre=Upper(i,0);w=d=.032f;break;
                 default:centre=-Y*.011f;break;
             }
+            if(ToolStroke.Active(i))PivotHands(i);
             sleeveSocket[i]=Wrap(leather,centre,axis,side,w,d,i==2||i==3||i==Contract.Launcher);
             grasp[i]=leather.Make(tools[i],"Хват     "+EquipmentModels.Names[i]);
         }
@@ -160,7 +161,7 @@ public sealed partial class HandArt
 
     void SeatSleeve(int slot){
         var tool=tools[slot];
-        V wrist=InView(tool.TransformPoint(sleeveSocket[slot]));
+        V wrist=InView(grasp[slot].TransformPoint(sleeveSocket[slot]));
         right.Show(false,true);
         V elbow=new V(slot==1?.643f:.52f,slot==1?-.583f:-.5f,.133f);
         right.SleeveTo(wrist,elbow,.815f);

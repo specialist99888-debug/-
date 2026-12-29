@@ -35,7 +35,7 @@ public sealed partial class Shift
         if(game.cycle==lastCycle)return;
         lastCycle=game.cycle;
         travel.Clear();trigger.Clear();yaw=0;pitch=-3;
-        notice=swipe=flare=0;
+        notice=flare=0;
         if(!game.gathering)Show(ScreenMode.Play);
     }
 }

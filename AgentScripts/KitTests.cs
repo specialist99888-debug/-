@@ -54,7 +54,7 @@ public static class KitTests
             for(int j=0;j<9;j++){
                 art.Pose(.3f+j*.14f,.8f,slot,j/8f,false,p);
                 Require(hands[slot].parent==tools[slot]&&hands[slot].gameObject.activeInHierarchy&&!palm.gameObject.activeSelf,"Duplicate holding hand");
-                Require(arm.gameObject.activeSelf&&V.Distance(arm.TransformPoint(V.forward),tools[slot].TransformPoint(sockets[slot]))<.00015f,"Separated sleeve socket");
+                Require(arm.gameObject.activeSelf&&V.Distance(arm.TransformPoint(V.forward),hands[slot].TransformPoint(sockets[slot]))<.00015f,"Separated sleeve socket");
             }
             if(slot>=1&&slot<=3||slot==Contract.Launcher){
                 for(int k=0;k<8;k++){
@@ -79,7 +79,7 @@ public static class KitTests
         }
         for(int k=0;k<5;k++){
             p.task=c.map.nodes.FindIndex(node=>node.kind==k);
-            p.tool=c.WorkTool(p.task);p.progress=.77f;
+            p.tool=c.WorkTool(p.task);p.progress=ToolStroke.Active(p.tool)?ToolStroke.Contact(p.tool):.77f;
             V centre=c.map.nodes[p.task].p;
             for(int a=0;a<8;a++){
                 p.p=District.Ground(centre+Quaternion.Euler(0,45*a,0)*V.back*2.15f);
@@ -87,7 +87,7 @@ public static class KitTests
                 V from=p.p+V.up*1.62f;
                 lens.SetPositionAndRotation(from,Quaternion.LookRotation(target-from)*Quaternion.Euler(3-a,6-a*2,0));
                 art.Focus(target);
-                art.Pose(1,0,p.tool,Contract.WorkBeat(p.progress),false,p,c.Hands(0));
+                art.Pose(1,0,p.tool,Contract.WorkBeat(p.progress,p.tool),false,p,c.Hands(0));
                 float error=V.Angle(target-from,art.Muzzle-from);
                 worst=Mathf.Max(worst,error);
                 Require(error<.08f,"Slot "+p.tool+" off by "+error+" degrees");

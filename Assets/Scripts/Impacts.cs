@@ -7,6 +7,7 @@ public sealed partial class Shift
     readonly Transform[] splinters=new Transform[32];
     readonly V[] drift=new V[32];
     readonly float[] life=new float[32],lastStrike=new float[N];
+    readonly bool[] fragments=new bool[N];
     readonly int[] lastTask=new int[N];
 
     readonly System.Random scatter=new System.Random(1717);
@@ -33,6 +34,9 @@ public sealed partial class Shift
         bool timber=deposit.kind==0;
         V aim=worker.p-deposit.p;aim.y=0;aim.Normalize();
         V pos=field.HarvestPoint(worker.task,worker.p)+aim*.023f;
+        ScatterHit(timber,aim,pos);
+    }
+    void ScatterHit(bool timber,V aim,V pos){
         for(int j=0;j<7;j++){
             int i=timber?(splinter++&15):16+(shard++&15);
             var piece=splinters[i];
@@ -68,12 +72,15 @@ public sealed partial class Shift
         if(!title)for(int i=0;i<N;i++){
             var p=game.crew[i];
             if(p==null)continue;
-            int count=Contract.WorkStrikes(p.progress);
-            bool beat=count>0&&(p.task!=lastTask[i]||Contract.WorkStrikes(lastStrike[i])<count);
+            int count=Contract.WorkStrikes(p.progress,p.tool);
+            bool beat=count>0&&(p.task!=lastTask[i]||Contract.WorkStrikes(lastStrike[i],p.tool)<count);
             if(beat&&p.task>=0&&p.task<field.nodes.Count&&p.Near(me.p,20)){
                 var deposit=field.nodes[p.task];
                 if(deposit.kind==0||deposit.kind==3)BreakOff(p,deposit);
             }
+            bool shardHit=p.stroke==Contract.SwingKind.Fragment;
+            if(shardHit&&!fragments[i]&&p.Near(me.p,20))ScatterHit(false,V.back,Contract.VeinPoint);
+            fragments[i]=shardHit;
             lastStrike[i]=p.progress;lastTask[i]=p.task;
         }
         for(int i=0;i<32;i++)if(life[i]>0){

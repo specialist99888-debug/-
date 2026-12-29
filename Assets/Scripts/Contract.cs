@@ -36,7 +36,9 @@ public sealed partial class Contract
         public float ReloadAge=>ReloadDuration-reload;
         // Guest-only presentation clock. It never advances the host's reload,
         // consumes a round or changes the origin of a resolved hit.
-        internal float viewShotAge=-1;
+        public SwingKind stroke;
+        internal float viewShotAge=-1,viewStroke=-1;
+        public float StrokeTime=>stroke==SwingKind.Rest?0:Mathf.Clamp(ToolStroke.Period(tool)-cool,0,ToolStroke.Period(tool));
         public float ShotAge=>viewShotAge>=0?viewShotAge:cycling?(tool==2?GunTiming.Pump:GunTiming.Bolt)-cool:-1;
         public bool ThroughScope=>scoped&&(ShotAge<.12f||ShotAge>GunTiming.Bolt-.24f);
         public float down,recall;
@@ -309,6 +311,7 @@ public sealed partial class Contract
             dst.x=Mathf.Clamp(dst.x,-District.Limit,District.Limit);dst.z=Mathf.Clamp(dst.z,-District.Limit,District.Limit);
             body.Move(dst-p.p+V.up*p.fall*dt);p.p=body.transform.position;
             TickPanel(i,p,dt);
+            StepStroke(i,p,dt);
             Work(i,p,dt);
             bool docked=charger&&p.Near(Engine,7.5f)||PierOn&&p.Near(District.Sites[1],35);
             p.charge=Mathf.Clamp(p.charge+dt*((docked?16:p.dynamo&&p.speed>.5f&&!p.Lamp?1.32f:0)-(p.Lamp?p.lens?.33f:.535f:0)),0,100);

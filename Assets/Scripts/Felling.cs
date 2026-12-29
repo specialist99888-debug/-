@@ -7,7 +7,7 @@ public sealed partial class ResinField
     // The full-height collider is replaced with the stump on the authoritative tick.
     public System.Action<V> Timber;
     byte[] harvestState;
-    const float BreakHeight=.423f;
+    const float BreakHeight=.996f;
     static readonly V trunkSize=new(.94f,6,.94f);
     public void SyncHarvest(byte[] state){
         harvestState=state;
@@ -31,42 +31,48 @@ public sealed partial class ResinField
         d.trunk=root.gameObject.AddComponent<BoxCollider>();
         SetTrunk(d,harvestState==null||harvestState[index]!=0);
     }
-    Geo stump;
-    Geo Stump(){
-        if(stump!=null)return stump;
-        var g=stump=new Geo();
-        g.Rod(-up*.5f,up*BreakHeight,.62f,.473f,"50332e",9);
-        g.Rod(up*BreakHeight,up*(BreakHeight+.009f),.456f,.444f,"c3894a",9);
-        for(int j=0;j<4;j++){
-            float r=.362f-.085f*j;
+    readonly Geo[] crowns=new Geo[Variants];
+    readonly Geo[] roots=new Geo[Variants];
+    void TimberRoot(int variant,string coat){
+        // The base and flare of the roots never belong to the pivoting mesh.
+        var g=roots[variant]=new Geo();
+        g.Rod(-up*.59f,up*BreakHeight,.636f,.513f,coat,8);
+        for(int i=0;i<7;i++){
+            V d=Dir(i*.898f),side=Dir(i*.898f+1.57f);
+            V mid=d*.577f+up*.083f,top=d*.486f+up*(.604f+.132f*(i%3));
+            V end=d*(1.031f+.156f*((i*5+variant)%4))-up*.166f;
+            g.Tri(end,mid+side*.211f,top,coat);g.Tri(end,top,mid-side*.21f,i%2==0?coat:"4b3329");
+            g.Tri(mid-side*.212f,mid+side*.212f,end,"302426");
+        }
+        g.Rod(up*BreakHeight,up*(BreakHeight+.009f),.464f,.462f,"d79a5b",8);
+        for(int j=0;j<5;j++){
+            float r=.406f-.078f*j;
             V a=up*(BreakHeight+.009f+.0017f*j);
             g.Rod(a,a+up*.00065f,r,r,"855437",9);
             g.Rod(a+up*.0007f,a+up*.00156f,r-.015f,r-.019f,"d79a5b",9);
         }
-        for(int i=0;i<13;i++){
+        for(int i=0;i<17;i++){
             V dir=Dir(i*2.39f),side=Dir(i*2.39f+1.57f);
             V a=up*BreakHeight+dir*.426f;
-            g.Tri(a-side*.045f,a+dir*.022f+up*(.077f+.025f*(i%4)),a+side*.052f,i%2==0?"a96637":"e3ae63");
-            if(i%2==0)g.Tri(a+side*.19f,a-side*.18f,dir*1.011f-up*.134f,"603e2b");
+            g.Tri(a-side*.045f,a+dir*.022f+up*(.062f+.028f*(i%4)),a+side*.052f,i%2==0?"a96637":"e3ae63");
         }
-        return g;
     }
-    void PlantTimber(Transform owner,Deposit d,int index,bool high){
+    void PlantTimber(Transform owner,Deposit d,int index){
         d.crown=Child(owner,"Раскол");
         d.crown.position=d.p+up*BreakHeight;
-        var tree=trees[high?0:1,0,index%Variants].Make(d.crown,"Сосна");
+        var tree=crowns[index%Variants].Make(d.crown,"Сосна");
         tree.localPosition=-up*(BreakHeight+.15f);
         SurfaceFinish(tree);
-        d.stump=Stump().Make(owner,"Свежий спил");
+        d.stump=roots[index%Variants].Make(owner,"Комель");
         d.stump.position=d.p;
-        d.stump.gameObject.SetActive(false);
+        SurfaceFinish(d.stump);
     }
     void CutPose(Deposit d,int index,bool intact,float dt){
         if(!d.crown)return;
         if(intact){
             d.crown.localRotation=Quaternion.identity;d.age=-1;
             d.crown.position=d.p+up*BreakHeight;
-            d.crown.gameObject.SetActive(true);d.stump.gameObject.SetActive(false);
+            d.crown.gameObject.SetActive(true);
         }else{
             if(d.lastSeen==1){
                 d.age=0;
@@ -77,7 +83,6 @@ public sealed partial class ResinField
                 d.stop=90-Mathf.Clamp(Mathf.Atan2(end.y-d.p.y,13)*Mathf.Rad2Deg,-21,21);
                 Timber?.Invoke(d.p+up);
             }
-            d.stump.gameObject.SetActive(true);
             if(d.age>=0&&d.age<6.45f){
                 d.crown.gameObject.SetActive(true);
                 d.age+=dt;
@@ -87,7 +92,8 @@ public sealed partial class ResinField
                 bend-=Mathf.Abs(Mathf.Sin(knock*8.6f))*Mathf.Exp(-knock*4.4f)*8;
                 d.crown.localRotation=Quaternion.AngleAxis(bend,d.axis);
                 float settle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(4.44f,6.45f,d.age));
-                d.crown.position=d.p+up*(BreakHeight-settle*5);
+                float skid=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.98f,2.38f,d.age));
+                d.crown.position=d.p+up*(BreakHeight-settle*5-.426f*skid)+V.Cross(d.axis,up)*(.631f*skid);
             }else {d.crown.gameObject.SetActive(false);d.age=-1;}
         }
         d.lastSeen=intact?1:0;

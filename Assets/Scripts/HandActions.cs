@@ -69,7 +69,7 @@ public sealed partial class Contract
     public const float BatteryHeight=.873f,BatteryScale=1.72f;
     public Vector3? WorkContact(Crew p){
         int w=p.task;
-        if(w<0)return null;
+        if(w<0)return p.stroke==SwingKind.Mining||p.stroke==SwingKind.Fragment?VeinPoint:(Vector3?)null;
         if(w>=FirstPack)return lost[w-FirstPack]?.point+Vector3.up*.39f;
         if(w>=FirstAid){
             var worker=crew[w-FirstAid];
@@ -94,8 +94,9 @@ public sealed partial class Contract
     }
     public static float LeverPhase(float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(.31f,.68f,t));
     // Shared contact instant for the sound, splinters and animated tool.
-    public static int WorkStrikes(float seconds)=>Mathf.FloorToInt((seconds+.27f)/.52f);
-    public static float WorkBeat(float seconds){
+    public static int WorkStrikes(float seconds,int tool=-1)=>ToolStroke.Active(tool)?ToolStroke.Count(tool,seconds):Mathf.FloorToInt((seconds+.27f)/.52f);
+    public static float WorkBeat(float seconds,int tool=-1){
+        if(ToolStroke.Active(tool))return ToolStroke.Bite(ToolStroke.Phase(tool,seconds));
         float t=Mathf.Repeat(seconds,.52f)/.52f;
         return Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.48f,t))*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.53f,1,t)));
     }

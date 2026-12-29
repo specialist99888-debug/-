@@ -84,7 +84,7 @@ public sealed partial class Contract
         var p=crew[i];if(p==null)return;
         p.move=p.strafe=p.fall=p.speed=p.pitch=0;p.yaw=yaw;p.p=point;
         p.holding=p.scoped=p.sprint=p.aimHeld=false;p.progress=p.reload=p.actionTime=0;p.task=-1;
-        p.cycling=p.device=false;p.panel=PanelKind.None;
+        p.stroke=SwingKind.Rest;p.cycling=p.device=false;p.panel=PanelKind.None;
         var body=bodies[i];body.enabled=false;body.transform.position=point;body.enabled=!p.Dead;
     }
     public void OpenBridge(int discovered,ushort notes){
@@ -231,7 +231,7 @@ public sealed partial class Contract
             p.down=p.recall=0;p.recalled=false;
             p.fall=p.cold=p.progress=p.panic=p.speed=p.cool=p.blind=p.receiver=p.callDelay=p.signal=p.reload=p.move=p.strafe=p.actionTime=0;
             p.device=p.sprint=p.holding=p.scoped=p.cycling=p.aimHeld=false;p.beam=false;
-            p.task=-1;p.hp=p.charge=p.stamina=100;p.yaw=0;p.pitch=-3;p.flashes=Math.Max(2,p.flashes);
+            p.task=-1;p.stroke=SwingKind.Rest;p.hp=p.charge=p.stamina=100;p.yaw=0;p.pitch=-3;p.flashes=Math.Max(2,p.flashes);
             p.p=Spawn(i);
             var controller=bodies[i];controller.enabled=false;controller.transform.position=p.p;controller.enabled=true;
         }

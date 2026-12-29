@@ -79,7 +79,7 @@ public sealed partial class Shift
         take=fields[0];frameLimit=(int)F(1);frameIndex=-12;targetId=-1;
         Home();UpdateImpacts(.01f,true);
         game=new Contract(field,bodies);local=0;game.Add(0,"Пихта");Show(ScreenMode.Play);
-        game.Signal=Dispatch;game.Shot=Fired;swipe=flare=notice=0;
+        game.Signal=Dispatch;game.Shot=Fired;flare=notice=0;
         me.longGun=me.shellGun=true;me.mag=5;me.rounds=14;me.tube=6;me.ammo=11;
         game.time=F(2,35);me.tool=(int)F(3);me.beam=F(4)>0;
         float heading=F(7,-71);

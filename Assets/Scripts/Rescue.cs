@@ -168,7 +168,7 @@ public sealed partial class Contract
         ClearPanel(p,true);ClearControl(id);ClearRest();
         p.down=p.recall=p.signal=p.callDelay=0;
         p.move=p.strafe=p.speed=p.fall=p.progress=p.actionTime=p.reload=0;
-        p.task=-1;p.sprint=p.scoped=p.holding=p.aimHeld=p.cycling=p.beam=p.device=false;
+        p.task=-1;p.stroke=SwingKind.Rest;p.sprint=p.scoped=p.holding=p.aimHeld=p.cycling=p.beam=p.device=false;
         if(p.tool==1)p.tool=0;
         LeavePack(p);
     }

@@ -139,7 +139,8 @@ public sealed partial class Shift
             oldRate=frameRate;oldScale=pct;
             paceText=frameRate+" FPS    /    "+pct+"%";
         }
-        RectFill(W*.5f-84,H-44,168,34,Ink,5);
-        Label(W*.5f-82,H-45,164,34,paceText,17,frameRate>=50?Teal:Gold,1);
+        float x=drawField==null?W*.5f-84:309;
+        RectFill(x,H-57,168,34,Ink,5);
+        Label(x+2,H-58,164,34,paceText,17,frameRate>=50?Teal:Gold,1);
     }
 }
