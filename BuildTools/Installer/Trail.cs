@@ -395,7 +395,7 @@ namespace PineDistrict {
                 Box(g,desktop.Checked?orange:slate,453,375,23,23,3);
                 if(desktop.Checked){Line(g,night,3,458,386,463,391);Line(g,night,3,462,391,472,381);}
                 TextAt(g,"Создать ярлык на рабочем столе",sans,18,Hot(2)?orange:paper,491,366,423,40,true);
-                if(report=="")TextAt(g,older==null?"Только для этой учётной записи Windows.":"Квоты и настройки не изменятся.",sans,16.4f,cool,452,414,470,36);
+                if(report==""&&older!=null)TextAt(g,"Квоты и настройки не изменятся.",sans,16.4f,cool,452,414,470,36);
             }
             if(report!="")TextAt(g,report,sans,15.6f,coral,452,413,469,55,true,0,false,true);
             Color bg=busy?slate:Hot(0)?paper:orange;
@@ -405,7 +405,6 @@ namespace PineDistrict {
                 Line(g,night,3,862,515,891,515);
                 Line(g,night,3,879,504,891,516);Line(g,night,3,879,526,891,514);
             }
-            if(!finished)TextAt(g,"Справка и лицензии входят в комплект игры",sans,14.5f,cool,451,557,471,33,false,1);
         }
 
 #if QA
