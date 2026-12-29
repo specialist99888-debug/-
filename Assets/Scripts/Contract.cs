@@ -12,7 +12,7 @@ public sealed partial class Contract
         Pay100, Pay500, Reserve, Recycle, Stock, GateN,GateE,GateS,GateW, SnareN,SnareE,SnareS,SnareW,
         GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell, ReturnCell, DropCase, BreakSeal, CallCrew, Claim, Insure, Evacuate, Renew,
         Padding, FlareGun, Flares, Baton, Coils, PowerBank, MinerLight, Receiver, Transponder, Trapper, Plate, Bit, Sterile, Converter, SignalKit, Warranty,
-        UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp, Launch, Region0, Region1, Region2, Region3, Region4 }
+        UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp, Launch, Region0, Region1, Region2, Region3, Region4, AltUse, Brake }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
     public static readonly string[] Items={"","","","","","","","","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
@@ -84,7 +84,7 @@ public sealed partial class Contract
     {
         map=field; bodies=actors;
         hits=new byte[map.nodes.Count];
-        seal=new System.Random().Next(256);
+        routeSeed=seal=new System.Random().Next(256);
         ResetLoot();InitHorrors();freight.Place(1);ResetSignals();
     }
     void ResetLoot(){for(int i=0;i<hits.Length;i++)hits[i]=(byte)map.nodes[i].Hits;map.SyncHarvest(hits);}
@@ -158,6 +158,7 @@ public sealed partial class Contract
             else Tell(id,"Руки заняты    /    G   Вернуть батарею");
             return;
         }
+        if(UseFixture(id,p,op))return;
         if(op==ActionId.RestAtCamp){RestAtCamp(id);return;}
         if(op>=ActionId.PanelOpen){
             if(op==ActionId.PanelOpen)OpenPanel(id,p);
@@ -226,7 +227,7 @@ public sealed partial class Contract
             int box=Locker(p);
             if(box>=0){BeginWork(id,p,FirstLocker+box);return;}
             int site=NearbyJob(p);
-            if(site>=0){BeginWork(id,p,hits.Length+site*2+stations[site]);return;}
+            if(site>=0&&!HasWorkshop(site)){BeginWork(id,p,hits.Length+site*2+stations[site]);return;}
         }
         if(op==ActionId.Use||p.tool==0||p.tool>=4){
             int slot=Find(p);

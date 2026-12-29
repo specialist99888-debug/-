@@ -242,12 +242,14 @@ public static class CrewLoopback
                 Tick(4);
                 Confirm("six outposts "+stage,c=>c.crew.Select((p,i)=>District.Site(p.p)==i).All(at=>at));
                 for (int i=0;i<N;i++)
-                    Submit(i,Op.Use,select:Contract.JobTool(i,stage),held:true);
+                    if(!Contract.HasWorkshop(i))Submit(i,Op.Use,select:Contract.JobTool(i,stage),held:true);
                 Tick(15);
                 Confirm("concurrent work "+stage, c=>c.crew.Select((p,i)=>
-                    p.task==c.hits.Length+2*i+stage && p.progress>.68f && p.progress<.82f).All(valid=>valid));
+                    Contract.HasWorkshop(i)?p.task<0:p.task==c.hits.Length+2*i+stage && p.progress>.68f && p.progress<.82f).All(valid=>valid));
                 Tick(56);
                 for (int i=0;i<N;i++) Submit(i,Op.None);
+                for(int i=0;i<N;i++)if(Contract.HasWorkshop(i))
+                    SitePath.Run(game,i,stage,(op,n)=>Submit(i,op,select:n),Tick);
                 Confirm("completed panels "+stage,c=>c.stations.All(v=>v==stage+1)&&c.crew.All(p=>p.task<0));
             }
             Confirm("regional bonuses", c=>c.Completed==6 && c.cash==1200 && c.Price(0)==60 && c.Price(3)==220);

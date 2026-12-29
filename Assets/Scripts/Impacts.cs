@@ -44,7 +44,7 @@ public sealed partial class Shift
     }
     float chipsClock;
     void Sawdust(float dt,bool title){
-        if(title||game.sawTime<=.30f||game.sawTime>7.11f||!me.Near(District.Sites[0],28)){
+        if(title||!me.Near(District.Sites[0],28)||game.sawTime<=0&&(!game.mill.power||game.mill.gear!=game.MillTarget)||game.MillCycle<.21f||game.MillCycle>.966f){
             chipsClock=0;return;
         }
         // Local ballistic debris emitted where the moving log meets the teeth.

@@ -166,7 +166,7 @@ public sealed partial class Shift
         for(int i=0;i<6;i++){
             Active(shedDoors[i],title||!game.Unlocked(i));Active(vault[i],title||!game.Emptied(i));
         }
-        float cycle=title||game.sawTime==0?0:1-game.sawTime/9;
+        float cycle=title?0:game.MillCycle;
         // Crop the log behind the blade as the cut boards move onto the outrun.
         // Both bottom faces sit on the same row of rollers.
         float edge=-11.87f+6.04f*cycle;

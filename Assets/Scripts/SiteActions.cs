@@ -1,0 +1,99 @@
+using System;
+using System.IO;
+using UnityEngine;
+using V=UnityEngine.Vector3;
+using Op=Contract.ActionId;
+
+// World controls stay in the scene. The player can turn around and run or
+// fire at any time. No client chooses a location, a reward, or a target.
+public sealed partial class Contract
+{
+    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake }
+    public static bool HasWorkshop(int site)=>site==0;
+    public static readonly V[] DeskAt={new(1.97f,0,1.58f)};
+    public byte instructions,drawers,emptiedDrawers;
+    readonly float[] drawerDelay=new float[6];
+    public bool DrawerOpen(int s)=>(drawers&(1<<s))!=0;
+    public bool DrawerLooted(int s)=>(emptiedDrawers&(1<<s))!=0;
+    public bool Knows(int s)=>(instructions&(1<<s))!=0;
+    public int DrawerPrice(int s)=>45+10*((RouteRoll(43+s)>>4)%5);
+    public static readonly string[] Tips={
+        "У пилы щёлкает? Глуши мотор и иди тихо."
+    };
+    public V ServiceDesk(int s)=>District.Sites[s]+DeskAt[s];
+    public bool Front(Crew p,V place,float reach=2.74f,float height=1.28f,float lip=.53f){
+        V d=place-p.p;
+        if(d.sqrMagnitude>reach*reach||d.z<lip-.05f||Mathf.Abs(d.y)>1.24f)return false;
+        V contact=place+new V(0,height,-lip);
+        V sight=contact-AtEyes(p);
+        return (sight.sqrMagnitude<.36f||V.Dot(p.Aim,sight.normalized)>.52f)&&
+            Facing(p,place)&&Touch(p,contact);
+    }
+    public Fixture FixtureAt(Crew p){
+        if(p==null||p.Dead||Airborne||gathering||state!=Result.Live||p.panel!=PanelKind.None)return Fixture.None;
+        int site=District.Site(p.p);
+        if(!HasWorkshop(site))return Fixture.None;
+        if(Front(p,ServiceDesk(site),2.51f,.98f,DrawerOpen(site)?1.02f:.57f))return Fixture.Drawer;
+        if(site==0){
+            if(Front(p,MillStop,2.25f,1.32f,.27f))return Fixture.MillBrake;
+            var a=District.Sites[0]+Outposts.Station(0,0);
+            var b=District.Sites[0]+Outposts.Station(0,1);
+            if(stations[0]==0&&Front(p,a))return Fixture.MillPin;
+            if(Front(p,b))return Fixture.MillDriver;
+        }
+        return Fixture.None;
+    }
+    public bool TakesAlt(Crew p){
+        var at=FixtureAt(p);
+        return at==Fixture.MillDriver||at==Fixture.MillPin;
+    }
+    bool UseFixture(int id,Crew p,Op op){
+        if(op!=Op.Use&&op!=Op.AltUse&&op!=Op.Brake)return false;
+        if(p.task>=0||Carrying(id)||Dragged(id)||RecoveryNear(p))return false;
+        var at=FixtureAt(p);
+        if(at==Fixture.None)return false;
+        if(p.reload>0||p.cool>.03f||p.cycling)return true;
+        int s=District.Site(p.p);
+        if(at==Fixture.Drawer){
+            if(op!=Op.Use||drawerDelay[s]>0)return true;
+            if(!DrawerOpen(s)){
+                drawers|=(byte)(1<<s);instructions|=(byte)(1<<s);drawerDelay[s]=.62f;
+                PlayHands(p,Gesture.Pull);
+                News(District.Names[s]+"   /   "+Tips[s],"latch");
+            }else if(!DrawerLooted(s)){
+                if(p.cargo>=p.Capacity){Tell(id,"Освободите одно место");return true;}
+                emptiedDrawers|=(byte)(1<<s);
+                p.oddments++;p.cargo++;p.haul+=DrawerPrice(s);meds++;
+                PlayHands(p,Gesture.Search);
+                Tell(id,"Бинт в аптечку    /    Припасы   +"+DrawerPrice(s)+" кр.","loot");
+            }else Tell(id,Tips[s],"cloth");
+            return true;
+        }
+        if(s==0)UseMill(id,p,at,op);
+        return true;
+    }
+    void AwardSite(int site){
+        if(stations[site]==2)return;
+        stations[site]=2;
+        cash+=200;
+        News(District.Names[site]+"   +200 кр.   /   "+Benefits[site],"horn");
+    }
+    void WorksTick(float dt){
+        if(state!=Result.Live){mill.power=false;return;}
+        for(int i=0;i<drawerDelay.Length;i++)drawerDelay[i]=Mathf.Max(0,drawerDelay[i]-dt);
+        MillTick(dt);
+    }
+    void ClearWorks(){
+        drawers=emptiedDrawers=0;Array.Clear(drawerDelay,0,drawerDelay.Length);
+        mill=new Mill();
+    }
+    void WriteWorks(BinaryWriter w){
+        w.Write(instructions);w.Write(drawers);w.Write(emptiedDrawers);
+        mill.WriteTo(w);
+    }
+    void ReadWorks(BinaryReader r){
+        instructions=r.ReadByte();drawers=r.ReadByte();emptiedDrawers=r.ReadByte();
+        if((emptiedDrawers&~drawers)!=0||drawers>63||instructions>63)throw new InvalidDataException("Содержимое тумбы");
+        mill.ReadFrom(r);
+    }
+}

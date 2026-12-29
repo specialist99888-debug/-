@@ -36,7 +36,7 @@ public sealed partial class Contract
     }
     public int Extra(int site,Crew p){
         if(site<0||stations[site]!=2)return -1;
-        if(site==0)return sawReady?8:0;
+        if(site==0)return mill.power||mill.load>0?-1:sawReady?8:0;
         if(Perk(site))return -1;
         if(site==1&&courier>=0)return courier==System.Array.IndexOf(crew,p)?7:-1;
         if(site==5&&(wheels&1)!=0)return 6;
@@ -106,6 +106,7 @@ public sealed partial class Contract
         return "";
     }
     void FieldTick(float dt){
+        WorksTick(dt);
         if(courier>=0&&(crew[courier]==null||crew[courier].Dead||!crew[courier].Near(District.Sites[1],65)))courier=-1;
         surge=Mathf.Max(0,surge-dt);
         radioDelay=Mathf.Max(0,radioDelay-dt);

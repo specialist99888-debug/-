@@ -145,7 +145,7 @@ public sealed partial class Shift
         }
         if(quiet&&post>=0&&game.stations[post]<2&&game.NearbyJob(me)<0){
             var spot=game.ConsolePos(post);
-            if(me.Near(spot,24))TagAt(spot+up*2.45f,"ЩИТ   "+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
+            if(me.Near(spot,24))TagAt(spot+up*2.45f,(post==0?game.stations[0]==0?"РОЛИК  ":"ПУЛЬТ  ":"ЩИТ   ")+Mathf.RoundToInt(Contract.Flat(me.p-spot))+" м",Teal,124);
         }
         if(quiet){
             bool here=post>=0;
@@ -153,7 +153,7 @@ public sealed partial class Shift
             if(here||camp||depart||game.day==1&&game.time<32||game.restWindow>0){
                 RectFill(right,20,300,here||camp?97:67,Panel,7);
                 Label(right+15,22,270,31,here?District.Names[post]:(depart?"Трюм   "+game.boardValue:"Собрано   "+game.Packed)+" / "+game.target,18,Snow);
-                Label(right+15,51,270,30,here?game.stations[post]==2?"Линия запущена":Contract.Jobs[post,game.stations[post]]:
+                Label(right+15,51,270,30,here?SiteTitle(post):
                     depart?"Навес  "+game.GroundValue+"    Несут  "+game.MovingValue:"Смена "+game.day+" из 3      Касса "+game.cash+" кр.",16,Gold);
                 if(camp&&!here)Label(right+15,80,270,28,depart?"На борту   "+game.Aboard+" / "+game.Alive+"     TAB   Вылет":game.restWindow>0?"Сумерки   "+game.RestVotes+"/"+game.Alive+"     TAB  Рейс 17":game.day==1&&game.time<22&&me.cargo==0&&game.paid==0?
                     "Первая смола    /    за северными воротами":"B   Верстак       TAB   Планшет",16,Dim);
@@ -161,7 +161,7 @@ public sealed partial class Shift
                     int jobId=game.Extra(post,me);
                     string jobText=jobId>=0?(jobId==0&&game.sawTime>0?"Пила   "+Clock(game.sawTime):Contract.MachineNames[jobId]):
                         game.stations[post]==2?Contract.Rewards[post]:"Линия   "+game.stations[post]+" / 2";
-                    Label(right+15,80,270,28,jobText,16,Teal);
+                    Label(right+15,80,270,28,SiteDetail(post,jobText),16,Teal);
                     if(jobId>=0&&!me.Near(Contract.Machine(jobId),2.8f)&&me.Near(Contract.Machine(jobId),22))
                         TagAt(Contract.Machine(jobId)+up*2.15f,"+   "+Mathf.RoundToInt(Contract.Flat(me.p-Contract.Machine(jobId)))+" м",Gold,85);
                 }
@@ -214,6 +214,7 @@ public sealed partial class Shift
             hint="Рюкзак   /   "+bag.owner+"     "+bag.Value+" кр.";
             extra="Удерживайте E    /    Взять "+take+" из "+bag.Count+"    /    "+Clock(bag.seconds);
         }
+        else if(FixtureHint(ref hint,ref extra)){}
         else if(game.NearCache(me))hint="E     Забрать груз из тайника";
         else if(game.PanelAt(me)==Contract.PanelKind.Pressure)hint="E     Подключиться к капсуле";
         else if(game.OnDeck(me)){hint="E     Мира   /   Проверить ведомость";extra="На борту "+game.Aboard+" / "+game.Alive;}

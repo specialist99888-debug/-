@@ -20,7 +20,7 @@ public struct ResinSpeech : IBroadcast { public byte[] message; }
 // The connection is kept outside the game until FishNet authentication succeeds.
 public sealed class FishGate : Authenticator
 {
-    const byte Revision=9;
+    const byte Revision=10;
     internal uint ticket;
     internal Guid traveller;
     internal RoomEnvelope room;

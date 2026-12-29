@@ -67,6 +67,10 @@ public static class FieldSession
         for(int i=0;i<6;i++)for(int j=0;j<2;j++){
             c.InitHorrors();
             Place(District.Sites[i]+Outposts.Approach(i,j));
+            if(Contract.HasWorkshop(i)){
+                SitePath.Run(c,i,j,(op,n)=>c.InputFor(0,0,0,0,0,false,n,op),Tick,.04f);
+                continue;
+            }
             c.InputFor(0,0,0,0,0,false,Math.Max(0,Contract.JobTool(i,j)),Contract.ActionId.Use,true);
             Tick(90);
             if(c.stations[i]!=j+1)throw new Exception("Station "+i+" / "+j);

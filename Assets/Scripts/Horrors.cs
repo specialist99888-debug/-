@@ -79,6 +79,7 @@ public sealed partial class Contract
 
     Species SpeciesFor(Crew p,Horror h)
     {
+        if(p.Near(Machine(0),41)&&(!night||mill.power))return Species.Rattle;
         if(Bog(p.p))return Species.Drowned;
         for(int s=0;s<District.Sites.Length;s++){
             if(!p.Near(District.Sites[s],82))continue;
@@ -98,6 +99,9 @@ public sealed partial class Contract
     void TryEncounter(int id,Horror h,Crew p,bool machinery=false)
     {
         h.left=2;
+        // A quiet hand feed should not start a fight just because someone
+        // stayed in the shed. Existing pursuers and night hunts keep going.
+        if(!night&&!machinery&&p.Near(Machine(0),41)&&(!mill.power||!mill.clicked)&&p.cool<=.05f&&!p.sprint)return;
         if(Flat(p.p)<29 || (hunting&&p.Near(bear,28)))return;
         int nearby=0;
         for(int i=0;i<Limit;i++){
@@ -176,7 +180,8 @@ public sealed partial class Contract
         h.revenge=0;h.Set(Hunt.Recover,2.95f);
     }
 
-    static bool Noisy(Crew p)=>p.speed>.8f||p.cool>.05f||p.reload>0||p.task>=0;
+    bool Noisy(Crew p)=>p.speed>.8f||p.cool>.05f||p.reload>0||p.task>=0||
+        mill.power&&p.Near(Machine(0),6.4f);
 
     // A teammate can draw attention away by sprinting or lighting a lamp.
     // Once the wind-up starts, the strike stays committed to its bearing.

@@ -157,6 +157,15 @@ public static class SiteTests
         void Station(int phase){
             Walk(anchor+Outposts.Approach(site,phase));
             Check(game.NearbyJob(worker)==site,"wrong panel");
+            if(Contract.HasWorkshop(site)){
+                int before=game.cash;
+                SitePath.Run(game,site,phase,(op,n)=>game.InputFor(0,0,0,0,0,false,n,op),count=>{
+                    for(int i=0;i<count;i++)game.Step(.05f);
+                });
+                Check(game.cash==before+200*phase&&game.NearbyJob(worker)<0,"one workshop bonus");
+                Outposts.UpdateStation(site,phase+1);
+                return;
+            }
             int tool=Contract.JobTool(site,phase);
             int work=game.hits.Length+2*site+phase;
             if(tool>=0){

@@ -542,6 +542,11 @@ public static class ContractTests
                 Place(District.Sites[site]+Outposts.Approach(site,step));
                 int tool=step==1?0:site==4?7:5;
                 Check(game.NearbyJob(player)==site,"active panel "+site+"/"+step);
+                if(Contract.HasWorkshop(site)){
+                    SitePath.Run(game,site,step,(op,n)=>Input(n,op),Tick);
+                    Check(player.task<0&&game.cash==cash+200*step&&game.Completed==completed+step,"one workshop reward");
+                    continue;
+                }
                 if(step==0){
                     Input(0,Op.Use,true);
                     Check(player.task<0,"wrong job equipment "+site);

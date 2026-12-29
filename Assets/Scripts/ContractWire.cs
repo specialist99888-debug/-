@@ -40,7 +40,7 @@ public sealed partial class Contract
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.Region4)return;
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.Brake)return;
         bool held=r.ReadBoolean(),aim=r.ReadBoolean();
         var p=crew[id];
         if(data.Length==MovementWire.Bytes){
@@ -78,7 +78,7 @@ public sealed partial class Contract
             w.Write(bits);
         }
         w.Write(ward);w.Write(wound);w.Write(withdraw);w.Write(stalk);w.Write(stations);w.Write(looted);WriteHorrors(w);WriteRun(w);WriteFreight(w);WriteLedger(w);WriteFlight(w);WriteMarks(w);WriteStars(w);
-        WriteSignals(w);WritePacks(w);
+        WriteSignals(w);WritePacks(w);WriteWorks(w);
         foreach(var p in crew){
             w.Write(p!=null);if(p==null)continue;
             w.Write(p.name); Write(w,p.p);w.Write(p.yaw);w.Write(p.pitch);w.Write(p.speed);w.Write(p.hp);w.Write(p.stamina);
@@ -106,7 +106,7 @@ public sealed partial class Contract
         ward=r.ReadSingle();wound=r.ReadSingle();withdraw=r.ReadSingle();stalk=r.ReadSingle();
         for(int s=0;s<stations.Length;s++){stations[s]=r.ReadByte();if(stations[s]>2)throw new InvalidDataException();}
         looted=r.ReadUInt16();ReadHorrors(r);ReadRun(r);ReadFreight(r);ReadLedger(r);ReadFlight(r);ReadMarks(r);ReadStars(r);
-        ReadSignals(r);ReadPacks(r);
+        ReadSignals(r);ReadPacks(r);ReadWorks(r);
         for(int i=0;i<Limit;i++){
             if(!r.ReadBoolean()){crew[i]=null;continue;}
             var p=crew[i]??=new Crew();

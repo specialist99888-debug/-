@@ -211,7 +211,7 @@ public sealed partial class Contract
     static readonly int[] flightCalls={150,90,60,30,10};
     void NextContract(){
         previousKills+=kills;
-        kills=paid=serviceBonus=passengers=stranded=receipts=0;ResetCargo();
+        kills=paid=serviceBonus=passengers=stranded=receipts=0;ResetCargo();ClearWorks();
         ClearRest();
         ClearAbsentees();Array.Clear(lost,0,lost.Length);lockers=null;
         cycle++;day=1;state=Result.Live;time=0;peak=0;

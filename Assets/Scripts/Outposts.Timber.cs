@@ -86,8 +86,6 @@ public static partial class Outposts
         Crate(s,g,-3.3f,0,-12.1f,1.6f,12);
         Crate(s,g,-2.4f,0,-10.7f,.95f,-6);
         Crate(s,g,13.8f,0,-2.2f,1.21f,-8);
-        Cable(g,P(-13.44f,5.2f,-1.53f),P(-6.05f,2.42f,-8.65f),1.2f);
-        Column(g,P(-6.05f,0,-8.65f),2.52f,.078f,Coal);
         Cable(g,P(-1.88f,5.2f,-1.53f),P(4.6f,8.6f,5),.9f);
         B(lit,-7.65f,4.753f,-1.58f,8.15f,.082f,.146f,Amber);
         // A lane below the saw and stairs to a view over the yard.

@@ -72,7 +72,7 @@ public sealed partial class Shift
             for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
         }else{
             int flightShot=(int)F(18);
-            if(!running||flightShot!=0||game.Airborne||game.state!=Contract.Result.Live)StartContract(0);
+            if(!running||flightShot!=0||F(20)>0||game.Airborne||game.state!=Contract.Result.Live)StartContract(0);
             me.shellGun=me.longGun=true;me.mag=5;me.tube=6;me.ammo=12;me.rounds=15;
             var body=bodies[0];
             var point=District.Ground(new V(F(1),0,F(2)))+up*F(9,.04f);
@@ -99,6 +99,15 @@ public sealed partial class Shift
             game.map.PhysicsNear(game.crew);Physics.SyncTransforms();
             yaw=me.yaw=F(3)-pan*17;pitch=me.pitch=F(4);
             me.tool=(int)F(5);game.time=F(6);me.beam=F(7)>0;
+            int works=(int)F(20);
+            if(works>0){
+                game.stations[0]=(byte)(works>1?2:0);
+                game.mill.pin=works==1?0:game.PinGoal;game.mill.gear=2;
+                game.mill.load=works==2?.44f:0;game.mill.detent=works==2?1:0;
+                game.mill.power=works==2;game.mill.rpm=works==2?.87f:0;game.mill.heat=works==2?.67f:0;
+                game.drawers=works>1?(byte)1:(byte)0;
+                for(int j=0;j<(works==2?1:works==3?3:0);j++)game.PlaceFind(Contract.Outfeed(j),Contract.PackageKind.Timber,game.MillPay(j));
+            }
             game.bossHP=game.bossMax=4800;
             var ahead=Quaternion.Euler(0,yaw,0)*V.forward;
             game.bear=District.Ground(point+ahead*F(10,18));game.face=-ahead;

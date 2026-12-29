@@ -6,7 +6,7 @@ using Q = UnityEngine.Quaternion;
 public static partial class Outposts
 {
     static readonly V[,] panels = {
-        {new(-6,0,-9), new(2,0,1)},
+        {new(-11.82f,0,.61f), new(-8.06f,0,.58f)},
         {new(3.683f,.27f,-11), new(17.428f,.27f,5)},
         {new(-3,0,-9), new(6,0,17)},
         {new(-9,0,-5), new(4,0,8)},
@@ -50,6 +50,8 @@ public static partial class Outposts
         public readonly Transform[] lights=new Transform[2], switches=new Transform[2];
         public Transform powered, motion, firstCircuit, trace;
         public int active=-1;
+        public Cabinet cabinet;
+        public SawAssembly saw;
         public Site(Transform parent){root=parent;}
         public void Block(V p,V size){
             var box=root.gameObject.AddComponent<BoxCollider>();box.center=p;box.size=size;
@@ -74,7 +76,8 @@ public static partial class Outposts
             case 4:Laboratory(s,g,lit);break;
             case 5:Dam(s,g,lit);break;
         }
-        for(int i=0;i<2;i++)Console(s,g,panels[id,i],i);
+        if(Contract.HasWorkshop(id))Workshop(s,g,id);
+        else for(int i=0;i<2;i++)Console(s,g,panels[id,i],i);
         g.Make(site,"Корпус");
         s.powered=lit.Make(site,"Линия под напряжением");
         UpdateStation(id,0);
@@ -84,6 +87,7 @@ public static partial class Outposts
         var s=sites[id];if(s==null||!s.root)return;
         if(s.active!=completed){
             for(int i=0;i<2;i++){
+                if(!s.lights[i])continue;
                 s.lights[i].gameObject.SetActive(completed>i);
                 s.switches[i].localRotation=Rx(completed>i?151:18);
             }
@@ -92,11 +96,11 @@ public static partial class Outposts
             if(s.trace)s.trace.gameObject.SetActive(completed>=2);
             s.active=completed;
         }
-        if(completed<2)s.switches[completed].localRotation=Rx(18+133*progress);
+        if(completed<2&&s.switches[completed])s.switches[completed].localRotation=Rx(18+133*progress);
         if(!s.motion||!s.root.gameObject.activeInHierarchy)return;
         float t=Application.isPlaying?Time.time:0;
         switch(id){
-            case 0:s.motion.localRotation=Rz(completed==2?t*314:0);break;
+            case 0:break; // blade speed follows the motor, including its rundown
             case 1:s.motion.localPosition=Berth+Y*(Mathf.Sin(t*1.6f)*.022f);
                 s.motion.localRotation=Ry(-23)*Rz(Mathf.Sin(t*1.26f)*1.17f);break;
             case 2:s.motion.localPosition=P(2.24f,.13f+(completed==2?2.45f:0),20);break;

@@ -10,7 +10,7 @@ public sealed partial class Contract
     public bool CanBoard=>target>0&&boardValue>=target;
     public bool ReadNote(int i)=>((looted|archiveNotes)&(1<<i))!=0;
     public static readonly string[,] Jobs={
-        {"Сменить предохранитель","Запустить дисковую пилу"},
+        {"Снять блокировку ролика","Выбрать подачу в цехе 2"},
         {"Подключить батарею","Включить фонари причала"},
         {"Подать питание на лебёдку","Поднять вагонетку"},
         {"Настроить приёмник","Передать сигнал"},
@@ -25,6 +25,7 @@ public sealed partial class Contract
         int site=District.Site(p.p);
         if(site<0||stations[site]>=2)return -1;
         V panel=ConsolePos(site),d=panel-p.p;
+        if(HasWorkshop(site))return Front(p,panel)?site:-1;
         if(d.sqrMagnitude>3.1f*3.1f||Mathf.Abs(d.y)>=1.9f||d.z<.24f||!Facing(p,panel))return -1;
         V lever=panel+new V(.28f,1.3f,-.557f);
         return Touch(p,lever)?site:-1;

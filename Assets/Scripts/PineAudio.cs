@@ -418,9 +418,11 @@ public sealed class PineAudio : IDisposable
         Fade(day,.121f*(1-night)*bed*(1-.64f*wetness),dt,.16f);
         Fade(nightForest,.094f*night*bed*(1-.54f*wetness),dt,.16f);
         Fade(rain,.14f*wetness*bed,dt,.13f);
-        bool cutting=world!=null && world.sawTime>0;
+        bool motor=world!=null&&world.mill.power;
+        bool cutting=world!=null&&(world.sawTime>0||motor&&world.mill.gear==world.MillTarget);
+        if(!Silent&&blade)blade.pitch=motor?.78f+world.mill.gear*.12f:1;
         Machine(engine,powered ? .179f : 0,dt);
-        Machine(blade,cutting ? .35f : world!=null && world.stations[0]==2 ? .27f : 0,dt);
+        Machine(blade,cutting?.35f:motor?.26f:0,dt);
         Machine(rip,cutting ? .62f : 0,dt);
         Machine(falls,.21f,dt);
         Machine(creek,.157f,dt);

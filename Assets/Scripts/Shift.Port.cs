@@ -7,6 +7,7 @@ public sealed partial class Shift
 {
     const string LogKey="PineLog02";
     int savedRoutes,pilotGreeted;
+    byte savedTips;
     ushort savedNotes;
     Contract.FlightPhase seenPhase;
     Transform holdDoor,shipRamp,portArt;
@@ -24,7 +25,7 @@ public sealed partial class Shift
     void ReadRouteBook(){
         int data=PlayerPrefs.GetInt(LogKey,0);
         savedRoutes=Mathf.Clamp((data>>16)&7,0,Contract.Regions.Length-1);
-        savedNotes=(ushort)data;
+        savedNotes=(ushort)data;savedTips=(byte)((data>>19)&63);
     }
     void EnterPhase(){
         seenPhase=game.flight;travel.Clear();trigger.Clear();
@@ -45,9 +46,11 @@ public sealed partial class Shift
         if(Application.isBatchMode||game.gathering)return;
         ushort unlocked=(ushort)(savedNotes|game.archiveNotes|game.looted);
         int routes=Mathf.Max(savedRoutes,game.clearances);
-        if(unlocked==savedNotes&&routes==savedRoutes)return;
+        byte tips=(byte)(savedTips|game.instructions);
+        if(unlocked==savedNotes&&routes==savedRoutes&&tips==savedTips)return;
+        savedTips=tips;
         savedRoutes=routes;savedNotes=unlocked;
-        PlayerPrefs.SetInt(LogKey,unlocked|(routes<<16));PlayerPrefs.Save();
+        PlayerPrefs.SetInt(LogKey,unlocked|(routes<<16)|(tips<<19));PlayerPrefs.Save();
     }
     void ShowBales(bool title,float t,float dt){
         if(!title){
