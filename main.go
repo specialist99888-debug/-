@@ -86,6 +86,7 @@ type edge struct {
 	location string
 	local    bool
 	count    atomic.Int32
+	recent   map[string]checkpoint
 }
 type limits struct {
 	period              time.Time
@@ -347,6 +348,7 @@ func (p *peer) manage(req joinRequest) {
 		if a.ready && !a.done {
 			a.post(7, p.slot, nil)
 		} else {
+			p.remove()
 			p.reply(map[string]any{"op": "bye"})
 		}
 	case "save":
@@ -405,6 +407,34 @@ func (a *party) shutdown() {
 	}
 }
 
+// A returning player may own an older copy if the rest of the crew
+// played on. Prefer the latest sealed copy while this instance is alive.
+// Every client also has its own durable copy for restarts and spin-downs.
+type checkpoint struct {
+	stamp    time.Time
+	sealed   []byte
+	finished bool
+}
+
+func (a *party) remember(data []byte, finished bool) {
+	h := a.h
+	if h.recent == nil {
+		h.recent = make(map[string]checkpoint)
+	}
+	if _, ok := h.recent[a.id]; !ok && len(h.recent) >= 128 {
+		var key string
+		var oldest time.Time
+		for k, r := range h.recent {
+			if key == "" || r.stamp.Before(oldest) {
+				key = k
+				oldest = r.stamp
+			}
+		}
+		delete(h.recent, key)
+	}
+	h.recent[a.id] = checkpoint{stamp: time.Now(), sealed: data, finished: finished}
+}
+
 type archive struct {
 	ID, Code string
 	Open     bool
@@ -452,6 +482,16 @@ func (p *peer) join(req joinRequest) {
 		if save, ok = h.unseal(req); !ok {
 			p.problem("save")
 			return
+		}
+		if latest, exists := h.recent[save.ID]; exists {
+			if latest.finished {
+				p.problem("finished")
+				return
+			}
+			newer, valid := h.unseal(joinRequest{Pass: req.Pass, Save: base64.StdEncoding.EncodeToString(latest.sealed)})
+			if valid {
+				save = newer
+			}
 		}
 		for _, row := range h.rooms {
 			if row.id == save.ID {
@@ -516,9 +556,18 @@ func (p *peer) join(req joinRequest) {
 	seat := -1
 	for i, v := range a.visitors {
 		if v == req.Pass {
-			if a.players[i] != nil {
-				p.problem("duplicate")
-				return
+			if previous := a.players[i]; previous != nil {
+				if req.Op != "resume" || previous.leaving {
+					p.problem("duplicate")
+					return
+				}
+				// The returning owner authenticated with both the ticket and
+				// a server capsule. Retire a half-open connection immediately.
+				previous.party = nil
+				previous.cancel()
+				a.post(3, i, nil)
+				a.players[i] = nil
+				a.latency[i] = 0
 			}
 			seat = i
 			break
@@ -568,6 +617,11 @@ func (h *edge) monitor(ctx context.Context) {
 			return
 		case now := <-tick.C:
 			h.Lock()
+			for id, snap := range h.recent {
+				if now.Sub(snap.stamp) > 12*time.Hour {
+					delete(h.recent, id)
+				}
+			}
 			for ip, l := range h.buckets {
 				if now.Sub(l.period) > time.Minute {
 					delete(h.buckets, ip)
@@ -613,7 +667,7 @@ func main() {
 	handlers.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":2}", revision, int(time.Since(launched).Seconds()), h.count.Load())
+		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":3}", revision, int(time.Since(launched).Seconds()), h.count.Load())
 	})
 	handlers.HandleFunc("GET /play", func(w http.ResponseWriter, r *http.Request) {
 		(&peer{h: h, slot: -1, out: make(chan packet, 96), pulse: make(chan struct{}, 1)}).serve(w, r)

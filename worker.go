@@ -177,7 +177,9 @@ func (a *party) incoming(kind, mask byte, data []byte) {
 		}
 		// A capsule is only ever sent to players in the session that produced it.
 		message = append([]byte{5}, data[:10]...)
-		message = append(message, a.seal(data[10:])...)
+		capsule := a.seal(data[10:])
+		a.remember(capsule, false)
+		message = append(message, capsule...)
 	case 6:
 		if len(data) != 12 {
 			return
@@ -195,6 +197,7 @@ func (a *party) incoming(kind, mask byte, data []byte) {
 		return
 	case 7:
 		a.done = true
+		a.remember(nil, true)
 		message = []byte{7}
 	case 8:
 		for _, q := range a.players {
@@ -207,6 +210,9 @@ func (a *party) incoming(kind, mask byte, data []byte) {
 	case 9:
 		for i, q := range a.players {
 			if q != nil && q.leaving && mask&(1<<i) != 0 {
+				// The last save is already queued. Release this seat before
+				// the ack, even if a reverse proxy holds the old socket open.
+				q.remove()
 				q.reply(map[string]any{"op": "bye"})
 			}
 		}
