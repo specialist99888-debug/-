@@ -122,18 +122,18 @@ type card struct {
 	Count, Day, Tier, Phase, Time, Weather, Map int
 }
 type party struct {
-	h                                     *edge
-	code, id                              string
-	open, ready, running, done, closed    bool
-	leader                                int
-	players                               [seats]*peer
-	visitors                              [seats]string
-	created, empty, changed, lastResponse time.Time
-	send                                  chan []byte
-	stop                                  context.CancelFunc
-	view                                  card
-	tick                                  uint32
-	latency                               [seats]uint16
+	h                                                    *edge
+	code, id                                             string
+	open, ready, running, done, closed                   bool
+	leader                                               int
+	players                                              [seats]*peer
+	visitors                                             [seats]string
+	created, empty, changed, lastResponse, launchRequest time.Time
+	send                                                 chan []byte
+	stop                                                 context.CancelFunc
+	view                                                 card
+	tick                                                 uint32
+	latency                                              [seats]uint16
 }
 
 func (p *party) size() int {
@@ -176,7 +176,7 @@ func (p *peer) listing() {
 	list := make([]card, 0, len(p.h.rooms))
 	for _, r := range p.h.rooms {
 		// Closed parties never enter the response, even when full or starting up.
-		if !r.open || r.done || !r.ready || r.leader < 0 || r.players[r.leader] == nil {
+		if !r.open || r.done || !r.ready || r.leader < 0 || r.players[r.leader] == nil || r.players[r.leader].leaving {
 			continue
 		}
 		v := r.view
@@ -338,6 +338,7 @@ func (p *peer) manage(req joinRequest) {
 	case "start":
 		if p.slot == a.leader && !a.running && a.ready && !a.done {
 			a.running = true
+			a.launchRequest = time.Now()
 			a.post(6, p.slot, nil)
 			a.roster()
 		}
@@ -612,7 +613,7 @@ func main() {
 	handlers.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d}", revision, int(time.Since(launched).Seconds()), h.count.Load())
+		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":2}", revision, int(time.Since(launched).Seconds()), h.count.Load())
 	})
 	handlers.HandleFunc("GET /play", func(w http.ResponseWriter, r *http.Request) {
 		(&peer{h: h, slot: -1, out: make(chan packet, 96), pulse: make(chan struct{}, 1)}).serve(w, r)

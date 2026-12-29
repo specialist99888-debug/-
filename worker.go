@@ -58,7 +58,7 @@ func (a *party) worker(ctx context.Context) {
 	cmd.Dir = filepath.Dir(h.binary)
 	// Never forward deployment credentials or the archive encryption key to workers.
 	cmd.Env = []string{"PINE_PIPE=" + port, "PINE_TOKEN=" + token}
-	for _, name := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "LANG", "LD_LIBRARY_PATH", "XDG_RUNTIME_DIR"} {
+	for _, name := range []string{"PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "USERPROFILE", "USER", "LOGNAME", "HOME", "APPDATA", "LOCALAPPDATA", "LANG", "LD_LIBRARY_PATH", "XDG_RUNTIME_DIR"} {
 		if val := os.Getenv(name); val != "" {
 			cmd.Env = append(cmd.Env, name+"="+val)
 		}
@@ -69,23 +69,42 @@ func (a *party) worker(ctx context.Context) {
 		log.Printf("unable to start world: %v", e)
 		return
 	}
-	go func() { _ = cmd.Wait(); stop() }()
+	go func() {
+		err := cmd.Wait()
+		if run.Err() == nil {
+			if err != nil {
+				log.Printf("simulation exited after %s: %v", time.Since(start), err)
+			} else {
+				log.Printf("simulation closed before shutdown after %s", time.Since(start))
+			}
+		}
+		stop()
+	}()
 	go func() { <-run.Done(); listener.Close() }()
 	tcp := listener.(*net.TCPListener)
 	tcp.SetDeadline(time.Now().Add(60 * time.Second))
-	c, e := tcp.AcceptTCP()
-	if e != nil {
-		return
+	// A platform readiness probe must not be mistaken for the child process.
+	var c *net.TCPConn
+	for {
+		c, e = tcp.AcceptTCP()
+		if e != nil {
+			if run.Err() == nil {
+				log.Printf("simulation startup timeout: %v", e)
+			}
+			return
+		}
+		c.SetReadDeadline(time.Now().Add(2 * time.Second))
+		buf := make([]byte, len(token))
+		if _, e := io.ReadFull(c, buf); e == nil && subtle.ConstantTimeCompare(buf, []byte(token)) == 1 {
+			break
+		}
+		c.Close()
 	}
 	defer c.Close()
 	listener.Close()
 	c.SetNoDelay(true)
 	go func() { <-run.Done(); c.Close() }()
-	c.SetReadDeadline(time.Now().Add(6 * time.Second))
-	buf := make([]byte, len(token))
-	if _, e := io.ReadFull(c, buf); e != nil || subtle.ConstantTimeCompare(buf, []byte(token)) != 1 {
-		return
-	}
+	log.Printf("simulation connected in %dms", time.Since(start).Milliseconds())
 	go func() {
 		defer stop()
 		for {
@@ -104,6 +123,9 @@ func (a *party) worker(ctx context.Context) {
 	for {
 		c.SetReadDeadline(time.Now().Add(65 * time.Second))
 		if _, e := io.ReadFull(c, hdr[:]); e != nil {
+			if run.Err() == nil {
+				log.Printf("simulation link closed: %v", e)
+			}
 			return
 		}
 		n := int(le.Uint16(hdr[:]))
@@ -164,6 +186,10 @@ func (a *party) incoming(kind, mask byte, data []byte) {
 		a.view.Tier = int(le.Uint32(data[1:]))
 		a.view.Time = int(le.Uint32(data[5:]))
 		a.view.Phase = int(data[9])
+		if a.running && a.view.Phase == 0 && time.Since(a.launchRequest) > time.Second {
+			a.running = false
+			a.roster()
+		}
 		a.view.Map = int(data[10])
 		a.view.Weather = int(data[11])
 		return
