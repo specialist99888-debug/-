@@ -17,6 +17,7 @@ param(
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/$Build/PinePanicProbe.exe").Path
+& "$PSScriptRoot/CheckSilentBuild.ps1" -GamePath $exe | Out-Null
 $out=(New-Item -ItemType Directory -Path "$root/Logs/Bench-$Quality-$Width-$((Get-Date).ToString('HHmmssfff'))").FullName
 $lines=@(Get-Content -LiteralPath $Route |Where-Object {$_ -match '^[A-Za-z0-9_-]+ '})
 if(!$lines.Count){throw 'Empty benchmark route'}

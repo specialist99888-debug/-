@@ -6,7 +6,8 @@ public sealed partial class Shift
 {
     readonly Transform[] gatesRig=new Transform[4],rubble=new Transform[4],snare=new Transform[4];
     readonly Transform[,] layers=new Transform[4,3];
-    readonly Transform[] evidence=new Transform[Trails.Points.Length],shedDoors=new Transform[6],vault=new Transform[6];
+    readonly ChestArt[] evidence=new ChestArt[Trails.Points.Length],vault=new ChestArt[6];
+    readonly Transform[] shedDoors=new Transform[6];
     readonly Transform[] projects=new Transform[8];
     Transform brokenMotor,bank,arc,logFeed,cutBoards;
     const string darkMetal="282532",paint="d28226",copper="b66136",wood="825338",tin="71646a",bulb="!ffbd4d";
@@ -164,7 +165,7 @@ public sealed partial class Shift
         if(!title&&game.broken)brokenMotor.localScale=Pt(1,.87f+.22f*Mathf.Sin(Time.time*26),1);
         Active(arc,!title&&game.rig);Active(bank,!title&&(game.cell||game.backup>0));
         for(int i=0;i<6;i++){
-            Active(shedDoors[i],title||!game.Unlocked(i));Active(vault[i],title||!game.Emptied(i));
+            Active(shedDoors[i],title||!game.Unlocked(i));vault[i].Show(!title&&game.SafeOpen(i),!title&&game.Emptied(i),dt);
         }
         float cycle=title?0:game.MillCycle;
         // Crop the log behind the blade as the cut boards move onto the outrun.
@@ -191,6 +192,6 @@ public sealed partial class Shift
                 phase=Mathf.Max(phase,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.17f,.82f,p.progress/game.Duration(p.task))));
             projects[j].localRotation=Q.Euler(0,0,phase*186);
         }
-        for(int i=0;i<evidence.Length;i++)Active(evidence[i],title||!game.Searched(i));
+        for(int i=0;i<evidence.Length;i++)evidence[i].Show(!title&&game.WreckOpen(i),!title&&game.Searched(i),dt);
     }
 }

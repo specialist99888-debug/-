@@ -12,7 +12,8 @@ public sealed partial class Contract
         Pay100, Pay500, Reserve, Recycle, Stock, GateN,GateE,GateS,GateW, SnareN,SnareE,SnareS,SnareW,
         GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell, ReturnCell, DropCase, BreakSeal, CallCrew, Claim, Insure, Evacuate, Renew,
         Padding, FlareGun, Flares, Baton, Coils, PowerBank, MinerLight, Receiver, Transponder, Trapper, Plate, Bit, Sterile, Converter, SignalKit, Warranty,
-        UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp, Launch, Region0, Region1, Region2, Region3, Region4, AltUse, Brake }
+        UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp, Launch, Region0, Region1, Region2, Region3, Region4, AltUse, Brake,
+        TakeFM, PowerFM, VolumeFM, SeekFM, UpFM, DownFM, OfferFM, PlaceFM, ThrowFM }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
     public static readonly string[] Items={"","","","","","","","","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
@@ -61,6 +62,7 @@ public sealed partial class Contract
         public int Capacity=>frame?16:pack?12:7;
         public bool Lamp=>hp>0 && (beam||tool==1)&&charge>0;
         public bool Dead=>hp<=0;
+        public bool Dressing=>!Dead&&action==Gesture.Wrap&&actionTime>0;
         public bool Near(V x,float radius=3.1f)=>Flat(p-x)<radius;
     }
     public Crew[] crew=new Crew[Limit];
@@ -105,6 +107,7 @@ public sealed partial class Contract
         var body=bodies[i]; body.enabled=false;body.transform.position=crew[i].p;body.enabled=true;
     }
     public void Remove(int i){
+        ReleaseSet(i,false);
         pit.riders&=~(1<<i);ReleaseBale(i,false);sellUntil[i]=0;CancelRescue(FirstAid+i);
         ballot[i]=Vote.None;readyForNight&=~(1<<i);ruckus[i]=0;DropCase(i,false);
         if(crew[i]!=null)ClearPanel(crew[i],true);
@@ -137,9 +140,15 @@ public sealed partial class Contract
             if(Planning&&op>=ActionId.MinerLight&&op<=ActionId.Warranty&&AtCounter(p))Outfitter(id,op);
             return;
         }
+        if(p.Dressing){
+            // A flash is an emergency interruption. An unused dressing stays in the kit.
+            if(op==ActionId.Flash&&!OnDeck(p))UseFlash(id,p);
+            return;
+        }
         if(p.panel!=PanelKind.None){PanelAction(id,p,op);return;}
         if(Knocked(id)&&op!=ActionId.Flash||Dimmed(id)&&op==ActionId.Lamp)return;
         if(Riding(id)&&op!=ActionId.Lamp&&op!=ActionId.CallCrew)return;
+        if((Tunes(id)||op>=ActionId.TakeFM)&&SetControl(id,p,op))return;
         if((op==ActionId.Use||op==ActionId.AltUse)&&HeldBale(id)!=null&&FixtureAt(p)==Fixture.Lift){
             UsePit(id,p,Fixture.Lift,op);return;
         }
@@ -257,6 +266,7 @@ public sealed partial class Contract
         UpdateAbsentees(dt);TickPacks(dt);
         news-=dt;freightClock+=dt;
         if(Airborne){FlightStep(dt);return;}
+        TickSet(dt);
         bool before=night;
         if(Stopover(dt))return;
         time+=dt;
@@ -282,7 +292,7 @@ public sealed partial class Contract
         int nearest=-1;float best=float.MaxValue;
         for(int i=0;i<Limit;i++){
             var p=crew[i]; if(p==null)continue;
-            p.actionTime=Mathf.Max(0,p.actionTime-dt);
+            AdvanceGesture(i,p,dt);
             p.cool-=dt;p.blind-=dt;p.panic-=dt;
             p.callDelay=Mathf.Max(0,p.callDelay-dt);
             p.signal=Mathf.Max(0,p.signal-dt);p.receiver=Mathf.Max(0,p.receiver-dt);

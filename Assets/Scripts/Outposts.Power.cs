@@ -30,8 +30,17 @@ public static partial class Outposts
                 float x=(3.998f+2.771f*j)*k;
                 B(g,x,3.31f,-14.368f,2.047f,1.74f,.416f,Steel);
                 B(g,x,3.31f,-14.595f,1.826f,1.462f,.068f,Coal);
-                B(j==1?lit:g,x,3.31f,-14.633f,1.695f,1.286f,.036f,j==3?"4d7a80":Mint);
-                B(g,x,3.31f,-14.698f,.111f,1.298f,.113f,Metal);
+                // Smoked safety glass, blinds and a narrow backlight. No entire
+                // pane of the facade is an HDR lamp, even with the lab powered.
+                var pane=j==1?lit:g;
+                B(g,x,3.31f,-14.632f,1.695f,1.286f,.036f,"294451");
+                B(pane,x,3.392f,-14.654f,1.676f,1.111f,.019f,j==3?"4d7a80":"!437e81");
+                B(pane,x,3.897f,-14.683f,1.519f,.063f,.038f,j==3?"5b8288":"!63bba7");
+                for(int l=0;l<3;l++)B(g,x,3.751f-.119f*l,-14.699f,1.69f,.038f,.072f,Metal);
+                B(g,x,3.31f,-14.713f,.086f,1.298f,.109f,Metal);
+                B(g,x,2.682f,-14.709f,1.839f,.118f,.276f,Steel);
+                B(g,x+.397f*k,3.039f,-14.687f,.28f,.381f,.03f,Coal);
+                B(g,x+.413f*k,3.274f,-14.692f,.067f,.168f,.043f,Coal);
             }
             B(g,2.294f*k,2.433f,-14.549f,.46f,4.892f,.649f,Coal);
             B(g,2.289f*k,2.96f,-14.89f,.173f,2.686f,.129f,Red);

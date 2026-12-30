@@ -66,7 +66,7 @@ public sealed partial class Contract
             if(p.tool!=5){Tell(id,"Нужен гаечный ключ   [6]");return;}
             m.lockout=.33f;
             if(op==Op.Use){
-                m.pin=(m.pin+1)%6;PlayHands(p,Gesture.Turn);
+                m.pin=(m.pin+1)%6;PlayHands(p,Gesture.Repair);
                 Tell(id,"",m.pin==PinGoal?"latch":"click");return;
             }
             if(m.pin!=PinGoal){Tell(id,"Совместите риску с зелёной меткой","snap");return;}

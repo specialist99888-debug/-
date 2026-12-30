@@ -49,7 +49,7 @@ public sealed class TriggerFeedback
     }
     public bool Pull(Contract game,int slot,uint sequence,float now){
         var p=game.crew[slot];
-        if(p==null||p.Dead||!game.live||game.gathering||game.Knocked(slot)||game.Dragged(slot)||
+        if(p==null||p.Dead||p.Dressing||!game.live||game.gathering||game.Knocked(slot)||game.Dragged(slot)||
             game.courier==slot||game.freight.Holds(slot)||p.task>=0||p.reload>0||
             p.tool!=2&&p.tool!=3||p.Loaded<=0||p.cool>0)return false;
         if(active&&now-began<(gun[written]==2?GunTiming.Pump:GunTiming.Bolt))return false;

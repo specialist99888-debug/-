@@ -15,6 +15,9 @@ public static class PilotTests {
         var pose=pilot.GetType().GetMethod("Pose");
         var root=(Transform)pilot.GetType().GetField("root",Hidden).GetValue(pilot);
         var bodies=(CharacterController[])typeof(Shift).GetField("bodies",Hidden).GetValue(shift);
+        // A previous guest was mid-purchase. The next arrival starts at the
+        // ledger even if the same renderer was active one frame ago.
+        for(int i=0;i<6;i++)pose.Invoke(pilot,new object[]{i*.09f,.09f,root.position+new V(1,1.6f,1.85f),true});
         shift.StartContract(0);var c=shift.game;var p=c.crew[0];
         c.day=3;c.time=Contract.Length-.01f;c.paid=c.target;
         c.stations[0]=c.stations[1]=c.stations[2]=2;
@@ -22,68 +25,65 @@ public static class PilotTests {
         render.Invoke(shift,new object[]{0f});Physics.SyncTransforms();
         if(!c.Landed||!root.gameObject.activeInHierarchy)throw new Exception("No arrival");
         var head=(Transform)pilot.GetType().GetField("head",Hidden).GetValue(pilot);
-        var hand=(Transform)pilot.GetType().GetField("chinHand",Hidden).GetValue(pilot);
+        var nib=(Transform)pilot.GetType().GetField("nib",Hidden).GetValue(pilot);
         int n=0;
         var audit=new StringBuilder();bool good=true;
-        var filters=root.GetComponentsInChildren<MeshFilter>(true);
-        if(!Array.Exists(filters,f=>f.name=="Левая рука")||!Array.Exists(filters,f=>f.name=="Правая рука"))throw new Exception("Both hands required");
-        foreach(var f in filters){
-            if(!f.sharedMesh.isReadable)throw new Exception("Read access limited to batch mode");
-            var pts=f.sharedMesh.vertices;
-            float elbow=10,min=10,max=0,deck=100,side=1000,board=100,far=100;
-            V point=default;
-            for(int j=0;j<20;j++){
-                var eye=new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f-Contract.Cabin);
-                pose.Invoke(pilot,new object[]{j*.27f,.09f,eye,j%7<4});
-                var m=f.transform.localToWorldMatrix;
-                var local=head.worldToLocalMatrix;
-                float upper=-1;
-                float low=100;
-                foreach(var v in pts){
-                    V w=m.MultiplyPoint3x4(v);
-                    if(f.transform==hand)upper=Mathf.Max(upper,local.MultiplyPoint3x4(w).y);
-                    deck=Mathf.Min(deck,w.y);
-                    if(w.z>=-26.44f-Contract.Cabin&&w.z<=-26.326f-Contract.Cabin&&Mathf.Abs(w.x)>.21f)elbow=Mathf.Min(elbow,w.y-4.215f);
-                    far=Mathf.Min(far,w.z+27.73f+Contract.Cabin);
-                    if(w.y<4.215f)side=Mathf.Min(side,.5195f-Mathf.Abs(w.x));
-                    if(w.z>=-26.514f-Contract.Cabin||Mathf.Abs(w.x)>=.5195f){
-                        low=Mathf.Min(low,w.y-4.215f);
-                        if(board>w.y-4.215f){board=w.y-4.215f;point=w;}
-                    }
-                }
-                if(f.transform==hand){
-                    V cheek=local.MultiplyPoint3x4(hand.position);
-                    if(upper>.086f||Mathf.Abs(cheek.x-.0596f)>.001f||Mathf.Abs(cheek.y-.0577f)>.001f||low<.225f){
-                        good=false;audit.AppendLine($"Cheek {cheek:F4} top {upper:F4} deck {low:F4}");
-                    }
-                }
-                min=Mathf.Min(min,low);max=Mathf.Max(max,low);n+=pts.Length;
-            }
-            bool palm=f.name=="Левая рука";
-            bool cuff=f.name=="Правый рукав"||f.name=="Левый рукав";
-            bool ok=deck>=3.203f&&side>0&&far>0&&board>=-.0005f&&(!palm||max<.003f)&&(!cuff||elbow<.011f);
-            if(f.name.EndsWith("ботинок")&&deck>3.207f)ok=false;
-            if(!ok||deck<4.3f)audit.AppendLine($"{ok} {f.name} Y={deck:F4} table={min:F4}..{max:F4} cuff={elbow:F4} point={point:F4} side={side:F4} rear={far:F4}");
-            good&=ok;
-        }
         var body=root.GetComponentInChildren<SkinnedMeshRenderer>();
-        if(body==null||body.bones.Length!=4||body.sharedMesh.vertexCount<60000)throw new Exception("Missing pilot rig");
+        if(body==null||body.bones.Length!=6||body.sharedMesh.vertexCount<60000)throw new Exception("Missing pilot rig");
+        if(body.sharedMaterial.mainTexture.width<2048)throw new Exception("Uniform atlas missing");
+        var mesh=body.sharedMesh;
+        var groups=mesh.colors32;
         var baked=new Mesh();
-        float ground=20f,clearance=20f;
-        for(int j=0;j<20;j++){
-            pose.Invoke(pilot,new object[]{j*.27f,.09f,new V(Mathf.Sin(j*.55f)*1.8f,4.87f,-25.34f-Contract.Cabin),j%7<4});
+        var seen=new bool[8];
+        float ground=20f,clearance=20f,furthest=-100f,contact=4f,lift=0,stroke=0;
+        float back=100,edge=100,tiltLow=100,tiltHigh=-100;
+        V paper=new(.183f,1.011f,.6925f);
+        var page=Quaternion.Euler(0,6,0);
+        for(int j=0;j<52;j++){
+            float time=j*.153f;
+            V eye=j<16?V.zero:root.position+new V(Mathf.Sin(j*.55f)*1.8f,1.65f+.23f*Mathf.Cos(j),1.48f);
+            pose.Invoke(pilot,new object[]{time,.09f,eye,j>=27&&j<35});
             body.BakeMesh(baked);
-            var matrix=body.transform.localToWorldMatrix;
-            foreach(var v in baked.vertices){
-                V w=matrix.MultiplyPoint3x4(v);
-                ground=Mathf.Min(ground,w.y);
-                if(w.z>=-26.514f-Contract.Cabin||Mathf.Abs(w.x)>=.5195f)clearance=Mathf.Min(clearance,w.y-4.215f);
+            var matrix=root.worldToLocalMatrix*body.transform.localToWorldMatrix;
+            float left=20f,right=20f,palm=20f,bottom=20f;
+            var verts=baked.vertices;
+            for(int i=0;i<verts.Length;i++){
+                V sample=matrix.MultiplyPoint3x4(verts[i]);
+                int group=groups[i].r;
+                if(!float.IsFinite(sample.sqrMagnitude)||group>7)throw new Exception("Invalid skin");
+                seen[group]=true;
+                ground=Mathf.Min(ground,sample.y);
+                back=Mathf.Min(back,sample.z+.915f);
+                if(sample.y<1.011f)edge=Mathf.Min(edge,.5195f-Mathf.Abs(sample.x));
+                if(sample.z>=.301f||Mathf.Abs(sample.x)>=.5195f){
+                    float gap=sample.y-1.011f;
+                    clearance=Mathf.Min(clearance,gap);
+                    if(group==4)left=Mathf.Min(left,gap);
+                    if(group==5)right=Mathf.Min(right,gap);
+                    if(group==7)palm=Mathf.Min(palm,gap);
+                    V local=page*(sample-paper);
+                    if(Mathf.Abs(local.x)<.183f&&Mathf.Abs(local.z)<.0854f)bottom=Mathf.Min(bottom,gap-.024f);
+                }
                 n++;
             }
+            float tilt=head.forward.y;
+            tiltLow=Math.Min(tiltLow,tilt);tiltHigh=Math.Max(tiltHigh,tilt);
+            V tip=page*(root.InverseTransformPoint(nib.position)-paper);
+            if(j==0)contact=tip.y-.024f;
+            if(j<16)stroke=Mathf.Max(stroke,tip.x+.115f);
+            if(j>25)lift=Mathf.Max(lift,tip.y-.024f);
+            furthest=Mathf.Max(furthest,palm);
+            bool ok=left<.004f&&right<.004f&&palm<.0085f&&bottom>=-.0008f&&tip.y>=.024f&&
+                Mathf.Abs(tip.x)<.173f&&Mathf.Abs(tip.z)<.084f;
+            if(!ok||j%10==0)audit.AppendLine($"{ok} t={time:F2} elbows {left:F4}, {right:F4}, palm {palm:F4}, over paper {bottom:F5} nib {tip:F4}");
+            good&=ok;
         }
+        foreach(bool group in seen)good&=group;
         UnityEngine.Object.Destroy(baked);
-        audit.AppendLine($"Pilot rig deck {ground:F5} counter {clearance:F5}");
-        good&=ground>=3.203f&&ground<3.207f&&clearance>=-.0005f;
+        audit.AppendLine($"Pilot rig deck {ground:F5} counter {clearance:F5} back {back:F3} side {edge:F3} hand {furthest:F4}");
+        audit.AppendLine($"Writing touches {contact:F4} lifts {lift:F4} writes {stroke:F4} head {tiltLow:F3} to {tiltHigh:F3}");
+        good&=ground>=-.001f&&ground<.003f&&clearance>=-.0005f&&back>0&&edge>0;
+        good&=contact<.0019f&&stroke>.015f&&lift>.019f&&tiltLow<-.25f&&tiltHigh>-.064f;
         foreach(float x in new[]{-1.85f,-.79f,0f,.9f,1.85f}){
             bodies[0].enabled=false;
             p.p=new V(x,3.257f,-24.52f-Contract.Cabin);p.fall=p.speed=0;bodies[0].transform.position=p.p;

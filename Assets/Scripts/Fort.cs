@@ -48,8 +48,9 @@ public sealed partial class Contract
             Lure(position,id);News("Ложный вызов в эфире","lure");return;
         }
         if(op==Op.Bandage){
-            if(meds<1||p.hp>=100||p.actionTime>0||p.task>=0||p.reload>0||p.cycling)return;
-            meds--;p.hp=Mathf.Min(100,p.hp+42);PlayHands(p,Gesture.Wrap);Tell(id,"Перевязка","repair");return;
+            if(p.hp>=100||p.actionTime>0||p.task>=0||p.reload>0||p.cycling||Carrying(id))return;
+            if(FreeDressings<1){Tell(id,meds==0?"Нет бинтов":"Последний бинт у напарника");return;}
+            PlayHands(p,Gesture.Wrap);p.sprint=false;Tell(id,"","cloth");return;
         }
         if(op==Op.GateLever){
             int i=GateAt(p.p);if(i<0||gates[i]==0)return;

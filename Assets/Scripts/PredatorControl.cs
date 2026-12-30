@@ -32,7 +32,7 @@ public sealed partial class Contract
         if(basin<0||!ExposedToWater(crew[id]))return velocity;
         V deeper=FlatDir(District.Lakes[basin].origin-pos);
         var hook=hooks[id];
-        if(hook!=null)deeper=FlatDir(deeper+.52f*FlatDir(hook.pos-pos));
+        if(hook!=null)deeper=FlatDir(FlatDir(hook.pos-pos)+.32f*deeper);
         return velocity*.44f+deeper*3.85f;
     }
 
@@ -55,7 +55,9 @@ public sealed partial class Contract
             }
             if(Dragged(i)){
                 towTime[i]-=dt;
-                if(!ExposedToWater(p)||hooks[i]==null||!hooks[i].Active||hooks[i].mode==Hunt.Blind)
+                var hook=hooks[i];
+                if(!ExposedToWater(p)||hook==null||!hook.Active||hook.mode is Hunt.Blind or Hunt.Retreat||
+                    !p.Near(hook.pos,6.1f)||!ClearReach(p.p+V.up*.94f,hook.Body))
                     towTime[i]=0;
             }
         }
@@ -80,7 +82,7 @@ public sealed partial class Contract
         }
         nearest.focus=player;
         nearest.attention=Mathf.Max(nearest.attention,7);
-        nearest.noiseTarget=source;nearest.investigate=4.4f;
+        nearest.noiseTarget=source;nearest.investigate=4.4f;nearest.mark=source;nearest.marked=true;nearest.lost=0;
         if(nearest.mode==Hunt.Retreat)nearest.Set(Hunt.Chase);
     }
 
@@ -107,21 +109,33 @@ public sealed partial class Contract
         var delta=h.noiseTarget-h.pos;
         var dir=FlatDir(delta);
         h.yaw=Heading(dir);
-        if(Flat(delta)>2&&Advance(h,dir,dt*6.7f))h.Set(Hunt.Chase);
+        if(Flat(delta)>2&&SeekCreature(h,h.noiseTarget,dt*6.7f))h.Set(Hunt.Chase);
         else h.Set(Hunt.Listen);
         return true;
     }
 
-    public bool HorrorSound(int index,out string clip,out V where)
-    {
-        clip="";where=V.zero;
+    internal readonly struct CreatureCue {
+        public readonly string arrival,step,strike;
+        public readonly bool attacking,moving;
+        public readonly V point;
+        public CreatureCue(V where,int kind,bool ready,bool moving){
+            point=where;attacking=ready;this.moving=moving;
+            arrival=Contract.arrival[kind];step=pursuitSound[kind];strike=warningCry[kind];
+        }
+    }
+    internal bool SoundOf(int index,out CreatureCue cue){
+        cue=default;
         if((uint)index>=Limit)return false;
         var h=horrors[index];
         if(!h.Active||h.mode==Hunt.Blind||h.mode==Hunt.Retreat)return false;
-        where=h.Body;
-        clip=h.impact>0?"snap":h.mode==Hunt.Brace||h.mode==Hunt.Dash?
-            (h.species==Species.Drowned?"splash":"screech"):arrival[(int)h.species];
+        cue=new CreatureCue(h.Body,(int)h.species,h.mode is Hunt.Brace or Hunt.Dash,h.mode==Hunt.Chase);
         return true;
+    }
+    internal static bool DirectSound(Crew listener,V point)=>Visible(AtEyes(listener),point);
+    public bool HorrorSound(int index,out string clip,out V where){
+        bool active=SoundOf(index,out var cue);
+        where=cue.point;clip=active?(cue.attacking?cue.strike:cue.arrival):"";
+        return active;
     }
     void WriteControl(BinaryWriter writer)
     {

@@ -93,6 +93,11 @@ public static partial class Structures
             SideBays(g,i);
         }
         var front=Place(g,hold,"Каюта Миры",V(0,0,-Contract.Cabin));
+#if !PINE_WORKER
+        var contact=new MaterialPropertyBlock();
+        contact.SetFloat("_Held",-1);
+        front.GetComponent<MeshRenderer>().SetPropertyBlock(contact);
+#endif
         // The clerk's aisle is closed to passengers. A jump plus the
         // controller's step allowance otherwise clears a 1.01 m counter.
         Solid(front,V(0,4.593f,-1.944f),V(6.238f,2.77f,.088f));

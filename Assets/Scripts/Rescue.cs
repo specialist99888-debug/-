@@ -163,7 +163,7 @@ public sealed partial class Contract
     }
     void Fall(Crew p){
         int id=Array.IndexOf(crew,p);if(id<0)return;
-        DropCase(id,false);if(courier==id)courier=-1;
+        ReleaseSet(id,false);DropCase(id,false);if(courier==id)courier=-1;
         CancelRescue(FirstAid+id);
         ClearPanel(p,true);ClearControl(id);ClearRest();
         p.down=p.recall=p.signal=p.callDelay=0;

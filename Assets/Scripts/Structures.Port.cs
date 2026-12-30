@@ -209,7 +209,7 @@ public static partial class Structures
     }
 
     public static Vector3 ParcelGrip(bool pair,int side,int hand)=>pair?
-        V(side*.539f,.104f,side*hand*.173f):V(hand*.312f,.24f,-.409f);
+        V(side*.539f,.104f,side*hand*.173f):V(hand*.295f,.25f,-.462f);
     public static Transform Parcel(Transform parent,Contract.PackageKind kind){
         var g=new Geo();
         string tape=kind switch{
@@ -233,17 +233,30 @@ public static partial class Structures
             B(g,s*.397f,0,0,.072f,.56f,.695f,Iron);
             for(int side=-1;side<=1;side+=2){
                 B(g,s*.492f,.103f,side*.243f,.147f,.079f,.066f,Tire);
-                B(g,.305f*side,.235f,s*.373f,.141f,.078f,.126f,Tire);
-                B(g,.305f*side,.235f,s*.41f,.169f,.065f,.052f,Cut);
+                var handle=ParcelGrip(false,0,side);
+                handle.z*= -s;
+                for(int end=-1;end<=1;end+=2){
+                    Vector3 pin=handle+X*.106f*end;
+                    g.Rod(pin,pin-s*Z*.135f,.021f,.024f,Edge,8);
+                    g.Rod(pin,pin+s*Z*.014f,.014f,.011f,Gold,6);
+                }
+                g.Rod(handle-X*.116f,handle+X*.116f,.025f,.025f,Gold,10);
+                g.Rod(handle-X*.078f,handle+X*.078f,.031f,.031f,Tire,10);
                 B(g,.395f*side,.075f,s*.353f,.037f,.041f,.029f,Edge);
             }
-            B(g,s*.539f,.104f,0,.071f,.066f,.532f,Cut);
+            g.Rod(V(s*.539f,.104f,-.268f),V(s*.539f,.104f,.268f),.029f,.029f,Gold,10);
+            for(int j=-1;j<=1;j+=2){
+                var lug=ParcelGrip(true,s,j);
+                g.Rod(lug-Z*.068f,lug+Z*.068f,.032f,.032f,Tire,10);
+            }
             B(g,0,0,s*.343f,.396f,.308f,.033f,Ink);
             B(g,0,.117f,s*.364f,.376f,.055f,.018f,tape);
-            Label(g,V(0,-.013f,s*.368f),-s*X,fragile?"ХР":"17",.194f,fragile?"!ff8248":White);
+            CargoStencil(g,kind,V(0,-.018f,s*.364f),-s*X,Y,.098f,fragile?"f99d65":White);
+            for(int rivet=-1;rivet<=1;rivet+=2)
+                g.Rod(V(.176f*rivet,.117f,.371f*s),V(.176f*rivet,.117f,.383f*s),.012f,.012f,Edge,6);
         }
         B(g,0,.316f,0,.281f,.017f,.281f,tape,Ry(45));
-        for(int s=-1;s<=1;s+=2)g.Bar(V(.077f*s,.333f,-.049f),V(0,.333f,.052f),.034f,.015f,Tire);
+        CargoStencil(g,kind,V(0,.326f,0),X,Z,.109f,Tire);
         return Place(g,parent,Contract.PackageName(kind),Vector3.zero);
     }
 }

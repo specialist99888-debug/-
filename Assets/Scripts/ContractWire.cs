@@ -16,9 +16,10 @@ public sealed partial class Contract
             return;
         }
         p.strafe=x;p.move=z;p.yaw=yaw;p.pitch=pitch;p.sprint=run;
-        if(!Carrying(id)&&!Airborne&&CanUse(p,select)&&select!=p.tool){p.actionTime=0;p.tool=select;p.stroke=SwingKind.Rest;p.device=false;p.reload=0;p.cycling=false;p.task=-1;p.progress=0;}
-        p.holding=held;
-        AimFor(id,p,aim);
+        if(Tunes(id)&&select>=0&&CanUse(p,select))ReleaseSet(id,false);
+        if(!p.Dressing&&!Carrying(id)&&!Airborne&&CanUse(p,select)&&select!=p.tool){p.actionTime=0;p.tool=select;p.stroke=SwingKind.Rest;p.device=false;p.reload=0;p.cycling=false;p.task=-1;p.progress=0;}
+        p.holding=held&&!Tunes(id);
+        AimFor(id,p,aim&&!Tunes(id));
         if(op!=ActionId.None)Do(id,op);
     }
     void AimFor(int id,Crew p,bool aim){
@@ -40,7 +41,7 @@ public sealed partial class Contract
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.Brake)return;
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.ThrowFM)return;
         bool held=r.ReadBoolean(),aim=r.ReadBoolean();
         var p=crew[id];
         if(data.Length==MovementWire.Bytes){

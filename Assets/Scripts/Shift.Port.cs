@@ -82,7 +82,7 @@ public sealed partial class Shift
                 sway=Mathf.Sin(t*(b.Pair?8:6))*game.crew[b.lead].speed;
                 position.y+=sway*.019f;
             }
-            model.localScale=b.stored?new V(.83f,.95f,.95f):V.one;
+            model.localScale=b.stored?new V(.83f,.942f,.831f):V.one;
             model.SetPositionAndRotation(smooth?V.Lerp(model.position,position,1-Mathf.Exp(-dt*31)):position,Q.Euler(0,b.bearing,sway*.85f));
             if(b.Held(local))hands.SetCaseGrip(Lug(b,local,-1),Lug(b,local,1));
         }

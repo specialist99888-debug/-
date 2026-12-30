@@ -15,6 +15,7 @@ Shader "Pine/Meadow"
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+   #include "PineShadows.hlsl"
 
    #include "SearchBeam.hlsl"
    float _GrassReach;
@@ -55,7 +56,7 @@ Shader "Pine/Meadow"
    half4 frag(Blade i):SV_Target{
       float3 ray=i.w-_Eye;
       float d=length(ray);
-      float shade=MainLightRealtimeShadow(TransformWorldToShadowCoord(i.w));
+      float shade=pineShadow(i.w);
       float3 ambient=lerp(float3(.36,.45,.52),float3(.133,.216,.349),_Night);
       ambient+=_Twilight*float3(.052,.006,.096);
       float3 sun=lerp(float3(.856,.647,.363),float3(.118,.152,.236),_Night);
@@ -69,7 +70,7 @@ Shader "Pine/Meadow"
       float spot=_Torch*beam(ray,_Aim,.084,max(29.,_Throw));
       spot+=PineSpot(i.w-_SearchOrigin)*.76;
       extra+=(spot*1.35+_Burst*saturate(1.-d/24.))*float3(1.12,.84,.49);
-      float3 rgb=i.pigment.rgb*((ambient+shade*sun)*i.pigment.a+extra)+extra*.045;
+      float3 rgb=pineSurface(i.pigment.rgb*((ambient+shade*sun)*i.pigment.a+extra)+extra*.045);
       float density=lerp(.0192,.035,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
       float fog=1.-exp2(-pow(abs(d*density),1.56)*1.37);
       rgb=saturate(lerp(rgb,_Mist*float3(.84,.92,.99),fog));

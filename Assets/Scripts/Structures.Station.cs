@@ -118,7 +118,7 @@ public static partial class Structures
                         g.Rod(pot+Y*.32f,pot+Y*.364f,.109f,.109f,Zinc);
                         g.Rod(pot+Y*.121f,pot+Y*.22f,.11f,.11f,White);
                     }
-                }else Crate(g,V(sx,h+.033f,z+.167f),.446f,0);
+                }else if(j!=2||side<0)Crate(g,V(sx,h+.033f,z+.167f),.446f,0);
             }
             Solid(root,V(sx,1.277f,z+.2f),V(.59f,2.315f,.64f));
         }

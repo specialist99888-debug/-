@@ -51,6 +51,7 @@ public sealed partial class HandArt
     public void Pose(float time,float pace,int tool,float swing,bool carrying,Contract.Crew actor=null,Contract.HandPose motion=default)
     {
         tool=Mathf.Clamp(tool,0,tools.Length-1);
+        if(motion.kind!=Contract.Gesture.Wrap)dressing.Hide();
         if(motion.Manual){
             if(current>=0&&tools[current].gameObject.activeSelf)tools[current].gameObject.SetActive(false);
             showingHands=true;

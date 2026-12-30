@@ -96,6 +96,6 @@ public static class KitTests
         }
         }
         shift.StartContract(0);
-        return $"PASS {checks} checks. Protected {meshes.Length} view model renderers, {Contract.ToolCount} tools, 18 free-hand actions, 55/68/90 FOV. {hits} contacts within {worst:0.000} degrees.";
+        return $"PASS {checks} checks. Protected {meshes.Length} view model renderers, {Contract.ToolCount} tools, {Enum.GetValues(typeof(Contract.Gesture)).Length-1} actions, 55/68/90 FOV. {hits} contacts within {worst:0.000} degrees.";
     }
 }

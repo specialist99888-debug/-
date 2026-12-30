@@ -105,13 +105,15 @@ public sealed partial class Shift
         resolutionBudget.Reset(p.scale);
         SetFramePolicy();
         if(rendererCopy){
-            float shadowReach=p.shadows switch {0=>0,1=>23,2=>32,3=>45,_=>64};
+            float shadowReach=p.shadows switch {0=>0,1=>32,2=>45,3=>62,_=>86};
             rendererCopy.mainLightShadowmapResolution=p.shadows>=4?4096:p.shadows==3?2048:1024;
             rendererCopy.shadowDistance=shadowReach;
             rendererCopy.shadowCascadeCount=p.shadows>=4?3:p.shadows>=2?2:1;
-            rendererCopy.cascade2Split=.312f;
-            rendererCopy.cascade3Split=new Vector2(.175f,.452f);
-            rendererCopy.cascadeBorder=.16f;
+            rendererCopy.cascade2Split=.254f;
+            rendererCopy.cascade3Split=new Vector2(.148f,.397f);
+            rendererCopy.cascadeBorder=.405f;
+            Shader.SetGlobalVector("_PineShade",new Vector4(rendererCopy.shadowCascadeCount,
+                1f/rendererCopy.mainLightShadowmapResolution,p.shadows,shadowReach));
             rendererCopy.fsrOverrideSharpness=true;
             rendererCopy.fsrSharpness=p.sharpness*.01f;
             if((gpu.Active!=p.filter||gpu.Quality!=p.precision)&&!viewSettings.resetHistory)viewSettings.resetHistory=true;
@@ -133,10 +135,10 @@ public sealed partial class Shift
         viewSettings.renderPostProcessing=p.effects||p.aa!=0||gpu.Temporal||gpu.Active==PineFilter.FSR1;
         bloom.active=p.effects&&p.glow>0;
         Shader.SetGlobalFloat("_HeldPeak",ToolPeak);
-        bloom.threshold.Override(1.34f);
-        bloom.clamp.Override(4f);
-        bloom.intensity.Override(p.glow*.023f);
-        bloom.scatter.Override(.744f);
+        bloom.threshold.Override(1.404f);
+        bloom.clamp.Override(3.2f);
+        bloom.intensity.Override(p.glow*.0177f);
+        bloom.scatter.Override(.625f);
         bloom.highQualityFiltering.Override(p.bloomQuality==2);
         bloom.downscale.Override(p.bloomQuality==0?BloomDownscaleMode.Quarter:BloomDownscaleMode.Half);
         bloom.maxIterations.Override(4+p.bloomQuality);

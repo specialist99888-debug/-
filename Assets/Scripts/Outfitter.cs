@@ -117,14 +117,14 @@ public sealed partial class Contract
             if(p.banks==0){Tell(id,"Нет запасной батареи");return;}
             if(p.charge>=99){Tell(id,"Батарея полная");return;}
             p.banks--;p.charge=Mathf.Min(100,p.charge+70);
-            PlayHands(p,Gesture.Beacon);Tell(id,"Батарея заменена","repair");
+            PlayHands(p,Gesture.Install);Tell(id,"Батарея заменена","repair");
         }else if(op==Op.Plant){
             if(p.beacons<=0){Tell(id,"Нет переносного маяка");return;}
             if(!bodies[id].isGrounded||District.Depth(p.p)>.32f||AtFlight(p)){
                 Tell(id,"Встаньте на сухую землю");return;
             }
             p.beacons--;beacons[id]=new Mark{at=p.p,seconds=180};
-            PlayHands(p,Gesture.Beacon);News(p.name+" установил маяк   /   3 мин","bell");
+            PlayHands(p,Gesture.Carry);News(p.name+" установил маяк   /   3 мин","bell");
         }
     }
     static void WriteEquipment(BinaryWriter w,Crew p){

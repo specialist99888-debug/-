@@ -10,13 +10,53 @@ public sealed partial class Shift
 {
     string probeDir,probeRole,profile,qaStatus;
     bool watchProbe,probedLobby,probedForest;
-    int voiceBeforeDrop;
+    int voiceBeforeDrop,heardSet;
+    bool walkedToBench,receiverShot;
+    float trySwitch;
+    bool ReceiverLanded=>game.fm.owner<0&&game.fm.power&&game.fm.dial==SeverFM.Grove&&game.fm.level==3&&game.fm.pose==SeverFM.Position.Rest;
+    void NoteReceiver(){
+        var x=game.fm;
+        if(x.owner==0&&x.power)heardSet|=1;
+        if(x.power&&x.dial==SeverFM.Grove)heardSet|=2;
+        if(x.Flying)heardSet|=4;
+        if(ReceiverLanded)heardSet|=8;
+    }
+    // Use real movement and the public input codec for the shelf. No
+    // teleportation, test-only messages or administrative server commands.
+    void TryReceiver(float now){
+        var fm=game.fm;
+        int direction=0;
+        var op=Op.None;
+        if(fm.pose==SeverFM.Position.Shelf){
+            var goal=SeverFM.Shelf-Vector3.forward*1.52f;
+            Vector3 delta=goal-me.p;delta.y=0;
+            if(delta.sqrMagnitude<.34f)walkedToBench=true;
+            if(!walkedToBench){
+                direction=1;yaw=Quaternion.LookRotation(delta).eulerAngles.y;pitch=3;
+            }else{
+                var a=Quaternion.LookRotation(SeverFM.Shelf-me.p-Vector3.up*1.62f).eulerAngles;
+                yaw=a.y;pitch=Mathf.DeltaAngle(0,a.x);
+                op=Op.TakeFM;
+            }
+        }else if(fm.owner==local){
+            yaw=128;pitch=-6;
+            if(now>=trySwitch){
+                op=fm.dial!=SeverFM.Grove?Op.SeekFM:fm.level!=3?Op.VolumeFM:Op.ThrowFM;
+                trySwitch=now+.34f;
+            }
+        }
+        net.Send(Contract.Command(0,direction,yaw,pitch,false,-1,op));
+        if(watchProbe)travel.Record(net.InputSequence,Time.unscaledTime,0,direction,yaw,false,false,false,false);
+    }
     void WatchProbe(float dt){
         if(!watchProbe||probeDone)return;
         RenderWorld(dt);
         if(!running||net==null)return;
         if(!probedLobby&&mode==ScreenMode.Lobby&&Array.FindAll(game.crew,p=>p!=null).Length==probeCount){
             viewKind=7;viewName="Crew";Measure(ProbePath("Crew"));probedLobby=true;
+        }
+        if(!receiverShot&&game.Tunes(local)&&game.fm.dial==SeverFM.Grove&&mode==ScreenMode.Play){
+            viewKind=2;viewName="FM";Measure(ProbePath("FM"));receiverShot=true;
         }
         if(!probedForest&&mode==ScreenMode.Play&&!game.Airborne&&game.time>1.55f){
             viewKind=2;viewName="Landing";Measure(ProbePath("Landing"));probedForest=true;
@@ -67,7 +107,8 @@ public sealed partial class Shift
     }
     void ProbeTick(){
         if(probeDone)return;
-        if(AudioListener.volume!=0||PineAudio.OfflineExport){
+        if(!AudioListener.pause||AudioListener.volume!=0||!PineAudio.Silent||
+           (Time.frameCount%30==0&&!NoAudioObjects())){
             AudioListener.volume=0;ProbeEnd(false,"live sound in automation");return;
         }
         float now=Time.realtimeSinceStartup;
@@ -134,7 +175,14 @@ public sealed partial class Shift
         if(game.Airborne||game.time<=.13f)return;
         if(probeFlight==0){probeFlight=now;probeStep=now;probePoint=me.p;}
         float elapsed=now-probeFlight;
-        if(now>=probeStep){
+        if(elapsed>19&&!probeCheck){
+            ProbeEnd(false,$"field check timeout {me.p}, observer={heardSet}, FM={game.fm.pose} holder={game.fm.owner} dial={game.fm.dial}, op={voice?.ProbeDecoded}, input={me.acceptedInput}");return;
+        }
+        if(now>=probeStep&&probeLeader&&elapsed>1.0f){
+            probeStep=now+.024f;
+            TryReceiver(now);
+            if(elapsed<2.6f)voice.ProbeSignal(elapsed>1.3f);
+        }else if(now>=probeStep){
             probeStep=now+.024f;
             int direction=elapsed<.82f?1:0;
             net.Send(Contract.Command(0,direction,local*60,0,false,me.tool==1?-1:1,Op.None));
@@ -146,7 +194,7 @@ public sealed partial class Shift
             if(!probeReturn&&elapsed<2.6f)voice.ProbeSignal(elapsed>1.3f);
         }
         probeMoved|=(me.p-probePoint).sqrMagnitude>.19f;
-        if(!probeCheck&&elapsed>2.9f&&me.acceptedInput>10&&me.tool==1&&probeMoved&&book.Entries.Count==1&&
+        if(!probeCheck&&ReceiverLanded&&(probeReturn?heardSet==10:heardSet==15)&&elapsed>2.9f&&me.acceptedInput>10&&me.tool==1&&probeMoved&&book.Entries.Count==1&&
            (probeReturn||voice.ProbeVerified(probeCount))){
             probeCheck=true;
             Debug.Log($"Verified movement and item, decoded={voice.ProbeDecoded}");
@@ -168,8 +216,8 @@ public sealed partial class Shift
             if(!probeLeader&&(game.crew[0]!=null||net.Leader==0))return;
             if(probeRole=="p"+(probeCount-1)&&(!net.Captain||Array.FindAll(game.crew,p=>p!=null).Length!=1))return;
         }
-        if(watchProbe&&(!probedForest||!probedLobby)){ProbeEnd(false,"missing graphics");return;}
-        qaStatus=$"seat={probeSeat} startup={probeReady-probeStart:0.0}s median={net.Ping}ms jitter={net.Jitter}ms tick={probeFrame} maxGap={probeMaxGap}ms input={me.acceptedInput} opus={voiceBeforeDrop+voice.ProbeDecoded} filters={VoiceOutput.calls} leader={net.Captain}";
+        if(watchProbe&&(!probedForest||!probedLobby||!receiverShot)){ProbeEnd(false,"missing graphics");return;}
+        qaStatus=$"seat={probeSeat} startup={probeReady-probeStart:0.0}s median={net.Ping}ms jitter={net.Jitter}ms fm={heardSet} flightTime={game.fm.air:0.00}s tick={probeFrame} maxGap={probeMaxGap}ms input={me.acceptedInput} opus={voiceBeforeDrop+voice.ProbeDecoded} filters={VoiceOutput.calls} leader={net.Captain}";
         probeExit=true;ExitRun();
     }
 }

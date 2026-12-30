@@ -98,7 +98,13 @@ public sealed partial class ResinField
             }
             g.Rod(bend,crown,radius*.81f,radius*.42f,coat,7);
             g.Rod(crown,tip,radius*.43f,dead?.115f:.04f,coat,6);
-        }else g.Rod(V.zero,tip,radius,.045f,coat,5);
+        }else{
+            // Same bend and diameter as the close trunk for the entire sun pass.
+            // A straight cone left the foot of the cast shadow beside the tree.
+            g.Rod(V.zero,bend,radius,radius*.78f,coat,6);
+            g.Rod(bend,crown,radius*.78f,radius*.43f,coat,5);
+            g.Rod(crown,tip,radius*.43f,dead?.115f:.04f,coat,4);
+        }
         var accents=new System.Random(rng.Next());
         float A(float min,float max)=>min+(float)accents.NextDouble()*(max-min);
         if(close){

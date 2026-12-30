@@ -1,20 +1,22 @@
 [CmdletBinding()]
-param([string]$GamePath="",[switch]$Graphics)
+param([string]$GamePath="",[switch]$Graphics,[switch]$VerifyOnly)
+if($VerifyOnly -and $Graphics){throw 'Choose binary verification or a graphics launch'}
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.10.0/PINE & PANIC.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.11.0/PINE & PANIC.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
+& "$PSScriptRoot/CheckSilentBuild.ps1" -GamePath $exe -Retail | Out-Null
 $data=Join-Path (Split-Path -Parent $exe) 'PINE & PANIC_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
 Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
 try{
     $types=@($asm.MainModule.Types)
-    foreach($type in 'NorthSession','FlightBook','GuestTravel','MovementWire','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','Shift','Contract','PictureOptions','PineGPU','PineUpscaler','PinePacing'){
+    foreach($type in 'NorthSession','FlightBook','Mira','SeverFM','SeverCabinet','ChestArt','GuestTravel','MovementWire','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','Shift','Contract','PictureOptions','PineGPU','PineUpscaler','PinePacing'){
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     # PreviewDisplay is the fifteen-second display confirmation used in the public build.
-    $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview(?!Display$)|Reel|Direct$|FilmReady|FilmTick|BenchTick|PrepareBench|EndSample)')
+    $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview(?!Display$)|Reel|Direct$|FilmReady|FilmTick|BenchTick|PrepareBench|EndSample|AirTest|RadioCheck|StartRadioCheck|BeginOfflineMix|EndOfflineMix|waveOutGetNumDevs|StartHuntMix|CheckHuntMix|CheckEncounterMix|HuntMixFrame|PlaceThreat)')
     if($testMethods.Count){throw "Unexpected test driver in release: $($testMethods.Name)"}
     if($asm.MainModule.GetTypeReferences().FullName -contains 'UnityEngine.Microphone'){throw 'Synchronous Unity microphone left in player'}
     if($asm.MainModule.GetType('ResinNet').Methods.Name -contains 'Host'){throw 'Legacy transport in release'}
@@ -34,7 +36,11 @@ foreach($name in 'ResinMic.exe','Briefing.mp4'){
     $helper=Join-Path $data "StreamingAssets/$name"
     if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$name").Hash){throw "Missing or changed $name"}
 }
-$log=Join-Path $root "Logs/Smoke0100-$((Get-Date).ToString('HHmmssfff')).log"
+if($VerifyOnly){
+    "PASS  Release binaries, libraries, network, briefing, absence of the test driver. No player was launched."
+    return
+}
+$log=Join-Path $root "Logs/Smoke0110-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {

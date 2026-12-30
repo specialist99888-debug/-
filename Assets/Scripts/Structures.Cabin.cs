@@ -114,9 +114,9 @@ public static partial class Structures
         g.Tri(P(-.018f,.077f),P(.25f,.077f),P(-.23f,-.5f),White);
     }
     // The flight ledger is open between Mira's hand and the bell. Fold,
-    // pages, hand-written cargo lines and brass pencil sit above the wood.
+    // pages and ink marks sit under the articulated pencil.
     static void LedgerDesk(Geo g){
-        V3 origin=V(.292f,4.215f,-2.026f);
+        V3 origin=V(.183f,4.215f,-2.1225f);
         var q=Ry(-6);
         V3 At(float x,float y,float z)=>origin+q*V(x,y,z);
         void Sheet(float x,float y,float z,float w,float h,float d,string tint)=>g.Box(At(x,y,z),V(w,h,d),tint,q);
@@ -136,13 +136,7 @@ public static partial class Structures
         }
         Sheet(0,.018f,0,.014f,.012f,.177f,"61392b");
         Sheet(.002f,.016f,-.095f,.016f,.007f,.045f,Red);
-        var nib=At(.08f,.035f,.023f);
-        V3 d=(.921f*X-.389f*Z);
-        g.Rod(nib,nib+d*.107f,.0057f,.0057f,Gold,6);
-        g.Rod(nib+d*.107f,nib+d*.123f,.006f,.006f,Iron,7);
-        g.Rod(nib+d*.123f,nib+d*.134f,.006f,.0059f,"bb5043",8);
-        g.Rod(nib-d*.017f,nib,.0005f,.0057f,Cut,6);
-        g.Rod(nib-d*.021f,nib-d*.012f,.0002f,.0021f,Ink,6);
+        // The pencil is articulated with the writing hand.
         // Keep the rear edge within the timber wings. Low pigeonholes hold
         // repair documents and a tin of parts, clear of the service opening.
         for(int i=-1;i<=1;i+=2){

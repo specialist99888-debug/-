@@ -2,93 +2,87 @@ using UnityEngine;
 using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 
-// Mira, 28. Positions within each part are authored in centimetres. The
-// standing fitting pose and the counter pose share outlines, not screen UVs.
+// Mira, 28. Pivot positions are the counter pose prepared in BuildTools/Pilot.
+// World +z faces customers. Author +x is mirrored when fitting the uniform.
 internal sealed partial class Mira
 {
-    const string Skin="ffad7e",Jacket="f36a1c",Rust="ab3612",Work="ffb424",Hair="712b26",
-        Shade="41202a",Leather="79371e",Ink="21141f",Brass="edb469",Ivory="ffe0af";
-    const float Waist=101, Lean=23.1f;
-    static readonly V Crown=new(0,55.76f,3.8f);
-    // Shoulder to belt measurements in the upright tailoring pose.
-    const float Span=1.107f;
-    readonly Transform root,head,spine;
+    readonly Transform root,head,spine,tail,scribe,rest,nib;
     readonly bool fitting;
-    Transform tail,curl,smile;
-    readonly Transform[] shut=new Transform[2],eyes=new Transform[2],iris=new Transform[2],brows=new Transform[2];
-    float attentive,nod,yaw,pitch,greeting;
+    static readonly V paper=new(.064f,1.03527f,.6414f);
+    static readonly V freePalm=new(-.176f,1.0451f,.553f);
+    float attentive,nod,yaw,pitch,greeting,quiet;
     bool met;
-    Transform writingHand;
     public Mira(Transform hull,bool fitting=false){
         this.fitting=fitting;
         root=ShiftArt.Joint(hull,"Мира    Пилот рейса 17",new V(0,3.204f,-26.815f-Contract.Cabin));
-        if(!fitting){
-            spine=ShiftArt.Joint(root,"Позвоночник",new V(0,1.02f,.075f));
-            head=ShiftArt.Joint(spine,"Голова",new V(.0341f,1.4612f,.2982f)-spine.localPosition);
-            tail=ShiftArt.Joint(head,"Хвост",new V(-.06f,.185f,-.112f));
-            FlightModel();
-            Sleeve(-1);Sleeve(1);
-            Pose(0,0,V.zero,false);
-            return;
+        spine=ShiftArt.Joint(root,"Корпус",new V(0,1.027f,.046f));
+        head=ShiftArt.Joint(spine,"Голова",new V(0,1.45547f,.27066f)-spine.localPosition);
+        tail=ShiftArt.Joint(head,"Хвост",new V(-.055f,.309f,-.046f));
+        scribe=ShiftArt.Joint(root,"Правая кисть",paper);
+        rest=ShiftArt.Joint(root,"Левая кисть",freePalm);
+        nib=ShiftArt.Joint(scribe,"Грифель",V.zero);
+        var pencil=new Geo();
+        V axis=new V(.65f,1,.115f).normalized;
+        void Section(float a,float b,float w,float h,string tint){
+            pencil.Rod(axis*a,axis*b,w,h,tint,6);
         }
-        spine=ShiftArt.Joint(root,"Позвоночник",PilotForm.World(V.up*Waist));
-        head=ShiftArt.Joint(spine,"Голова",PilotForm.World(Crown));
-        spine.localScale=new V(.926f,Span,.946f);
-        head.localScale=fitting?new V(1.043f,.878f,1.055f):new V(1.192f,.975f,1.164f);
-        FlightSuit();Uniform();
-        Sleeve(-1);Sleeve(1);
-        Face();Coiffure();
-        Pose(0,0,V.zero,false);
+        Section(0,.0048f,.00032f,.00147f,"271c22");
+        Section(.0048f,.021f,.00147f,.0044f,"edbe82");
+        Section(.021f,.148f,.0044f,.0044f,"fa9618");
+        Section(.148f,.163f,.0046f,.0046f,"7c502e");
+        for(int i=0;i<3;i++)Section(.149f+i*.005f,.151f+i*.005f,.00483f,.00483f,"dfb56a");
+        Section(.163f,.174f,.0043f,.0041f,"c6573b");
+        pencil.Make(nib,"Карандаш диспетчера");
+        FlightModel();
+        OpenLedger();
     }
-    static float Sq(float x)=>x*x;
-    static float Bell(float t,float centre,float width)=>Mathf.Exp(-Sq((t-centre)/width));
+
+    // The same mesh lives on the airship between visits. A new landing must
+    // not inherit a customer's handshake or gaze from the previous contract.
+    public void OpenLedger(){
+        met=false;attentive=nod=greeting=quiet=0;
+        yaw=fitting?0:9;pitch=fitting?0:-21.4f;
+        Pose(0,0,root.position+V.back*9,false);
+    }
+
     static float Ease(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
-    static Color32 Paint(string a,string b,float t)=>Color32.Lerp(Geo.C(a),Geo.C(b),Mathf.Clamp01(t));
     public void Pose(float t,float dt,V eye,bool sale){
         V aim=eye-head.position;
-        bool nearby=!fitting&&aim.sqrMagnitude<23&&aim.z>.15f;
-        attentive=Mathf.MoveTowards(attentive,nearby?1:0,dt*3);
-        nod=Mathf.MoveTowards(nod,sale?1:0,dt*2);
-        if(nearby&&!met)greeting=1.38f;
-        met=nearby;greeting=Mathf.Max(0,greeting-dt);
-        float hello=Mathf.Sin(Mathf.PI*Ease(1.38f,.34f,greeting));
-        float angle=Mathf.Atan2(aim.x,Mathf.Max(.22f,aim.z))*Mathf.Rad2Deg*attentive;
-        float look=Mathf.Atan2(aim.y,Mathf.Max(.22f,new Vector2(aim.x,aim.z).magnitude))*Mathf.Rad2Deg*attentive;
-        yaw=Mathf.MoveTowardsAngle(yaw,Mathf.Clamp(angle*.45f,-19,19),dt*85);
-        pitch=Mathf.MoveTowards(pitch,Mathf.Clamp(look*.69f,-9,10),dt*80);
+        // A little hysteresis keeps a guest hovering in the doorway from
+        // restarting the greeting. Eyes lead the motion, then head and tail.
+        bool nearby=!fitting&&aim.sqrMagnitude<(met?18.5f:13.9f)&&aim.z>.21f;
+        quiet=Mathf.Max(0,quiet-dt);
+        if(nearby&&!met&&quiet<=0){greeting=1.5f;quiet=8;}
+        met=nearby;
+        attentive=Mathf.MoveTowards(attentive,nearby?1:0,dt*(nearby?2.45f:1.04f));
+        nod=Mathf.MoveTowards(nod,sale?1:0,dt*2.08f);
+        greeting=Mathf.Max(0,greeting-dt);
+        float hello=Mathf.Sin(Mathf.PI*Ease(1.48f,.23f,greeting));
+        float focus=fitting?1:Ease(.01f,.99f,attentive);
+        float angle=fitting?0:Mathf.Atan2(aim.x,Mathf.Max(.22f,aim.z))*Mathf.Rad2Deg;
+        float look=fitting?0:Mathf.Atan2(aim.y-.119f,Mathf.Max(.22f,new Vector2(aim.x,aim.z).magnitude))*Mathf.Rad2Deg;
+        float writing=1-focus;
+        yaw=Mathf.MoveTowardsAngle(yaw,Mathf.Clamp(angle*.57f,-26,26)*focus+9*writing,dt*99);
+        pitch=Mathf.MoveTowards(pitch,Mathf.Clamp(look*.72f,-12,13)*focus-21.4f*writing,dt*92);
         float breath=Mathf.Sin(t*2.15f),beat=Mathf.Sin(nod*Mathf.PI);
-        float blink=Mathf.Clamp01((Mathf.Abs(Mathf.Repeat(t+.1f,3.54f)-1.81f)-.025f)*11.5f);
-        if(!fitting){
-            spine.localRotation=Q.Euler(.42f*breath+1.36f*beat-.95f*hello,0,.2f*breath);
-            head.localRotation=Q.Inverse(spine.localRotation)*Q.Euler(-pitch*.7f+2.7f*beat+.46f*breath-2.14f*hello+(1-attentive)*7,
-                yaw*.88f,1.15f*breath+1.75f*beat+.97f*hello);
-            tail.localRotation=Q.Euler(1.7f*breath,3*Mathf.Cos(t*1.72f),1.6f*breath);
-            if(writingHand)writingHand.localRotation=Q.Euler(0,2.1f*beat+1.52f*hello,0);
-            LeanOnGlove();
-            return;
-        }
-        float bend=fitting?0:Lean+.45f*breath+1.12f*beat-.95f*hello;
-        spine.localRotation=Q.Euler(bend,fitting?-4:0,fitting?-.72f:-3.56f);
-        V pivot=PilotForm.World(new V(0,-7,-3.3f));
-        head.localRotation=Q.Inverse(spine.localRotation)*Q.Euler(-pitch+4*beat+.46f*breath-3.14f*hello+(fitting?0:(1-attentive)*12),fitting?2.36f:yaw,
-            fitting?-7.7f:-12.25f+1.32f*attentive+.7f*breath+1.75f*beat+1.46f*hello);
-        head.localPosition=PilotForm.World(Crown+(fitting?V.right*.19f:new V(-.87f,-.37f,1.01f)))+pivot-head.localRotation*pivot;
-        if(!fitting)LeanOnGlove();
-        for(int i=0;i<2;i++){
-            bool closed=blink<.49f;
-            if(shut[i].gameObject.activeSelf!=closed)shut[i].gameObject.SetActive(closed);
-            if(eyes[i].gameObject.activeSelf==closed)eyes[i].gameObject.SetActive(!closed);
-            eyes[i].localScale=new V(1,.22f+.78f*blink,1);
-            float across=Mathf.Clamp((angle-yaw)*.029f,-.41f,.41f);
-            iris[i].localPosition=PilotForm.World(new V(-across,Mathf.Clamp((look-pitch)*.025f,-.21f,.21f),
-                across*(i==0?-1:1)*.52f));
-            brows[i].localPosition=V.up*(.0026f*beat+.00093f*breath+(i==1?.0032f:.0006f)*hello);
-        }
-        tail.localRotation=Q.Euler(1.7f*breath,3*Mathf.Cos(t*1.72f),1.6f*breath);
-        curl.localRotation=Q.Euler(-1,1.6f*breath,1.55f*breath);
-        // A brief glance at the manifest and a small beckoning motion.
-        // Rotate about the palm at the worktop. The cuff stays seated.
-        if(writingHand)writingHand.localRotation=Q.Euler(0,2.1f*beat+1.52f*hello,0);
-        smile.localScale=new V(1,1+(beat+hello)*(.21f+.121f*Mathf.Sin(13*t)),1);
+        float cycle=t+.17f*Mathf.Sin(t*.83f);
+        float blink=Ease(.019f,.125f,Mathf.Abs(Mathf.Repeat(cycle+.1f,3.54f)-1.81f));
+        if(greeting>1.17f)blink=Mathf.Min(blink,Ease(.003f,.072f,Mathf.Abs(greeting-1.339f)));
+        spine.localRotation=Q.Euler(.34f*breath+.63f*beat-.95f*hello,.09f*yaw,.17f*breath);
+        head.localRotation=Q.Inverse(spine.localRotation)*Q.Euler(-pitch+3.46f*beat+.39f*breath-2.78f*hello,
+            yaw,1.2f+.68f*breath+1.23f*beat+3.48f*hello-3.1f*writing);
+        tail.localRotation=Q.Euler(1.6f*breath+.08f*pitch,-.13f*yaw+2.25f*Mathf.Cos(t*1.72f),1.6f*breath+hello*2.5f);
+        // Keep the pivot on the paper while making short strokes. Lift
+        // the pencil off the ledger before looking up or serving a guest.
+        float line=Mathf.Repeat(t,2.24f),travel=Ease(.04f,1.88f,line)-Ease(1.92f,2.24f,line);
+        float shift=Ease(1.75f,1.94f,line)-Ease(2.07f,2.24f,line);
+        float stroke=Mathf.Sin(t*31)+.33f*Mathf.Sin(t*19);
+        scribe.localPosition=paper+new V((.023f*travel+.0019f*stroke)*writing,
+            (.009f*shift+.0006f*Mathf.Max(0,stroke))*writing+.021f*focus+.009f*beat,
+            (.004f*stroke-.003f*travel)*writing+.0035f*focus);
+        scribe.localRotation=Q.Euler(-2.51f*focus,.92f*stroke*writing+2.3f*beat,3.27f*focus);
+        rest.localPosition=freePalm+V.up*(beat*.0048f);
+        rest.localRotation=Q.Euler(-1.32f*beat,1.63f*beat,0);
+        Expression(blink,(angle-yaw)*focus,(look-pitch)*focus-23*writing,hello,beat);
     }
 }

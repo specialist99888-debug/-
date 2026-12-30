@@ -66,6 +66,10 @@ public sealed partial class Contract
         w.Write(senseClock);w.Write(lastEvidence);w.Write(enteringCamp);w.Write(seenId);w.Write(alertDelay);
         Write(w,velocity);Write(w,searchPoint);w.Write(searchStep);w.Write(searchLeft);
         w.Write(freight.noise);
+        // Keep the original snapshot layout for 0.10 clients. Only the server
+        // reads network journals. A 0.10 journal ends directly in JournalMagic.
+        w.Write(0x314D4653);fm.Write(w);w.Write(fm.immunity);w.Write(fm.interest);
+        w.Write(SealMagic);WriteSeals(w);
         w.Write(JournalMagic);
         return buffer.ToArray();
     }
@@ -112,7 +116,16 @@ public sealed partial class Contract
         senseClock=r.ReadSingle();lastEvidence=r.ReadSingle();enteringCamp=r.ReadBoolean();seenId=r.ReadInt32();alertDelay=r.ReadSingle();
         velocity=Read(r);searchPoint=Read(r);searchStep=r.ReadInt32();searchLeft=r.ReadSingle();
         freight.noise=r.ReadSingle();
-        if(r.ReadInt32()!=JournalMagic||r.BaseStream.Position!=bytes.Length||wayOut>=4||flankingGate>=4||seenId>=Limit)throw new InvalidDataException();
+        int trailer=r.ReadInt32();
+        if(trailer==0x314D4653){
+            fm.Read(r);fm.immunity=r.ReadSingle();fm.interest=r.ReadSingle();
+            fm.offer=-1;fm.offerTime=0;
+            if(fm.owner>=0&&(crew[fm.owner]==null||crew[fm.owner].Dead||Portage(fm.owner)||courier==fm.owner)||
+               !(fm.immunity>=0&&fm.immunity<=27&&fm.interest>=0&&fm.interest<=6))throw new InvalidDataException("Receiver");
+            trailer=r.ReadInt32();
+        }
+        if(trailer==SealMagic){ReadSeals(r);trailer=r.ReadInt32();}
+        if(trailer!=JournalMagic||r.BaseStream.Position!=bytes.Length||wayOut>=4||flankingGate>=4||seenId>=Limit)throw new InvalidDataException();
         map.SyncHarvest(hits);map.PhysicsNear(crew,BearVisible?bear:(V?)null);Outposts.SyncCage(this);
         for(int i=0;i<Limit;i++){
             var p=crew[i];var body=bodies[i];body.enabled=false;

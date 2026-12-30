@@ -16,7 +16,7 @@ public static class FieldOverlayTests {
             checks++;
         }
         var kit=Resources.Load<Texture2D>("ForestTools");
-        Require(kit&&kit.width==1536&&kit.height==780&&kit.mipmapCount==1&&kit.filterMode==FilterMode.Bilinear,"invalid art");
+        Require(kit&&kit.width==1536&&kit.height==780&&kit.mipmapCount>=5&&kit.filterMode==FilterMode.Trilinear,"invalid art");
         shift.StartContract(0);var c=shift.game;var p=c.crew[0];
         p.p=new Vector3(0,.05f,-8.71f);
         c.time=24;

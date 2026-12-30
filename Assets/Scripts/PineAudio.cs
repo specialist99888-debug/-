@@ -5,7 +5,7 @@ using V = UnityEngine.Vector3;
 
 // The bank holds recorded variations. One-shot emitters live in world space even if their
 // owner moves. No listener transforms, simulation random numbers or network events are written.
-public sealed class PineAudio : IDisposable
+public sealed partial class PineAudio : IDisposable
 {
     const int N = Contract.Limit;
     readonly System.Random random = new();
@@ -31,7 +31,8 @@ public sealed class PineAudio : IDisposable
     readonly Transform group;
     readonly AudioSource day, nightForest, rain, engine, blade, rip, winding, crane, station, falls, creek, radio, intercom;
     readonly V[] previous = new V[N];
-    readonly float[] stride = new float[N], reloadAge = new float[N], cooldown = new float[N], call = new float[N];
+    readonly float[] windingTime=new float[N];
+    readonly float[] stride = new float[N], reloadAge = new float[N], cooldown = new float[N];
     readonly int[] lastTask = new int[N], lastBeat = new int[N], lastArc=new int[N];
     readonly bool[] fragment=new bool[N];
     readonly bool[] tracking = new bool[N];
@@ -49,6 +50,8 @@ public sealed class PineAudio : IDisposable
 
     public PineAudio(Transform parent)
     {
+        // An unattended run has no mixer graph, no emitters and no streaming clips.
+        if(Silent)return;
         group = new GameObject("Blackpine Audio").transform;
         group.SetParent(parent,false);
         foreach (var clip in Resources.LoadAll<AudioClip>("FieldAudio")) {
@@ -69,6 +72,7 @@ public sealed class PineAudio : IDisposable
         falls=Loop("dam",67,District.Sites[5]+V.forward*7);
         creek=Loop("stream",21,Contract.Machine(1));
         radio=Loop("radio",15,Contract.Machine(3)+V.up);
+        BuildReceiver();
     }
 
     AudioSource Source(string name)
@@ -98,8 +102,12 @@ public sealed class PineAudio : IDisposable
 
     // Headless checks never start a live emitter. A deliberate file export
     // can opt in only after Unity has switched to the offline renderer.
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
     internal static bool OfflineExport;
-    static bool Silent=>Application.isBatchMode&&!OfflineExport;
+    internal static bool Silent=>!OfflineExport;
+#else
+    internal static bool Silent=>Application.isBatchMode;
+#endif
     static void Fade(AudioSource a,float gain,float dt,float rate=2)
     {
         if (Silent||!a.clip) return;
@@ -124,7 +132,9 @@ public sealed class PineAudio : IDisposable
         "saw" or "poweroff" or "flash" => .7f,
         "click" => .18f, "loot" or "sale" or "upgrade" => .36f,
         "bell" or "dawn" or "win" or "loss" or "horn" => .33f,
-        "whisper" or "screech" or "lure" => .51f,
+        "whisper" or "screech" or "lure" => .36f,
+        "twig" => .49f, "inhale" or "chitter" => .565f, "huff" => .63f, "grudge" => .72f,
+        "rush" => .89f, "gasp" or "surge" or "wings" or "charge" or "decoy" => .825f,
         "pant" or "breath" => .19f, "cloth" => .085f, "owl" => .26f,
         "grass" => .236f, "mud" => .26f, "metal" => .275f, "water" => .394f, "wood" => .217f,
         "notice" => .66f, "bellow" => .82f, "maul" => .79f, "tread" => .63f, "sniff" => .53f,
@@ -136,8 +146,10 @@ public sealed class PineAudio : IDisposable
 
     static float Radius(string id) => id switch {
         "shotgun" or "rifle" => 125, "ricochet" => 172, "roar" or "bellow" => 98, "saw" => 84, "thunder" => 190,
+        "rush" => 39, "grudge" => 77, "huff" => 31, "inhale" or "chitter" => 23,
+        "gasp" or "surge" or "wings" or "charge" or "decoy" => 25,
         "notice" or "launch" => 64, "tread" or "fell" or "growl" or "stride" or "crash" or "owl" or "poweroff" => 58,
-        "sniff" => 30, "pulse" or "lockon" => 12,
+        "farBear" => 105, "sniff" => 30, "pulse" or "lockon" => 12,
         "grass" or "mud" or "metal" or "water" or "wood" => 17,
         "arcWood" or "arcPick" => 15, "chop" or "pick" => 27, _ => 40
     };
@@ -207,23 +219,10 @@ public sealed class PineAudio : IDisposable
     public bool Echoing;
     public void Play(string id)
     {
+        if(Silent)return;
         if(id.StartsWith("mira",StringComparison.Ordinal)){Pilot(id);return;}
         if(id=="lure"&&Echoing)return;
-        if((id=="notice"||id=="maul")&&world!=null&&world.BearVisible){
-            urgency=id=="maul"?2.45f:1.55f;
-            if(id=="maul"&&!Startles)Emit("hurt",null,.76f);
-            else At(id,world.Heart,Startles?1:.64f);
-            return;
-        }
-        if((id=="stride"||id=="growl")&&world!=null&&world.BearVisible){
-            At(id,id=="growl"?world.Heart:world.bear,1.08f);return;
-        }
-        if (id=="roar" && world!=null) {
-            if (roarDelay>0 || world.kills>0) return;
-            roarDelay=1.5f; growl=Vary(6,10); urgency=2;
-            At(random.Next(5)==0?"roar":"bellow",world.Heart);
-            return;
-        }
+        if(ThreatEvent(id))return;
         if (id=="crash" && world!=null && world.BearVisible && listener!=null && listener.Near(world.bear,65)) {
             At(id,world.bear);
             return;
@@ -234,24 +233,6 @@ public sealed class PineAudio : IDisposable
         }
 
         if (id=="hurt"||id=="screech"||id=="lure") urgency=2.4f;
-        if (world!=null && listener!=null && (id=="screech" || id=="splash" || id=="lure")) {
-            // Attack tells can arrive between snapshots. Prefer a matching live emitter,
-            // falling back to the immediate warning if the client doesn't see it yet.
-            int nearest=-1;
-            float range=36;
-            V point=default;
-            for (int i=0;i<N;i++) {
-                if (!world.HorrorSound(i,out string clip,out V pos) || clip!=id) continue;
-                float d=Contract.Flat(pos-listener.p);
-                if (d>=range) continue;
-                nearest=i; range=d; point=pos;
-            }
-            if (nearest>=0) {
-                At(id,point);
-                call[nearest]=Vary(2.4f,5);
-                return;
-            }
-        }
         Emit(id);
     }
 
@@ -295,6 +276,14 @@ public sealed class PineAudio : IDisposable
                         else if(lastTask[i]!=p.task)Emit("cloth",where,.6f);
                     }
                 }
+                if(p.Dressing&&(mine||p.Near(listener.p,6))){
+                    float elapsed=Contract.GestureDuration(Contract.Gesture.Wrap)-p.actionTime;
+                    float last=windingTime[i];
+                    if(last<.28f&&elapsed>=.28f||last<.86f&&elapsed>=.86f)
+                        Emit("cloth",where,mine?1.88f:.68f);
+                    if(last<1.46f&&elapsed>=1.46f)Emit("cloth",where,mine?2.36f:.81f);
+                    windingTime[i]=elapsed;
+                }else windingTime[i]=0;
                 if(p.device&&p.cool>cooldown[i]+.14f){
                     string sound=p.tool==Contract.Prod?"spark":p.tool==Contract.Launcher?"launch":p.phase>0?"lockon":"pulse";
                     Emit(sound,where,mine?1:.79f);
@@ -327,44 +316,6 @@ public sealed class PineAudio : IDisposable
         }
     }
 
-    float Predators(float dt)
-    {
-        float nearest=100;
-        for (int i=0;i<N;i++) {
-            if (!world.HorrorSound(i,out string id,out V pos)) { call[i]=0; continue; }
-            float distance=Contract.Flat(pos-listener.p);
-            nearest=Mathf.Min(nearest,distance);
-            call[i]-=dt;
-            if (distance<36 && call[i]<=0) {
-                if ((id!="lure"||!Echoing)&&(urgency<=0 || id!="lure" && id!="screech" && id!="splash")) At(id,pos,.87f);
-                call[i]=Vary(2.24f,5);
-            }
-        }
-        if (!world.BearVisible || world.bearFall>0) { stalking=false; return nearest; }
-        float travel=Contract.Flat(world.bear-oldBear);
-        if (!stalking) { bearStep=1.5f; growl=Vary(3.2f,7); }
-        else if (world.bearPace>0 && travel<8 && world.stun<=0) {
-            bearStep-=travel;
-            if (bearStep<=0) {
-                At(random.Next(4)==0?"stride":"tread",world.bear,world.rushing ? 1.08f : .82f);
-                if (random.Next(4)==0) At("snap",world.bear,.73f);
-                bearStep=world.rushing ? Vary(3.5f,4.2f) : Vary(2.48f,3.46f);
-            }
-        }
-        sniffDelay-=dt;
-        bool listening=world.huntingMode==Contract.HuntingMode.Listening&&world.hunting;
-        if(listening&&sniffDelay<=0&&world.stun<=0){
-            At("sniff",world.Heart);sniffDelay=Vary(4,7);
-        }
-        if ((growl-=dt)<=0 && world.departure<=0 && world.stun<=0&&!listening) {
-            At("growl",world.Heart,world.rushing ? 1 : .79f);
-            growl=Vary(6,13);
-        }
-        stalking=true;
-        oldBear=world.bear;
-        return Mathf.Min(nearest,Contract.Flat(oldBear-listener.p));
-    }
-
     void Instruments(float dt){
         pulseDelay-=dt;dialDelay-=dt;
         var p=listener;
@@ -389,9 +340,10 @@ public sealed class PineAudio : IDisposable
 
     public void Field(Contract game,int local,float dt)
     {
+        if (Silent)return;
         if (world!=game) {
             Array.Clear(tracking,0,N); Array.Clear(stride,0,N);
-            Array.Clear(call,0,N); stalking=false; breath=roarDelay=sniffDelay=pulseDelay=0;
+            ResetCreatures();stalking=false;breath=roarDelay=sniffDelay=pulseDelay=pressure=urgency=0;
             previousPanel=Contract.PanelKind.None;
         }
         world=game;
@@ -436,6 +388,8 @@ public sealed class PineAudio : IDisposable
         float bed=(listener==null ? .51f : 1)*(1-.83f*pressure);
         if(world!=null&&world.Airborne)bed*=.19f;
         if(!Silent&&intercom.isPlaying)bed*=.53f;
+        bed*=Mathf.Lerp(1,.28f,Mathf.SmoothStep(0,1,quietBed/.35f));
+        Airwaves(dt,bed,night);
         Fade(day,.121f*(1-night)*bed*(1-.64f*wetness),dt,.16f);
         Fade(nightForest,.094f*night*bed*(1-.54f*wetness),dt,.16f);
         Fade(rain,.14f*wetness*bed,dt,.13f);
@@ -468,6 +422,7 @@ public sealed class PineAudio : IDisposable
     public void Dispose()
     {
         if (!group) return;
+        ReleaseReceiver();
         if (Application.isPlaying) UnityEngine.Object.Destroy(group.gameObject);
         else UnityEngine.Object.DestroyImmediate(group.gameObject);
     }

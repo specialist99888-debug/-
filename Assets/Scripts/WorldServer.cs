@@ -63,7 +63,7 @@ public sealed partial class Shift {
     ServerRadio broadcast;
     readonly Guid[] tickets=new Guid[N];
     readonly double[] lastInput=new double[N];
-    double nextPicture,nextInfo,nextWrite,worldAt,infoAt;
+    double nextPicture,nextInfo,nextWrite,worldAt,infoAt,nextSet,nextLids;
     bool resuming,endedWorld,inWorld;
     int present,ticks,exiting;
     void OpenWorld(){
@@ -150,7 +150,7 @@ public sealed partial class Shift {
             tickets[slot]=key;present|=flag;exiting&=~flag;lastInput[slot]=now;
             if(game.crew[slot]==null)game.Arrive(slot,name,key);else game.crew[slot].name=name;
             if(!game.crew[slot].Dead)bodies[slot].enabled=true;
-            WorldGeometry();nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
+            WorldGeometry();nextLids=nextSet=nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
             break;
         case 3:
             if((present&flag)==0)return;
@@ -206,6 +206,17 @@ public sealed partial class Shift {
             if(now>=nextPicture||!game.live&&!endedWorld){
                 workerPipe.Send(1,present,game.Snapshot());
                 nextPicture=now+(game.gathering||!game.live?.45:.022);
+            }
+            // 0.10 safely ignores the new type 4 event, so old friends can
+            // still join the same server and finish their existing campaign.
+            var fm=game.fm;
+            if(game.live&&(now>=nextSet||fm.dirty)){
+                workerPipe.Send(2,present,fm.Frame());
+                nextSet=now+(fm.Flying?.044:fm.power?.76:2);
+            }
+            if(game.live&&(game.lidsDirty||now>=nextLids)){
+                workerPipe.Send(2,present,game.LidFrame());
+                nextLids=now+1.5;
             }
             if(game.live&&now>=nextWrite){
                 SendSave(present);

@@ -55,6 +55,9 @@ public static class PicturePlayTests
                 Check(P().DetailTier()==i&&Mathf.Abs(asset.renderScale-P().scale*.01f)<.001f,"Quality selection");
                 Check(asset.shadowCascadeCount==(i==3?3:i==0?1:2),"Shadow cascades");
                 Check((RenderSettings.sun.shadows==LightShadows.None)==(i==0),"Sun");
+                var shade=Shader.GetGlobalVector("_PineShade");
+                Check(asset.cascadeBorder>=.38f&&Mathf.Approximately(asset.shadowDistance,shade.w),"Shared near and distant taper");
+                Check(Mathf.Abs(shade.x-asset.shadowCascadeCount)<.01f&&Mathf.Abs(shade.y*asset.mainLightShadowmapResolution-1)<.01f,"Cascade data");
                 Check(Shader.GetGlobalFloat("_GrassReach")>0,"Grass fade");
                 Check((Shader.GetGlobalFloat("_PineReflections")>0)==(i>0),"Water reflections");
             }

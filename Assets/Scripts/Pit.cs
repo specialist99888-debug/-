@@ -118,7 +118,7 @@ public sealed partial class Contract
         if(at!=Fixture.Core||m.core)return;
         if(m.Busy){Tell(id,"Дождитесь остановки клети");return;}
         if(op==Op.Use){
-            if(m.shield==0){m.shield=.025f;PlayHands(p,Gesture.Unlock);Tell(id,"Кожух открыт. Извлечение обесточит шахту!","lock");}
+            if(m.shield==0){m.shield=.025f;PlayHands(p,Gesture.Pull);Tell(id,"Кожух открыт. Извлечение обесточит шахту!","lock");}
             else if(m.Ready){m.shield=0;PlayHands(p,Gesture.Press);Tell(id,"Источник остался на месте","latch");}
             return;
         }
@@ -185,6 +185,9 @@ public sealed partial class Contract
         float old=m.Height;
         m.travel=Mathf.Min(1,m.travel+dt/TravelTime);
         float dy=m.Height-old;
+        if(fm.pose==SeverFM.Position.Rest&&InShaft(fm.point)&&Mathf.Abs(fm.point.y-PitOrigin.y-old)<.52f){
+            fm.point.y+=dy;fm.dirty=true;
+        }
         foreach(var b in crates){
             if(b.value>0&&!b.stored&&InShaft(b.centre)&&Mathf.Abs(b.centre.y-PitOrigin.y-old)<1.52f)b.centre.y+=dy;
         }

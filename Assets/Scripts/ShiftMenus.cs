@@ -155,8 +155,11 @@ public sealed partial class Shift
         Label(x,y+105,445,38,net==null?"Смена приостановлена":net.Region+"   /   "+net.PingText,21,Gold);
         Label(x,y+166,440,32,"Чувствительность мыши",20,Snow);
         sensitivity=GUI.HorizontalSlider(new Rect(x,y+216,440,22),sensitivity,.5f,5.1f);
-        Label(x,y+251,440,32,"Громкость",20,Snow);
-        volume=GUI.HorizontalSlider(new Rect(x,y+298,440,22),volume,0,1);AudioListener.volume=Application.isBatchMode?0:volume;
+        Label(x,y+251,210,32,"Общая   "+Mathf.RoundToInt(volume*100)+"%",20,Snow);
+        Label(x+228,y+251,212,32,"Музыка и FM   "+Mathf.RoundToInt(sound.Music*100)+"%",20,Snow);
+        volume=GUI.HorizontalSlider(new Rect(x,y+298,207,22),volume,0,1);
+        sound.Music=GUI.HorizontalSlider(new Rect(x+228,y+298,212,22),sound.Music,0,1);
+        AudioListener.volume=Application.isBatchMode?0:volume;
         if(net!=null){
             InviteButton(x,y+345,440,48);
             VoiceButton(x,y+410,440,48);y+=147;
@@ -176,16 +179,17 @@ public sealed partial class Shift
         Shade(left,y,1070,712);
         float x=left+52;Brand(x,y+34);
         Label(x,y+73,950,77,"ПАМЯТКА БРИГАДЕ",57,Snow,0,true);
-        string[] titles={"01    ВЫЛАЗКА","02    КВОТА","03    ОБОРОНА","04    СПАСЕНИЕ","05    РЕЙС 17"};
+        string[] titles={"01    ВЫЛАЗКА","02    КВОТА","03    ОБОРОНА","04    СПАСЕНИЕ","05    РЕЙС 17","06    СЕВЕР FM"};
         string[] lines={"На борту откройте карту на E. Голосуйте за высадку.\nВ лесу карта на M. Ключ [6], кирка [7], пробник [8].",
             "E у навеса оставит добычу до прилёта дирижабля.\nДважды R продаст груз за 70%. В квоту он не попадёт.",
             "Держите луч на груди зверя. Во время рёва ударьте вспышкой.\nБерегите генератор. Перепрыгивайте волну от топота.",
             "Зажмите E у раненого. Лёжа можно звать на помощь [Z].\nЧерез 35 с удерживайте R для возврата. Бинты [H].",
-            "После третьей ночи возьмите ящик со склада на E.\nПоднимитесь по трапу и нажмите E на жёлтых весах."};
+            "После третьей ночи возьмите ящик со склада на E.\nПоднимитесь по трапу и нажмите E на жёлтых весах.",
+            "Справа у верстака возьмите приёмник [E]. Станции [R].\nG поставит его, долгое нажатие бросит. Звук манит зверя."};
         for(int i=0;i<titles.Length;i++){
-            float v=y+154+i*90;
+            float v=y+139+i*78;
             Label(x,v,602,28,titles[i],19,Gold);
-            Label(x,v+25,610,60,lines[i],18,Snow);
+            Label(x,v+23,610,52,lines[i],18,Snow);
         }
         string[] keys={"WASD","Shift","Пробел","E","ЛКМ","ПКМ","F","X","1–0   Y","R   N","Q   Z","TAB","Esc"};
         string[] defs={"Движение","Бег","Прыжок","Работа / помощь / торговля","Удар / выстрел","Прицел [4] / вспышка","Налобный фонарь","Быстрая вспышка","Снаряжение","Перезарядка / сеть базы","Пеленг / зов бригады","Планшет","Меню"};

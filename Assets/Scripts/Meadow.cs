@@ -16,7 +16,7 @@ public sealed partial class ResinField
         if(groves!=null){
             groves.range=range switch {0=>100,1=>136,2=>164,_=>178};
             groves.detail=range switch {0=>36,1=>52,2=>69,_=>85};
-            groves.shadowDetail=shadows switch {0=>0,1=>9,2=>16,3=>23,_=>31};
+            groves.fullCanopy=shadows>=4;
         }
         // Stop the blades short of the closest missing corner. Repair changes
         // one patch per step, retaining the old mesh until its replacement exists.

@@ -103,7 +103,10 @@ public sealed partial class Contract
             if(moth){
                 h.Set(Hunt.Chase);
                 if(Flat(ray)>1.24f)Advance(h,FlatDir(ray),dt*6.4f);
-                else h.yaw+=dt*123;
+                else{
+                    h.Set(Hunt.Listen);
+                    h.yaw=Mathf.DeltaAngle(0,h.yaw+Mathf.DeltaAngle(h.yaw,Heading(ray))*dt*4);
+                }
             }else{
                 h.Set(Hunt.Recover,.65f);
                 Advance(h,-FlatDir(ray),dt*6.4f);

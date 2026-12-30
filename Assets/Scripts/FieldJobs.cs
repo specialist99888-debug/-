@@ -46,7 +46,10 @@ public sealed partial class Contract
         if(courier>=0&&crew[courier]==p)return ByWinch(p)||(Machine(7)-p.p).sqrMagnitude<2.8f*2.8f&&ReachMachine(p,7)?FirstMachine+7:-1;
         if(AtSwitch(p))return SurgeTask;
         int i=Trails.Near(p.p,2.7f);
-        if(i>=0&&!Searched(i)&&Mathf.Abs(p.p.y-Trails.At(i).y)<1.9f)return FirstTrail+i;
+        if(i>=0&&!Searched(i)){
+            V target=Trails.At(i);
+            if(Mathf.Abs(p.p.y-target.y)<1.9f&&Facing(p,target)&&Touch(p,target+V.up*.837f,.248f))return FirstTrail+i;
+        }
         int site=District.Site(p.p);
         if(site<0)return -1;
         bool Near(int j)=>(Machine(j)-p.p).sqrMagnitude<2.8f*2.8f;
@@ -138,6 +141,7 @@ public sealed partial class Contract
         int j=work-FirstMachine;
         int site=Area(j);
         if(j>=15){
+            if(Emptied(site))return;
             keyring|=1<<(site+6);
             boards++;steel++;meds++;Refill(p,6,5,1);
             News(District.Names[site]+"   /   Найдены боезапас и аптечка","loot");return;

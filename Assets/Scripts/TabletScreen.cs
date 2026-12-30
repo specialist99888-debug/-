@@ -84,8 +84,8 @@ internal sealed partial class TabletScreen
         photo.gameObject.SetActive(true);photo.texture=tex;
         if(tex==portrait){
             ink.Tile(x,y,w,h,7,Soot);
-            photo.uvRect=new Rect(.134f,.65f,.73f,.34f);
-        }else photo.uvRect=new Rect(0,0,1,1);
+        }
+        photo.uvRect=new Rect(0,0,1,1);
         photo.rectTransform.anchoredPosition=new P(x,-y);
         photo.rectTransform.sizeDelta=new P(w,h);
     }

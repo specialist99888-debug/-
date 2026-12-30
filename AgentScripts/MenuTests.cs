@@ -59,6 +59,7 @@ public static class MenuTests
             if(n<30)throw new Exception("Menu schema changed");
             return $"PASS {n} text boxes, {count} tabs, smallest tested font {min}px, player {Application.version}";
         }finally{
+            style.font=null;
             UnityEngine.Object.DestroyImmediate(font);
             if(impact)UnityEngine.Object.DestroyImmediate(impact);
         }

@@ -197,7 +197,7 @@ public sealed partial class Contract
             if(p.dial!=Frequency){Tell(id,"Ищите максимум приёма");return;}
             cacheKnown=true;
             foreach(var other in crew)if(other!=null&&other.panel==PanelKind.Radio)ClearPanel(other);
-            PlayHands(p,Gesture.Turn);
+            PlayHands(p,Gesture.Beacon);
             News("Тайник   /   X "+Mathf.RoundToInt(Cache.x)+"   Z "+Mathf.RoundToInt(Cache.z),"bell");
         }else if(p.panel==PanelKind.Power){
             if(op>=Op.Fuse1&&op<=Op.Fuse3){
@@ -208,7 +208,7 @@ public sealed partial class Contract
             if(p.fuses!=7){Tell(id,"Нужны три зелёных контакта");return;}
             panelUsed=true;broken=false;raidDelay=18;
             if(fuel<=0)backup=Mathf.Max(35,backup);
-            ClearPanel(p);PlayHands(p,Gesture.Repair);
+            ClearPanel(p);PlayHands(p,Gesture.Press);
             News(fuel>0?"Сеть восстановлена":"Пуск от резерва   /   Заправьте генератор","repair");
         }else if(turn!=0){
             p.pressure=Mathf.Clamp(p.pressure+10*turn,0,100);

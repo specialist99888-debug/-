@@ -88,11 +88,18 @@ public sealed partial class HandArt
 {
     V leftHandle,rightHandle;
     public void SetCaseGrip(V left,V right){leftHandle=left;rightHandle=right;}
-    V CasePalm(V world,float grip,V rest){
-        var offset=root.parent.InverseTransformPoint(world);
-        if(offset.z<=.015f)return rest;
-        float z=Mathf.Clamp(offset.magnitude,.57f,.975f);
-        V aimed=offset.normalized*z;
+    // Hands actually straddle the bar in world space. Keep the glove on its
+    // top surface so the underside and the far fingertips are occluded.
+    Q CaseBasis(){
+        V across=root.InverseTransformVector(rightHandle-leftHandle);
+        V up=root.InverseTransformVector(V.up);
+        V forward=V.Cross(across,up);
+        return forward.sqrMagnitude>.0001f?Q.LookRotation(forward,up):Q.identity;
+    }
+    V CasePalm(V world,float grip,V rest,Q basis){
+        V local=root.InverseTransformPoint(world);
+        if(local.z<=.007f)return rest;
+        V aimed=local+basis*new V(0,.063f,-.023f);
         return V.Lerp(rest,aimed,grip);
     }
 }

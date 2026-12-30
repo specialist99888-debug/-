@@ -19,7 +19,7 @@ public sealed partial class Shift : MonoBehaviour
     Mira passenger;
     HandArt hands;
     Transform ship,horrorRoot;
-    readonly Transform[] lockerLids=new Transform[District.Camps.Length];
+    readonly ChestArt[] lockerLids=new ChestArt[District.Camps.Length];
     Light sun;
     PineAudio sound;
     NorthSession net;
@@ -61,7 +61,10 @@ public sealed partial class Shift : MonoBehaviour
         Application.runInBackground=true;
         alias=PlayerPrefs.GetString("Worker","Лесоруб");
         sensitivity=PlayerPrefs.GetFloat("Mouse",2.3f);volume=PlayerPrefs.GetFloat("Mix",.72f);
-        AudioListener.volume=Application.isBatchMode?0:volume;
+        if(PineAudio.Silent){
+            AudioListener.volume=0;
+            AudioListener.pause=true;
+        }else AudioListener.volume=volume;
         var scene=Piece("Участок 17");
         field=new ResinField(scene);
         Structures.Camp(scene);ship=Structures.Airship(scene);passenger=new Mira(ship);
@@ -75,6 +78,7 @@ public sealed partial class Shift : MonoBehaviour
             lockerLids[i]=LostArt.Build(clearing,i);
         }
         BuildDetail(scene);MakeFreight(scene);MakeSignals(scene);MakePort(scene);
+        fieldSet=new SeverCabinet(scene);
         horrorRoot=Piece("Лесные твари");
         for(int i=0;i<N;i++){
             var body=NewBody(i);
@@ -83,7 +87,7 @@ public sealed partial class Shift : MonoBehaviour
         }
         beast=new BearArt(transform);
         eye=Piece("Взгляд").gameObject.AddComponent<Camera>(); eye.tag="MainCamera";
-        eye.gameObject.AddComponent<AudioListener>();
+        if(!PineAudio.Silent)eye.gameObject.AddComponent<AudioListener>();
         eye.fieldOfView=68;eye.nearClipPlane=.034f;eye.farClipPlane=210;eye.allowHDR=true;
         eye.clearFlags=CameraClearFlags.SolidColor;
         UniversalAdditionalCameraData settings=eye.GetUniversalAdditionalCameraData();
@@ -104,6 +108,7 @@ public sealed partial class Shift : MonoBehaviour
         InitImpacts();PrepareWeather(settings);field.AttachCamera(eye);InitPicture();
         sound=new PineAudio(transform);
         sound.Startles=PlayerPrefs.GetInt("Startles",1)!=0;
+        sound.Music=Mathf.Clamp01(PlayerPrefs.GetFloat("Music",.78f));
         field.Timber=at=>sound.At("fell",at,1.08f);
         Physics.SyncTransforms();OpenSlots();Show(ScreenMode.Title);
         opening=Application.isBatchMode?ReadyAt:0;
@@ -118,6 +123,7 @@ public sealed partial class Shift : MonoBehaviour
         if(Application.isBatchMode)return;
         PlayerPrefs.SetString("Worker",alias);
         PlayerPrefs.SetInt("Startles",sound.Startles?1:0);
+        PlayerPrefs.SetFloat("Music",sound.Music);
         PlayerPrefs.SetFloat("Mouse",sensitivity);PlayerPrefs.SetFloat("Mix",volume);
         PlayerPrefs.Save();
     }
@@ -126,6 +132,9 @@ public sealed partial class Shift : MonoBehaviour
 #if PINE_WORKER
         workerPipe?.Dispose();return;
 #else
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        EndOfflineMix();
+#endif
         directory?.Dispose();voice?.Dispose();net?.Dispose();sound?.Dispose();
         if(Confirming)RevertDisplay();
         if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
@@ -140,6 +149,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Show(ScreenMode next)
     {
+        if(next!=mode)setPress=-1;
         if(pictureOpen&&next!=mode)ClosePicture(false);
         typing=0;routePress=allText=false;
         if(next==ScreenMode.Title&&viewGrip)viewGrip.localScale=V.one;
@@ -221,7 +231,17 @@ public sealed partial class Shift : MonoBehaviour
         try{
             using var r=new BinaryReader(new MemoryStream(payload));
             var type=r.ReadByte();
-            if(type==3)Fired(Contract.Volley.Decode(r));
+            if(type==5){
+                if(payload.Length!=12)throw new InvalidDataException();
+                game.ReadSeals(r);
+            }else if(type==4){
+                game.fm.Read(r);
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+                if(probing)NoteReceiver();
+#endif
+                if(r.BaseStream.Position!=payload.Length)throw new InvalidDataException();
+            }
+            else if(type==3)Fired(Contract.Volley.Decode(r));
             else if(type==2)Feedback(r.ReadString(),r.ReadString());
             else if(type==1){
                 game.ReadSnapshot(r);
@@ -307,6 +327,7 @@ public sealed partial class Shift : MonoBehaviour
             Feedback("Сначала купите в магазине    "+ResinField.Gear[select],"click");select=-1;
         }
         float wheel=Input.mouseScrollDelta.y;
+        if(SetInputs(select,wheel))return;
         if(wheel!=0&&game.mill.power&&!game.Carrying(local)&&game.FixtureAt(me)==Contract.Fixture.MillDriver){
             Submit(wheel>0?Op.Use:Op.AltUse);return;
         }
@@ -446,6 +467,8 @@ public sealed partial class Shift : MonoBehaviour
             }
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
             else beast.Pose(t,game.bearPace,game.WeakSpot,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game,sound.Startles);
+            hands.Receiver(game.Tunes(local)?game.fm:null,t,dt,setPulse,turnVolume,
+                setPress<0?0:Mathf.Clamp01((Time.unscaledTime-setPress)/.32f));
             hands.Focus(game.WorkContact(me));
             hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress,me.tool):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):0,false,me,game.Hands(local));
             if(me.tool==Contract.Finder)hands.Tune(game.Strength(me));
@@ -459,7 +482,7 @@ public sealed partial class Shift : MonoBehaviour
                 V sight=plan-eye.transform.position;
                 if(sight.z>0&&V.Dot(sight.normalized,eye.transform.forward)>.81f)lowerTool=.69f;
             }
-            holster=Mathf.MoveTowards(holster,game.OnDeck(me)&&!game.Portage(local)?1:lowerTool,dt*4);
+            holster=Mathf.MoveTowards(holster,game.OnDeck(me)&&!game.Portage(local)&&!game.Tunes(local)?1:lowerTool,dt*4);
             hands.root.localPosition=V.down*(holster*.37f);
             hands.root.localRotation=Quaternion.Euler(33*holster,0,0);
         }
@@ -469,6 +492,7 @@ public sealed partial class Shift : MonoBehaviour
         hands.root.gameObject.SetActive(!title&&mode!=ScreenMode.Tablet&&holster<1&&!me.Dead&&!me.ThroughScope);
         DrawTablet(title,t,dt);LensEffects();
         bool landing=!title&&(game.Airborne||game.state==End.Evacuation||game.state==End.Escaped);
+        if(landing&&!ship.gameObject.activeSelf)passenger.OpenLedger();
         ship.gameObject.SetActive(landing);
         if(landing){
             ship.localPosition=V.up*game.Altitude;
@@ -503,6 +527,7 @@ public sealed partial class Shift : MonoBehaviour
                 else if(!p.Dead&&game.HeldBale(i) is { } held)a.CaseGrip(Lug(held,i,-1),Lug(held,i,1));
             }
         }
+        ShowSet(title,t,dt);
         UpdateDetail(title,dt);
         UpdateImpacts(dt,title);
         field.Render(eye.transform.position,title?null:game.hits,dt);
@@ -541,7 +566,6 @@ public sealed partial class Shift : MonoBehaviour
         Shader.SetGlobalFloat("_Burst",flare*1.65f);
         Shader.SetGlobalFloat("_Throw",!title&&me.lens?42:29);
         Shader.SetGlobalFloat("_Torch",!title&&me.Lamp&&!game.Dimmed(local)?1:0);
-        Shader.SetGlobalInt("_InvisibleSources",title?3:0);
         Shader.SetGlobalVector("_SearchOrigin",title?workers[1].TorchLens:Contract.LampOrigin);
         if(title){
             V aim=workers[1].TorchAxis;
@@ -585,15 +609,14 @@ public sealed partial class Shift : MonoBehaviour
             Lamp(9,7.6f,9,4*f);
         }
         for(int k=0;k<lockerLids.Length;k++){
-            bool sealedBox=title||!game.Opened(k);
-            if(lockerLids[k].gameObject.activeSelf!=sealedBox)lockerLids[k].gameObject.SetActive(sealedBox);
+            lockerLids[k].Show(!title&&game.EmergencyOpen(k),!title&&game.Opened(k),dt);
         }
         if(!title){
             if(game.freight.Available&&game.freight.lead<0&&me.Near(game.freight.centre,24)){
                 var c=game.freight.centre;Lamp(c.x+.36f,c.y+.69f,c.z,2.4f+.37f*Mathf.Sin(t*5));
             }
             int nearCache=District.CampAt(me.p,35);
-            if(nearCache>=0&&!game.Opened(nearCache)){
+            if(nearCache>=0&&!game.EmergencyOpen(nearCache)){
                 var c=District.Camps[nearCache];Lamp(c.x-.46f,c.y+1.05f,c.z+.127f,4.7f);
             }
             int post=District.Site(me.p,72);
@@ -659,6 +682,11 @@ public sealed partial class Shift : MonoBehaviour
         }
         Shader.SetGlobalVectorArray("_Lamps",pools);Shader.SetGlobalInt("_Count",count);
         WeatherFront(title,rain,dt);
+        sound.InMenu=mode==ScreenMode.Title&&!Curtain&&!filming;
+        sound.Shelter=Mathf.Clamp01(shelter);
+        sound.PausedFM=!client&&(mode==ScreenMode.Pause||mode==ScreenMode.Guide);
+        sound.Talking=false;
+        if(voice!=null)for(int i=0;i<N;i++)if(voice.Speaking(i)){sound.Talking=true;break;}
         sound.Weather(dt,rain*(1-.79f*shelter),!title&&District.Depth(me.p)>.09f?me.speed:0);
         sound.Tick(dt,night,title?0:me.speed,title||!game.hunting?100:Contract.Flat(me.p-game.bear),title?12:Contract.Flat(me.p-Contract.Engine),title||game.powered);
     }

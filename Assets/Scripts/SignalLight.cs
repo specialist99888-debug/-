@@ -54,6 +54,9 @@ public sealed partial class Shift
         public void Begin(Transform view){n=0;eye=view.position;up=view.up;right=view.right;}
         public void Dot(V point,float size,Color tint,float height=1){
             if(n>=Capacity||size<.0005f||(eye-point).sqrMagnitude<.21f)return;
+            // The additive branch uses a zero alpha sentinel. Prevent a fading
+            // smoke particle from rounding into a full-strength light in Color32.
+            if(tint.a>0&&tint.a<1f/255)return;
             V x=right*size,y=up*(size*height);
             int k=n*4;n++;
             pos[k]=point-x-y;pos[k+1]=point-x+y;pos[k+2]=point+x+y;pos[k+3]=point+x-y;
@@ -85,7 +88,12 @@ public sealed partial class Shift
         var star=new Geo();
         star.Rod(V.up*-.079f,V.up*.047f,.045f,.035f,"a13626",8);
         star.Rod(V.up*-.079f,V.up*-.066f,.047f,.047f,"5c413a",8);
-        star.Ball(V.up*.046f,new V(.076f,.098f,.076f),"!ffbe52",8,5);
+        star.Rod(V.up*.021f,V.up*.079f,.046f,.044f,"aa8b64",8);
+        star.Rod(V.up*.074f,V.up*.115f,.039f,.033f,"!ffb841",8);
+        for(int j=0;j<5;j++){
+            V foot=V.up*.083f+Polar(1.257f*j)*.021f;
+            star.Rod(foot,foot+V.up*(.063f+.032f*Mathf.Cos(9*j)),.021f,.003f,"!ff812f",5);
+        }
         for(int i=0;i<Contract.Limit;i++){
             fieldBeacons[i]=i==0?radio.Make(scene,"Переносной маяк"):Instantiate(fieldBeacons[0],scene,false);
             flareHeads[i]=i==0?star.Make(scene,"Сигнальная ракета"):Instantiate(flareHeads[0],scene,false);
@@ -98,12 +106,12 @@ public sealed partial class Shift
         float age=star.age-star.flight;
         float strength=Mathf.Min(1,star.Left*1.6f)*(.93f+.048f*Mathf.Sin(29*t)+.021f*Mathf.Cos(85*t));
         if(count<pools.Length&&me.Near(p,42)&&strength>.02f){
-            pools[count++]=new Vector4(p.x,p.y+.42f,p.z,strength*(age<0?4.7f:9.2f));
+            pools[count++]=new Vector4(p.x,p.y+.246f,p.z,strength*(age<0?4.7f:9.2f));
         }
         var body=flareHeads[i];body.position=p;
         body.up=age<0?(star.At-star.Point(Mathf.Max(0,star.age-.012f))+V.up*.0001f).normalized:V.up;
-        particles.Dot(p+.064f*V.up,1.08f*strength,new Color(.47f,.077f,.024f,0));
-        particles.Dot(p+.064f*V.up,.34f*strength,new Color(.91f,.32f,.048f,0));
+        particles.Dot(p+.101f*V.up,.512f*strength,new Color(.29f,.055f,.015f,0),1.16f);
+        particles.Dot(p+.128f*V.up,.178f*strength,new Color(.76f,.24f,.033f,0),1.52f);
         for(int j=1;j<=16;j++){
             float a=star.age-.0083f*j;
             if(a<0||a>star.flight)continue;
@@ -122,7 +130,7 @@ public sealed partial class Shift
             float f=Mathf.Repeat(age/2.32f+j/18f,1);
             if(f>age/2.32f)continue;
             V smoke=new V(.48f*f*f+.11f*Mathf.Sin(j*1.72f+f*3),.15f+2.56f*f,.22f*f);
-            particles.Dot(p+smoke,.22f+f*.79f,new Color(.52f-.35f*f,.089f,.076f,.247f*(1-f)*strength));
+            particles.Dot(p+smoke,.129f+f*.515f,new Color(.227f-.176f*f,.055f,.046f,.218f*(1-f)*(1-f)*strength),1.32f);
         }
     }
 

@@ -3,7 +3,7 @@ using V=UnityEngine.Vector3;
 
 public sealed partial class Shift
 {
-    // The safe remains solid when its lid has been taken off. A walkable raised
+    // The safe remains solid when its lid swings up. A walkable raised
     // floor keeps the door and the supply locker above the flood mark at the pier.
     void Archive(Transform scene,int site){
         var house=Piece("Архив",scene);
@@ -93,9 +93,13 @@ public sealed partial class Shift
             for(int j=0;j<5;j++)Box(g,x,2.211f-.107f*j,2.721f,.219f+j%2*.149f,.037f,.021f,wood);
             Box(g,x,2.341f,2.704f,.134f,.062f,.054f,mark);
         }
-        Box(g,0,.63f,2,1.72f,.87f,.876f,darkMetal);
+        Box(g,0,.464f,2,1.72f,.541f,.876f,darkMetal);
+        for(int side=-1;side<=1;side+=2){
+            Box(g,0,.891f,2+side*.407f,1.72f,.325f,.06f,darkMetal);
+            Box(g,side*.811f,.887f,2,.099f,.323f,.787f,darkMetal);
+        }
         Solid(house,Pt(0,.628f,2),Pt(1.72f,.876f,.876f));
-        Box(g,0,1.064f,2,1.561f,.018f,.756f,"18191d");
+        Box(g,0,.742f,2,1.561f,.018f,.756f,"18191d");
         for(int i=-1;i<=1;i+=2){
             Box(g,i*.753f,.659f,1.543f,.111f,.788f,.062f,tin);
             Box(g,i*.852f,1.098f,2,.084f,.167f,.921f,tin);
@@ -116,6 +120,6 @@ public sealed partial class Shift
         Striped(safe,Pt(0,1.111f,1.505f),1.321f);
         Box(safe,0,.93f,1.481f,.792f,.198f,.086f,edge);
         Box(safe,0,.94f,1.423f,.674f,.073f,.062f,"!a5e55b");
-        vault[site]=safe.Make(house,"Тайник");
+        vault[site]=new ChestArt(house,safe,Pt(0,1.051f,2.447f),Pt(-.108f,.751f,2),.888f,8);
     }
 }

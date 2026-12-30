@@ -11,7 +11,7 @@
 - Протокол 12 использует MovementWire.cs, GuestTravel.cs и TriggerFeedback в GunTiming.cs. Груз и сигналы находятся в Freight.cs, FreightArt.cs и FreightView.cs.
 - Помощь раненым, страховка и выпавший груз находятся в Rescue.cs и RescueView.cs. Обрыв связи и возврат в живой контракт обрабатывает Rejoin.cs. Лимиты и цены боезапаса лежат в Supplies.cs. Логику охоты ищи в BearSenses.cs, BearRoute.cs, BearRoom.cs и BearTrail.cs, блокировку проходов в Fort.cs. Переход квот находится в Ledger.cs, Daybreak.cs и Voyage.cs. Полки и доставка на весы находятся в Porter.cs, Shift.Port.cs и Structures.Port.cs. Проверяй их через VoyageTests и Checks/VoyageViews.txt. План этапов описан в Docs/Voyage.md. Campaign.cs и FlightBook.cs сохраняют каждый рейс в Application.persistentDataPath/Flights с резервной копией. QuotaFile.cs читает прежние PineSolo.dat и PineCrew.dat. Тестам выделяй отдельный каталог Logs, как в FlightTests. В обычном пакетном режиме игровые слоты не открываются.
 - Планшет и выбор рейса находятся в ShiftTablet.cs, TabletScreen.cs и TabletPages.cs. Приборы находятся в FieldSignals.cs, SignalTools.cs, SignalLight.cs, FieldInstruments.cs и PanelDisplay.cs. Исходные данные Миры подключены через Mira.Crew.cs. Инструменты конвертации описаны в BuildTools/Pilot.
-- В Assets/Resources находятся Woodcut.shader, Ink.shader и сетевая заготовка Brigade.prefab. В Assets/Settings лежит конфигурация URP.
+- В Assets/Resources находятся Woodcut.shader, Ink.shader, PineShadows.hlsl, модели и звук. Общий эфир находится в SeverFM.cs, Contract.FM.cs, Contract.FallFM.cs, Shift.FM.cs и PineAudio.FM.cs. Крышки и содержимое ящиков находятся в Contract.Stashes.cs и ChestArt.cs. Погоня и звуковые события находятся в ForestPursuit.cs и PineAudio.Encounter.cs. Проверяй Миру через PilotTests, повязку через DressingTests. В Assets/Settings лежит конфигурация URP.
 - Проверки вне Assets находятся в AgentScripts и Checks. Выходные файлы в Builds, логи в Logs. В Git хранить исходники с .meta и документацию.
 
 - Локальная графика находится в PictureOptions, Shift.Picture*, PineGPU, PineUpscaler, PinePacing, ForestBatches и Resources/PineSky.hlsl. Для масштабирования нужны модули AMD и NVIDIA и определение ENABLE_UPSCALER_FRAMEWORK. Нативный модуль задержки собирается командой `./Checks/BuildLatency.ps1`. При сборке Windows рядом с exe нужны AMDUnityPlugin.dll, NVUnityPlugin.dll и nvngx_dlss.dll. Используй PackWindows, затем SmokeWindows.
@@ -19,7 +19,7 @@
 
 ## Проверка
 
-Пользователь заметил, что во время захвата кадров открывалась Unity и экран двигался в стороны. Береги фокус и мышь пользователя. Для обычных проверок предпочитай скрытый режим -batchmode -nographics. Не переключай виды на рабочем столе ради снимков. Не закрывай другие экземпляры редактора пользователя. Команды Pipeline выполняются в корне проекта.
+Пользователь заметил, что во время захвата кадров открывалась Unity и экран двигался в стороны. Береги фокус и мышь пользователя. Для обычных проверок используй скрытый режим -batchmode -noaudio -nographics. На этом ПК пользователь слышал звуки ускоренных прогонов даже при нулевой громкости. Для повторной проверки готовых файлов используй SmokeWindows.ps1 -VerifyOnly, без запуска игры. Ускоренные прогоны, скриншоты и работу с голосом проводи только в версии с отключёнными источниками звука, под контролем CheckSilentBuild.ps1. Системную громкость, микрофон и микшер Windows не изменяй. Не переключай виды на рабочем столе ради снимков. Не закрывай другие экземпляры редактора пользователя. Команды Pipeline выполняются в корне проекта.
 
 Пример запуска отдельного фонового редактора для закрытого проекта в PowerShell 7.
 
@@ -34,12 +34,17 @@ unity command script recompile_status
 
 Дождись завершения компиляции. В свежей пустой сессии выполни Prepare.Run для открытия сохранённой District17 и установки параметров сборки. Если редактор уже открыт с несохранёнными изменениями пользователя, оставь сцену как есть. Для тестов нужна сохранённая сцена в Edit Mode.
 
+Перед сборкой Windows после Linux переключи редактор на StandaloneWindows64 и дождись готовности. В режиме Linux редактор не видит модули AMD и NVIDIA для рабочего стола.
+
 ~~~powershell
+unity command script eval 'return UnityEditor.EditorUserBuildSettings.SwitchActiveBuildTargetAsync(UnityEditor.BuildTargetGroup.Standalone,UnityEditor.BuildTarget.StandaloneWindows64);'
+unity status --until-ready
 unity command script run --file AgentScripts/Prepare.cs --entry Prepare.Run
 unity command script run --file AgentScripts/MenuTests.cs --entry MenuTests.Run
 unity command script run --file AgentScripts/ContractTests.cs --entry ContractTests.Run
 unity command script run --file AgentScripts/SiteTests.cs --entry SiteTests.Run
 unity command script run --file AgentScripts/MonsterTests.cs --entry MonsterTests.Run
+unity command script run --file AgentScripts/EncounterTests.cs --entry EncounterTests.Run
 unity command script run --file AgentScripts/SiegeTests.cs --entry SiegeTests.Run
 unity command script run --file AgentScripts/AudioTests.cs --entry AudioTests.Run
 unity command script run --file AgentScripts/SpeechTests.cs --entry SpeechTests.Run
@@ -47,14 +52,14 @@ unity command script run --file AgentScripts/WorldTests.cs --entry WorldTests.Ru
 unity command script run --file AgentScripts/CrewLoopback.cs --entry CrewLoopback.Run
 ./Checks/TestNetwork.ps1
 unity command console status
-unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.10.0/PINE & PANIC.exe'
+unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.11.0/PINE & PANIC.exe'
 ~~~
 
-Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.10.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
+Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.11.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
 
 После изменения BuildTools/Voice/ResinMic.cpp запусти `./Checks/BuildMic.ps1` с установленными MSVC x64 и Windows SDK. Обнови импорт Assets/StreamingAssets/ResinMic.exe. `./Checks/TestMic.ps1` проверяет таймауты и отмену на отдельной версии имитатора без доступа к устройствам. Для голосового теста двух клиентов используй `./Checks/TestNetwork.ps1 -Players 2`. Проверка настоящего устройства `./Checks/CheckLocalMic.ps1 -CheckDevice` требует отдельного согласия владельца. Счётчик не сохраняет и не воспроизводит звук, отключается автоматически.
 
-В том же скрытом Play Mode нужны MovementTests.Run, FreightTests.Run, KitTests.Run, TransferTests.Run, CutterTests.Run и TreadTests.Run. Для проверки готового игрока используй `./Checks/SmokeWindows.ps1 -Graphics`. CrewLoopback проверяет команды шести игроков в памяти. TestNetwork.ps1 запускает службу комнат локально. Для проверки сети игры в остановленном фоновом редакторе собери отдельный игрок с RESIN_TEST_DRIVER.
+В том же скрытом Play Mode нужны MovementTests.Run, FreightTests.Run, KitTests.Run, TransferTests.Run, CutterTests.Run и TreadTests.Run. Для проверки готового игрока используй `./Checks/SmokeWindows.ps1 -VerifyOnly`. CrewLoopback проверяет команды шести игроков в памяти. TestNetwork.ps1 запускает службу комнат локально. Для проверки сети игры в остановленном фоновом редакторе собери отдельный игрок с RESIN_TEST_DRIVER.
 
 ~~~powershell
 unity command script run --file AgentScripts/ProbeBuild.cs --entry ProbeBuild.Run
@@ -68,6 +73,8 @@ unity command script run --file AgentScripts/WorldBuild.cs --entry WorldBuild.Wi
 Get-Content Logs/WorldBuild.txt
 ./Checks/TestNetwork.ps1 -Directory
 ./Checks/TestNetwork.ps1 -Players 6
+./Checks/CheckFM.ps1
+./Checks/ProbeViews.ps1 -InputFile Checks/PredatorViews.txt -Width 1280 -Height 720 -DefaultAPI
 ./Checks/ProbeViews.ps1 -InputFile Checks/Lighting.txt -Width 2560 -Height 1351 -DefaultAPI
 ./Checks/Reel.ps1 -InputFile Checks/Takes.txt -Width 1280
 ./Checks/EncodeReel.ps1 -Directory Logs/Reel-<номер>
@@ -77,9 +84,11 @@ Get-Content Logs/WorldBuild.txt
 
 Совместимость по сети требует одинакового детерминированного порядка ресурсов и одинаковой версии протокола. Не меняй порядок данных без обновления чтения и тестовых снимков. Перед релизом проверь путь к смоле, продажу, питание, обе покупки оружия, ослепление Хозяина, помощь упавшему игроку, поражение и посадку. Прогони подключение с отдельного ПК при наличии второго устройства. Не публикуй артефакты и не меняй настройки сети Windows без запроса пользователя.
 
-В скрытом Play Mode дополнительно выполни сценарии AgentScripts через команду `unity command script run --file AgentScripts/QuotaTests.cs --entry QuotaTests.Run`, подставляя имена FlightTests, QuotaTests, FreightTests, MovementTests, KitTests, TransferTests, CutterTests, TreadTests, CameraTests, FieldSession, FrontierTests, YardTests, TabletTests, PilotTests, SignalTests, HuntTests, RescueTests, RejoinTests, ReachTests, ReplayTests, ShelterTests, VoyageTests, MillTests, PitTests, PierTests, StrokeTests, FieldOverlayTests и OpeningTests. После проверок верни редактор в Edit Mode. Команда `python BuildTools/Audio/hunt.py --check` анализирует новые эффекты без звукового выхода.
+В скрытом Play Mode дополнительно выполни сценарии AgentScripts через команду `unity command script run --file AgentScripts/QuotaTests.cs --entry QuotaTests.Run`, подставляя имена ReceiverTests, DressingTests, StashTests, FlightTests, QuotaTests, FreightTests, MovementTests, KitTests, TransferTests, CutterTests, TreadTests, CameraTests, FieldSession, FrontierTests, YardTests, TabletTests, PilotTests, SignalTests, HuntTests, RescueTests, RejoinTests, ReachTests, ReplayTests, ShelterTests, VoyageTests, MillTests, PitTests, PierTests, StrokeTests, FieldOverlayTests и OpeningTests. После проверок верни редактор в Edit Mode. Команда `python BuildTools/Audio/hunt.py --check` анализирует новые эффекты без звукового выхода.
 
 Входное меню находится в Shift.FirstLight и Shift.Projector. Фильм Assets/StreamingAssets/Briefing.mp4 входит в сборку. Проверки ProbeViews с режимом cinema открывают локальный фильм без аудиовыхода и проверяют перемотку, паузу и возврат. Режим film и сценарии Checks/BriefingShots.txt и Checks/TrailerShots.txt работают только в сборке ProbeBuild. После проверки обычной сборки и ZIP запусти `./Checks/BuildInstaller.ps1`. Он собирает EXE, проверяет содержимое через административное извлечение MSI в Logs и сохраняет снимки мастера без установки на ПК.
+
+После подготовки NetProbe проверь приёмник и поведение зверей через CheckFM.ps1. Локально CheckFM проверяет длительность, каналы, формат и пики через ffprobe и ffmpeg с выходом null. Прогон AudioRenderer через CheckFM.ps1 -IsolatedMix и запись звуковой дорожки Reel.ps1 -FileSound возможны только на изолированной машине без устройств воспроизведения. На этом ПК эти режимы заблокированы. Наборы для проверки графики находятся в Checks и включают ReceiverViews, PredatorViews, AmbushViews, ShadowViews, ShadowWalk, DressingViews, HandsViews, ParcelViews, CacheViews и PilotShots. В рабочих сборках эти тестовые команды должны отсутствовать.
 
 ## Документация
 

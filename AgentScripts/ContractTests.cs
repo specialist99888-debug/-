@@ -214,8 +214,15 @@ public static class ContractTests
                 Input(5,Op.Use,true);
                 Check(player.task==game.FirstLocker+i,"locker task");
                 Tick(60);
+                Check(game.EmergencyOpen(i)&&!game.Opened(i)&&game.meds==0,"visible supplies "+i);
+                Input(0,Op.Use,true);
+                Tick(15);
                 Check(game.Opened(i)&&player.hp==34&&game.meds==1&&Close(player.charge,60)&&player.flashes==Math.Min(before+1,6),"emergency supplies "+i);
                 game.Do(0,Op.Bandage);
+                Check(player.hp==34&&player.Dressing&&game.FreeDressings==0,"bandage reserved "+i);
+                Tick(31);
+                Check(player.hp==34&&player.Dressing&&game.meds==1,"no instant heal "+i);
+                Tick(10);
                 Check(player.hp==76&&game.meds==0,"bandage used "+i);
                 Input(5,Op.Use,true);
                 Check(player.task<0&&game.Locker(player)==-1,"locker only once");

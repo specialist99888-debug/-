@@ -20,8 +20,6 @@ Shader "Pine/Ink" {
  float _Night,_Twilight,_Torch,_Burst,_Rain,_Optics;
  float3 _Enemy,_Mist,_Aim;
  float4 _PineInk;
- float4 _Lamps[12];
- int _Count,_InvisibleSources;
  TEXTURE2D(_PineGrain);
  SAMPLER(sampler_PineGrain);
  float4 grain(float2 uv){return SAMPLE_TEXTURE2D(_PineGrain,sampler_PineGrain,uv);}
@@ -64,16 +62,8 @@ Shader "Pine/Ink" {
    float glow=search;
    float beam=pow(saturate(dot(_Aim,dir)),24.)*smoothstep(.72,7.,z);
    glow+=_Torch*beam*.032;
-   float surfaceDepth=length(world-_WorldSpaceCameraPos);
-   [loop] for(int j=_InvisibleSources;j<_Count;j++){
-     float3 L=_Lamps[j].xyz-_WorldSpaceCameraPos;
-     float along=dot(L,dir);
-     float d=length(L-dir*along);
-     if(along>.52 && along<surfaceDepth+.32 && _Lamps[j].w>0){
-         float visible=smoothstep(-.32,.04,surfaceDepth-along)*smoothstep(.52,1.92,along);
-         glow+=.36*exp2(-d*3.85)*(.32+.68*_Night)*visible;
-     }
-   }
+   // Only the torch and the visible search cone scatter through the air.
+   // Lamp pools illuminate surfaces, while the actual bulbs seed URP bloom.
    glow=clamp(glow,0.,.77)*smoothstep(.66,1.67,z);
    float a=saturate(ink+(1.-ink)*glow);
    float3 lit=lerp(float3(.002,.001,.005),float3(1.39,.581,.135),glow/max(.0001,a));
@@ -92,7 +82,7 @@ Shader "Pine/Ink" {
        float4 coord=TransformWorldToShadowCoord(samplePoint);
        // Directional cascades are orthographic, never divide by homogeneous w.
        coord.w=1.;
-       light+=MainLightRealtimeShadow(coord);
+       light+=lerp(MainLightRealtimeShadow(coord),1.,GetMainLightShadowFade(samplePoint));
      }
      shafts=saturate((light/max(_PineInk.z,1.)-.14)*1.163)*smoothstep(4.5,26.,z)*(.009+.198*pow(facing,3.8));
      shafts*=(1.-_Night)*(1.-smoothstep(.35,.81,_Rain))*(1.-ink);

@@ -15,6 +15,7 @@ Shader "Pine/Floodplain"
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+   #include "PineShadows.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
    #include "Shelter.hlsl"
@@ -136,7 +137,7 @@ Shader "Pine/Floodplain"
        float3 sky=pineSky(reflection,true)*float3(.813,.874,.933);
        sky+=sunAmount*float3(.49,.29,.12);
        float3 mirror=mirrorAt(w,reflection,sky,dist,.11+.29*peat+.074*_Rain);
-       float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(w));
+       float shadow=pineShadow(w);
        float day=1.-_Night*.76;
        float3 clear=lerp(float3(.114,.351,.347),float3(.068,.164,.214),smoothstep(.0,.85,depth));
        float3 marsh=lerp(float3(.238,.281,.163),float3(.108,.177,.156),smoothstep(.0,.33,depth));
@@ -176,10 +177,10 @@ Shader "Pine/Floodplain"
            float flare=saturate(dot(-h,normalize(view.xz+.0001))-abs(roll.x)*.21);
            float streak=pow(alignment,94.)*factor*(.61+1.12*shortWave.g);
            streak+=pow(flare,107.)*factor*(.084+.63*smoothstep(.46,.656,shortWave.b+.12*wave));
-           col+=hue*(streak+.09*factor*factor+filament*.28*factor);
+           col+=hue*(streak*.56+.09*factor*factor+filament*.23*factor);
        }
        col=lerp(col,_Mist*.94,1.-exp2(-pow(abs(dist*(.019+.019*_Night)*(1.+_Haze*.34)),1.72)));
-       col=clamp(col,0.,1.62);
+       col=pineSurface(col);
        return float4(col*col,1);
    }
    ENDHLSL

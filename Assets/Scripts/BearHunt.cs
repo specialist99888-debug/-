@@ -222,6 +222,7 @@ public sealed partial class Contract
             return;
         }
 
+        if(FollowSpeaker(dt))return;
         bool hindered=beam>0&&ward<=0;
         // A feint or rush already in progress is a commitment. Do not
         // cancel the sidestep midway just because the next howl is ready.

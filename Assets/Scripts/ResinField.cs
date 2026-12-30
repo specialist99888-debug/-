@@ -385,7 +385,7 @@ public sealed partial class ResinField
                 Plant(g,stones[j],p,scale,Quaternion.Euler(0,yaw,0));
             } else {
                 int genus=Species(Grove(p,pool),type);
-                Plant(g,trees[detailed?0:1,genus,j],p-up*.29f,scale,Quaternion.Euler(0,yaw,0),trees[1,genus,j]);
+                Plant(g,trees[detailed||groves!=null?0:1,genus,j],p-up*.29f,scale,Quaternion.Euler(0,yaw,0),trees[1,genus,j]);
             }
         }
         if(points.TryGetValue(q,out var list))foreach(int k in list){
@@ -396,7 +396,7 @@ public sealed partial class ResinField
             }
             if(n.kind!=1)continue;
             if(physics)g.Box(n.p+up*2.7f,new V(.94f,6,.94f),"554444");
-            else Plant(g,trees[detailed?0:1,0,k%Variants],n.p-up*.15f,1,Quaternion.identity,trees[1,0,k%Variants]);
+            else Plant(g,trees[detailed||groves!=null?0:1,0,k%Variants],n.p-up*.15f,1,Quaternion.identity,trees[1,0,k%Variants]);
         }
     }
 }

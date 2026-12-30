@@ -73,7 +73,7 @@ public sealed partial class Contract
             if(m.accepted==1&&!PlaceFind(Wharf+Strongbox(MarkedHouse)+new V(0,1.242f,-.049f),PackageKind.Post,CaseReward)){
                 Tell(id,"Освободите место для тары");return;
             }
-            PlayHands(p,Gesture.Unlock);m.digit=0;
+            PlayHands(p,Gesture.Press);m.digit=0;
             if(++m.accepted==2)AwardSite(1);else Tell(id,"Ещё одна цифра","latch");
             return;
         }
@@ -151,9 +151,8 @@ public sealed partial class Contract
             foreach(var p in crew)if(p!=null&&p.Near(v,4.45f))clear=false;
             if(!clear)continue;
             h.species=drowned?Species.Drowned:Species.Moth;
-            h.pos=v;h.yaw=Heading(target.p-v);h.hp=drowned?113:54;h.focus=id;h.visits++;
-            h.quiet=h.attention=h.fear=h.age=h.blocked=h.impact=h.revenge=h.investigate=0;
-            h.Set(Hunt.Surface,2.31f);return;
+            if(!CreatureSpace(h,v))continue;
+            h.Appear(id,v,target.p,2.31f);return;
         }
     }
 }

@@ -50,6 +50,11 @@ public static class FrontierTests
             Require(p.task==task,"Could not start "+task+" / "+c.Condition(p,task));
             Tick(Mathf.CeilToInt(c.Duration(task)/.04f)+1);
             Require(p.task<0,"Did not finish "+task);
+            if(c.IsChest(task)){
+                Require(c.ChestReady(task)&&c.FieldJob(p)==task,"Lifted lid has contents "+task);
+                Tick(10);c.InputFor(0,0,0,c.Bearing,0,false,0,Op.Use,true);
+                Tick(18);
+            }
         }
         void Project(int j){
             Move(Contract.Machine(j)-V.forward*1.35f);

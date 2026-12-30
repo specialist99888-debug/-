@@ -10,8 +10,24 @@ public sealed partial class HandArt
     bool showingHands;
     Item heldItem=Item.Count;
     readonly static V Y=V.up;
+    SeverCabinet carriedSet;
+    float setRaise,setTurn,setWind,setReach,turnAngle;
+    bool volumeKnob;
+    public void Receiver(SeverFM fm,float time,float dt,float pulse,bool volume,float wind){
+        bool show=fm!=null;
+        if(carriedSet.root.gameObject.activeSelf!=show)carriedSet.root.gameObject.SetActive(show);
+        setRaise=show?Mathf.MoveTowards(setRaise,1,dt*4.74f):0;
+        if(!show){setReach=0;return;}
+        volumeKnob=volume;
+        setReach=Mathf.MoveTowards(setReach,fm.offer>=0?1:0,dt*5);
+        setTurn=Interval(0,.35f,.64f,1,pulse);
+        turnAngle=Mathf.Lerp(56,35,Smooth(.3f,.72f,pulse));setWind=wind;
+        carriedSet.Readout(fm,time);
+    }
     void MakeWork(){
+        carriedSet=new SeverCabinet(root);
         for(int i=0;i<goods.Length;i++)goods[i]=HandProps.Create(root,(Item)i);
+        dressing=new Dressing(root,goods[(int)Item.Gauze].GetComponent<MeshRenderer>().sharedMaterial);
         for(int i=0;i<2;i++){
             var g=new Geo();
             float r=i==0?.0488f:.0348f;
@@ -80,6 +96,7 @@ public sealed partial class HandArt
         float approach=Smooth(0,.26f,t),outro=Smooth(.74f,1,t);
         float f=approach*(1-outro);
         float bob=.008f*Mathf.Sin(2.28f*time)+.014f*pace*Mathf.Sin(9*time);
+        if(motion.kind==Job.Wrap){WrapHands(t,bob);return;}
         V lp=new V(-.27f,-.59f,.44f),rp=new V(.278f,-.59f,.44f);
         Q l=Q.Euler(-11,27,6),r=Q.Euler(-11,-27,-6);
         float curl=.22f,pinch=.28f,other=.26f,point=0;
@@ -87,11 +104,32 @@ public sealed partial class HandArt
         float itemScale=1;
         V pos=default;Q rot=Q.identity;
         switch(motion.kind){
+            case Job.Broadcast:{
+                float lift=Smooth(0,1,setRaise);
+                float lean=Mathf.Sin(time*1.76f);
+                pos=new V(.051f+.012f*pace*Mathf.Sin(6*time)+.13f*setWind-.043f*setReach,
+                    -.211f+bob*.62f-.338f*(1-lift)+.044f*setTurn+.09f*setWind+.034f*setReach,.615f-.088f*setWind+.17f*setReach);
+                rot=Q.Euler(-17+7*(1-lift)+setTurn*2,9+lean*1.7f+setTurn*5,1.3f*lean+10*setWind);
+                carriedSet.root.localPosition=pos;
+                carriedSet.root.localRotation=rot;
+                lp=pos+rot*new V(-.209f,-.034f,-.019f);
+                // Pivot the grip about the centre of the ribbed dial so the
+                // fingertips stay on the rim throughout the twist.
+                Q roll=Q.AngleAxis(turnAngle-45,V.forward);
+                V knob=new V(volumeKnob?.05f:.126f,-.032f,-.095f)+roll*new V(.068f,-.017f,-.058f);
+                rp=pos+rot*(V.Lerp(new V(.209f,-.034f,-.019f),knob,setTurn)-V.forward*(setTurn*(1-setTurn)*.175f));
+                l=rot*Q.Euler(-9,-12,96);
+                r=rot*Q.Slerp(Q.Euler(-9,-6,-96),Q.AngleAxis(turnAngle,V.forward)*Q.Euler(-90,0,0),setTurn);
+                curl=.56f-.11f*setTurn;other=.59f;pinch=.72f-.2f*setTurn;point=setTurn*.18f;
+                break;
+            }
             case Job.Freight:{
                 float grip=Smooth(0,.69f,t);
-                lp=CasePalm(leftHandle,grip,lp);rp=CasePalm(rightHandle,grip,rp);
-                l=Q.Euler(12,21,-137);r=Q.Euler(12,-21,137);
-                curl=other=.16f+.64f*Smooth(.49f,.95f,t);pinch=.28f+.47f*grip;
+                root.localScale=V.one*.95f;
+                var basis=CaseBasis();
+                lp=CasePalm(leftHandle,grip,lp,basis);rp=CasePalm(rightHandle,grip,rp,basis);
+                l=basis*Q.Euler(5,3,-4);r=basis*Q.Euler(5,-3,4);
+                curl=other=.16f+.687f*Smooth(.49f,.95f,t);pinch=.31f+.46f*grip;
                 break;
             }
             case Job.Carry:case Job.Lift:case Job.Install:case Job.Feed:
@@ -141,7 +179,45 @@ public sealed partial class HandArt
                 r=Q.AngleAxis(angle,Z)*Q.Euler(-17,-41,84);
                 curl=other=.25f+.54f*f;pinch=.7f;break;
             }
-            case Job.Beacon:case Job.Turn:{
+            case Job.Repair:{
+                // Clamp the sliding jaw around the fastener, then pivot about
+                // the bolt rather than around the camera or the grip.
+                item=Item.Spanner;
+                float engage=Interval(0,.209f,.732f,1,t);
+                float turn=Smooth(.19f,.705f,t);
+                V bolt=viewGoal.HasValue?viewGoal.Value*.862f:new V(-.024f,-.029f,.832f);
+                rot=Q.AngleAxis(62-53*turn,Z)*Q.Euler(17,-4,0);
+                pos=V.Lerp(new V(.295f,-.652f,.392f),bolt-rot*new V(-.015f,.354f,0),engage);
+                EquipmentModels.Articulate(goods[(int)item].GetChild(0),5,.27f*engage,0);
+                rp=pos+rot*new V(.055f,-.007f,-.02f);
+                r=rot*Q.Euler(-2,-24,-89);
+                lp=V.Lerp(lp,bolt+new V(-.203f,-.062f,-.079f),engage);
+                l=Q.Euler(-6,21,-45);curl=.79f;pinch=.64f;other=.29f;break;
+            }
+            case Job.Turn:{
+                float move=Smooth(.21f,.76f,t);
+                V dial=viewGoal.HasValue?viewGoal.Value*.742f:new V(-.046f,-.052f,.792f);
+                r=Q.AngleAxis(-32+64*move,Z)*Q.Euler(11,-15,14);
+                rp=V.Lerp(rp,dial-r*new V(-.016f,-.026f,.069f),f);
+                curl=.22f+.35f*f;pinch=.66f;point=.26f;break;
+            }
+            case Job.Sample:case Job.PlantMark:case Job.CellSwap:{
+                bool swap=motion.kind==Job.CellSwap, lift=motion.kind==Job.Sample;
+                item=swap?Item.Cell:lift?Item.Sample:Item.Marker;
+                float fit=Smooth(.34f,.723f,t),put=lift?1-fit:fit;
+                pos=new V(.094f-put*.046f,-.122f-(1-f)*.51f-(swap?0:put*.126f),.51f+.261f*put);
+                rot=Q.Euler(-9+24*put,-14,swap?12-22*fit:-9);
+                rp=pos+rot*new V(.077f,.011f,.006f);
+                r=rot*Q.Euler(-3,6,-91);
+                curl=.68f;pinch=.73f;
+                if(swap||lift){
+                    lp=V.Lerp(lp,pos+rot*new V(-.081f,-.039f,.007f),f);
+                    l=rot*Q.Euler(-12,-7,91);other=.57f;
+                }
+                if(!lift&&t>.75f)item=Item.Count;
+                break;
+            }
+            case Job.Beacon:{
                 float turn=Mathf.Sin(t*17)*f,lockIn=Smooth(.61f,.72f,t);
                 item=Item.Radio;pos=new V(-.101f,-.138f-.55f*(1-f),.507f);
                 rot=Q.Euler(-6+lockIn*6,18,-6+turn);
@@ -151,17 +227,12 @@ public sealed partial class HandArt
                 r=rot*Q.Euler(-33,-62,32+42*turn);curl=.49f;other=.71f;pinch=.68f;
                 break;
             }
-            case Job.Wrap:case Job.Help:{
-                float wind=t*15;
-                bool wrap=motion.kind==Job.Wrap;
-                V centre=new V(-.151f,-.137f,.566f);
-                lp=V.Lerp(lp,wrap?centre+X*.092f:new V(-.17f,-.21f+.12f*t,.77f-.31f*t),f);
-                l=wrap?Q.Euler(-7,76,-62):Q.Euler(12,21,5);
-                rp=V.Lerp(rp,wrap?centre+new V(.207f+.023f*t,.089f*Mathf.Cos(wind),-.043f+.062f*Mathf.Sin(wind)):
-                    new V(.15f,-.26f+.18f*t,.756f-.31f*t),f);
-                r=wrap?Q.Euler(3,-41,21+Mathf.Sin(wind)*40):Q.Euler(13,-22,-9);
-                item=Item.Gauze;pos=rp+(wrap?new V(-.093f,.043f,-.029f):r*new V(0,.034f,.069f));
-                rot=r*Q.Euler(0,0,wrap?wind*57:0);
+            case Job.Help:{
+                lp=V.Lerp(lp,new V(-.17f,-.21f+.12f*t,.77f-.31f*t),f);
+                l=Q.Euler(12,21,5);
+                rp=V.Lerp(rp,new V(.15f,-.26f+.18f*t,.756f-.31f*t),f);
+                r=Q.Euler(13,-22,-9);
+                item=Item.Gauze;pos=rp+r*new V(0,-.045f,.021f);rot=r;
                 curl=.65f;other=.12f+.5f*t;pinch=.71f;
                 break;
             }
@@ -178,7 +249,6 @@ public sealed partial class HandArt
                 rp=V.Lerp(rp,new V(.131f,-.237f+.082f*lift,.73f-.13f*Smooth(.67f,.81f,t)),f);
                 l=Q.Euler(-23*lift,31,-84);r=Q.Euler(11-41*lift,-31,43);
                 other=.22f+.47f*lift;pinch=.69f;curl=.15f+.51f*Smooth(.44f,.67f,t);
-                if(t>.618f){item=Item.Gauze;pos=rp+new V(-.038f,.043f,.061f);rot=r;}
                 break;
             }
             case Job.Flare:{
@@ -194,10 +264,6 @@ public sealed partial class HandArt
                 if(viewGoal.HasValue)rp=V.Lerp(new V(.282f,-.59f,.44f),viewGoal.Value*.704f+new V(.032f,-.029f,-.061f),f);
                 r=Q.Euler(-12+22*push,-14,lever?72:-12);
                 curl=.18f+.53f*push;pinch=.32f+.4f*push;point=lever?0:1;
-                if(motion.kind==Job.Repair){
-                    lp=V.Lerp(lp,new V(-.129f,-.156f,.641f),f);l=Q.Euler(-24,17,-56);
-                    r=Q.Euler(-9,-34,41*Mathf.Sin(22*t));
-                }
                 break;
             }
         }

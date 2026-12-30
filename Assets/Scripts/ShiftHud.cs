@@ -115,6 +115,7 @@ public sealed partial class Shift
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
         int bagIndex=game.FindPack(me);
         if(me.Dead){if(quiet)RescuePanel(mx,my);}
+        else if(SetHint(ref hint,ref extra)){}
         else if(PortHint(ref hint,ref extra)){}
         else if(carrying){
             if(game.InReceiving&&parcel.lead==local){
@@ -166,6 +167,9 @@ public sealed partial class Shift
                 me.timber>0?"E   Заправить дровами   /   В наличии "+me.timber:"Для заправки принесите дрова";
             extra=game.flood&&!game.boosted?"N   Переключить на "+(game.charging?"прожектор":"зарядку"):
                 game.charger?"Идёт зарядка фонаря":"Зарядка отключена";
+        } else if(game.FieldJob(me) is var opened&&game.ChestReady(opened)){
+            hint="E   Забрать припасы";
+            extra=game.ChestContents(opened);
         } else if(game.FieldJob(me)>=0){
             int task=game.FieldJob(me),need=game.WorkTool(task);
             hint=game.FieldName(task);extra=game.Condition(me,task);
@@ -179,8 +183,10 @@ public sealed partial class Shift
                 if(game.Condition(me,task)=="")extra="Удерживайте E    /    Откроется ложный вызов [T]";
             }
         } else if(game.Locker(me)>=0){
-            hint="Ящик пропавшей бригады";
-            extra=me.tool==5?"Удерживайте E   /   Вскрыть ящик":"[6]    Ключ     /     удерживайте E";
+            int box=game.FirstLocker+game.Locker(me);
+            bool unsealed=game.ChestReady(box);
+            hint=unsealed?"E   Забрать припасы":"Ящик пропавшей бригады";
+            extra=unsealed?game.ChestContents(box):me.tool==5?"Удерживайте E   /   Вскрыть ящик":"[6]    Ключ     /     удерживайте E";
         } else if(job>=0||item>=0){
             int k=job>=0? -1:field.nodes[item].kind;
             int need=job>=0?Contract.JobTool(job,game.stations[job]):ResinField.Tool[k];
@@ -190,7 +196,7 @@ public sealed partial class Shift
         if(hint==""&&bagIndex>=0&&me.cargo>=me.Capacity){
             hint="Рюкзак полон";extra="Освободите место    /    "+Clock(game.lost[bagIndex].seconds);
         }
-        if(quiet&&!me.Dead&&!carrying&&who<0&&bagIndex<0){
+        if(quiet&&!me.Dead&&!carrying&&!game.Tunes(local)&&who<0&&bagIndex<0){
             var device=game.PanelAt(me);
             // The receiver and the bearing antenna have separate actions.
             // A secondary action must never replace a requirement for E.
@@ -216,16 +222,17 @@ public sealed partial class Shift
         if(quiet&&inCombat&&me.task<0&&!carrying&&!me.Dead&&hint!=""){
             EdgePrompt(hint,Gold,234);hint="";
         }
-        if(!me.Dead&&quiet&&rifle&&!carrying&&me.task<0&&(me.reload>0||me.Loaded==0)){
+        if(!me.Dead&&quiet&&rifle&&!carrying&&!game.Tunes(local)&&me.task<0&&(me.reload>0||me.Loaded==0)){
             string status=me.reload<=0?(me.Stock==0?"Патроны закончились":"R    Перезарядить"):
                 me.tool==3?(me.ReloadAge<GunTiming.Latch?"Смена магазина":"Досылание патрона"):
                 me.reloadStart==0&&me.tube>=me.reloadCount?"Досылание патрона":
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел");
             EdgePrompt(status,me.Stock==0?Coral:Gold,H-194);
         }
+        if(me.Dressing)hint="";
         if(hint!=""&&quiet&&drawField!=null)Prompt(hint,extra,mx,my);
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}
-        if(quiet&&drawField!=null){Vitals();Belt(carrying);}
+        if(quiet&&drawField!=null){Vitals();if(game.Tunes(local)&&!me.Dead)SetHud();else Belt(carrying);}
         if(hitMarker>0&&!me.Dead){
             float k=1-hitMarker/.18f;
             Color hit=flesh?Coral:Gold;hit.a=Mathf.Clamp01(1.44f-1.42f*k);

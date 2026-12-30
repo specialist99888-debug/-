@@ -140,6 +140,7 @@ public sealed partial class Contract
     }
     void LeaveForest(){state=Result.Escaped;News("Бригада вернулась домой","win");}
     void LiftOff(){
+        fm.Dock();
         passengers=Aboard;stranded=0;archiveNotes|=looted;
         for(int i=0;i<Limit;i++){
             var p=crew[i];if(p==null)continue;
@@ -216,7 +217,7 @@ public sealed partial class Contract
         ClearAbsentees();Array.Clear(lost,0,lost.Length);lockers=null;
         cycle++;day=1;state=Result.Live;time=0;peak=0;
         Array.Clear(stations,0,stations.Length);Array.Clear(ballot,0,Limit);
-        scavenged=0;looted=0;perks=wheels=0;keyring=0;
+        scavenged=0;looted=0;perks=wheels=0;keyring=0;ResetSeals();
         courier=-1;sawLoad=2;sawReady=false;sawTime=radioDelay=surge=0;
         Array.Clear(stars,0,Limit);Array.Clear(beacons,0,Limit);freight.Place(1);NextOrder();ResetLoot();ResetSignals();
         preparedDay=prey=0;CancelCharge();NightReset();InitHorrors();

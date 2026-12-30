@@ -13,7 +13,7 @@ public sealed partial class Shift
     readonly float[] previousFall=new float[N+1];
     static readonly float[] landAt={1.07f,.56f,1.24f,.87f,1.56f,1.96f};
     static readonly float[] chestAt={2.25f,.89f,1.32f,1.82f,1.32f,4.84f};
-    static readonly string[] lastSound={"snap","screech","splash","rustle","whisper","roar"};
+    static readonly string[] lastSound={"twig","chitter","splash","rustle","inhale","bellow"};
     readonly RaycastHit[] groundHits=new RaycastHit[12];
     int dropIndex,stainIndex;
     static Transform Quiet(Transform obj){

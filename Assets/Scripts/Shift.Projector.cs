@@ -21,7 +21,10 @@ public sealed partial class Shift {
             projector.isLooping=false;projector.renderMode=VideoRenderMode.APIOnly;
             projector.waitForFirstFrame=true;projector.skipOnDrop=true;
             projector.source=VideoSource.Url;
-            if(Application.isBatchMode)projector.audioOutputMode=VideoAudioOutputMode.None;
+            if(Application.isBatchMode||PineAudio.Silent){
+                projector.audioOutputMode=VideoAudioOutputMode.None;
+                projector.controlledAudioTrackCount=0;
+            }
             else{
                 booth=box.AddComponent<AudioSource>();booth.playOnAwake=false;booth.spatialBlend=0;
                 projector.audioOutputMode=VideoAudioOutputMode.AudioSource;

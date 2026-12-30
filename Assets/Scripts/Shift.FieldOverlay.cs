@@ -104,9 +104,7 @@ public sealed partial class Shift
 
     FieldOverlay overlay,drawField;
     void LateUpdate(){
-#if PINE_WORKER
-        return;
-#endif
+#if !PINE_WORKER
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
         if(viewRows!=null||probing)return;
 #endif
@@ -119,6 +117,7 @@ public sealed partial class Shift
             return;
         }
         PaintField(Screen.width,Screen.height);
+#endif
     }
     void PaintField(int width,int height){
         if(overlay==null){EnsureFonts();overlay=new FieldOverlay(heavy,bold);}
@@ -147,12 +146,23 @@ public sealed partial class Shift
     static readonly string[] beltKeys={"1","2","3","4","5","6","7","8","9","0","Y"};
     void Belt(bool carrying){
         var b=drawField.ink;
+        if(game.Portage(local)||carrying){
+            Plaque(W-188,H-63,164,43,soot);
+            Stamp(15,W-175,H-57,31);
+            Label(W-137,H-60,106,38,"X   ×"+me.flashes,18,vellum,1);
+            return;
+        }
         float spacing=Mathf.Min(61f,(W-550)/Contract.ToolCount);
         float start=W-spacing*Contract.ToolCount-20,y=H-102;
-        bool hands=game.Hands(local).Manual;
+        var gesture=game.Hands(local);
+        bool hands=gesture.Manual;
         float right=W-24;
         bool hot=me.tool==2||me.tool==3;
-        string tool=hands?carrying?"Ящик 17":game.courier==local?"Батарея":game.HeldBale(local)!=null?"На руках":"Работа":ResinField.Gear[me.tool];
+        string tool=hands?carrying?"Ящик 17":game.courier==local?"Батарея":game.HeldBale(local) is {} bale?Contract.PackageName(bale.kind):gesture.kind switch{
+            Contract.Gesture.Repair=>"Ключ",Contract.Gesture.Wrap=>"Перевязка",Contract.Gesture.Turn=>"Регулятор",
+            Contract.Gesture.Sample=>"Проба",Contract.Gesture.PlantMark=>"Маяк",Contract.Gesture.CellSwap=>"Аккумулятор",
+            Contract.Gesture.Beacon=>"Рация",Contract.Gesture.Help=>"Помощь",Contract.Gesture.Search=>"Осмотр",_=>"Работа"
+        }:ResinField.Gear[me.tool];
         string count=hands?"":hot?me.Loaded+" / "+(me.Stock-me.Loaded):me.tool==Contract.Launcher?"×"+me.rockets:me.tool==Contract.Prod?"×"+me.coils:"";
         float w=spacing*Contract.ToolCount-5;
         Plaque(start+1,y-45,w,34,glass);
@@ -193,10 +203,16 @@ public sealed partial class Shift
         var b=drawField.ink;
         float x=23,y=H-138;
         Plaque(x,y,250,114,glass,9);
-        if(game.meds>0&&me.hp<100&&!me.Dead){
+        if(me.Dressing){
+            float fill=game.Hands(local).phase/Contract.TieAt;
+            Plaque(x,y-48,216,42,soot);
+            Stamp(20,x+7,y-42,28);
+            Label(x+41,y-47,168,28,fill<1?"Перевязка":"Готово",17,vellum);
+            Meter(x+43,y-17,155,5,fill,Teal);
+        }else if(game.FreeDressings>0&&me.hp<100&&!me.Dead){
             Plaque(x,y-39,133,33,soot);
             Stamp(20,x+6,y-36,27);
-            Label(x+39,y-39,91,32,"H   Бинт  ×"+game.meds,16,vellum);
+            Label(x+39,y-39,91,32,"H   Бинт  ×"+game.FreeDressings,16,vellum);
         }
         void Row(int index,int value,Color32 shade){
             float top=y+7+index*34;
@@ -336,6 +352,10 @@ public sealed partial class Shift
         float w=Mathf.Clamp(Mathf.Max(hint.Length*11.2f+(key?106:48),note.Length*8.6f+36),263,615);
         float x=mx-w*.5f,y=my+86;
         int h=note==""?49:78;
+        // Keep the entire work surface visible, including the bottom row of
+        // controls. A parcel and its instructions must not overlap either.
+        if(game.FixtureAt(me)!=Contract.Fixture.None||game.Portage(local)||Contract.AtShed(me)||
+           me.task>=game.hits.Length&&me.task<game.FirstAid)y=76;
         Plaque(x,y,w,h,soot,8);
         if(key){
             drawField.ink.Box(x+10,y+10,45,33,sunset,5);

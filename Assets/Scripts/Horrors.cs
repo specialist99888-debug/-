@@ -18,19 +18,33 @@ public sealed partial class Contract
         public float hp, age, attention, fear, quiet, blocked;
         public int visits,focus;
         public float investigate,revenge;
-        public V noiseTarget;
+        public V noiseTarget,mark;
+        public float lost,replan;
+        public bool marked;
+        public int flank;
+        public BearPath route;
         public float Chest => species switch {
             Species.Watcher => 2.17f, Species.Rattle => .85f, Species.Drowned => 1.24f, Species.Mimic => 1.12f, _ => 1.84f };
         public V Body => pos + V.up*Chest;
         public V Facing => Quaternion.Euler(0,yaw,0)*V.forward;
         public bool Active => mode!=Hunt.Dormant && mode!=Hunt.Collapse;
         public void Set(Hunt action,float duration=0) { mode=action; left=duration; }
+        public void Appear(int id,V spot,V target,float duration){
+            pos=spot;yaw=Heading(target-spot);visits++;focus=id;
+            hp=species switch{Species.Watcher=>110,Species.Rattle=>88,Species.Drowned=>113,Species.Mimic=>92,_=>54};
+            age=quiet=fear=impact=attention=blocked=revenge=investigate=lost=replan=0;
+            mark=target;marked=true;route?.Clear();
+            flank=(visits+id)%2==0?1:-1;
+            Set(Hunt.Surface,duration);
+        }
     }
 
     readonly Horror[] horrors=new Horror[Limit];
     readonly System.Random encounterDice=new System.Random();
     static readonly string[] speciesNames={"Дозорный","Щелкун","Топляк","Моль","Подражатель"};
-    static readonly string[] arrival={"whisper","knock","splash","rustle","lure"};
+    static readonly string[] arrival={"twig","chitter","splash","rustle","lure"};
+    static readonly string[] warningCry={"gasp","charge","surge","wings","decoy"};
+    static readonly string[] pursuitSound={"inhale","twig","water","rustle","inhale"};
     float wildlifeClock;
 
     public bool MimicPosition(int index,out V mouth){
@@ -113,9 +127,10 @@ public sealed partial class Contract
         if(nearby>=(night&&peak>=3?2:1)){h.left=12+id;return;}
         h.species=machinery&&!Bog(p.p)?Species.Rattle:SpeciesFor(p,h);
         bool water=h.species==Species.Drowned;
-        for(int k=0;k<12;k++){
-            // Stagger the approach. No emergence under a teammate's feet.
-            float bearing=p.yaw+((k+id)%2==0?1:-1)*encounterDice.Next(17,k<6?64:146);
+        for(int k=0;k<20;k++){
+            // Prefer a blind spot or the far side of a trunk. The amphibian can
+            // break the surface in view, land creatures must approach on foot.
+            float bearing=p.yaw+((k+id)%2==0?1:-1)*encounterDice.Next(47,k<8?111:172);
             float reach=water?encounterDice.Next(7,15):encounterDice.Next(13,25);
             V where=p.p+Quaternion.Euler(0,bearing,0)*V.forward*reach;
             if(Flat(where)<20||Mathf.Abs(where.x)>1198||Mathf.Abs(where.z)>1198)continue;
@@ -123,14 +138,17 @@ public sealed partial class Contract
             if(water!=Bog(spot))continue;
             if(Mathf.Abs(spot.y-p.p.y)>7||TooCloseToWall(spot,.8f)||TooCloseToWall(spot,h.Chest))continue;
             bool clear=true;
-            foreach(var ally in crew)if(ally!=null&&ally.Near(spot,6)){clear=false;break;}
-            if(!clear)continue;
-            if(k<8&&!Visible(AtEyes(p),spot+V.up*h.Chest))continue;
-            h.pos=spot;h.yaw=Heading(p.p-spot);h.visits++;h.focus=id;
-            h.hp=h.species switch { Species.Watcher=>110, Species.Rattle=>88, Species.Drowned=>113, Species.Mimic=>92, _=>54 };
-            h.age=h.quiet=h.fear=h.impact=h.attention=h.blocked=h.revenge=h.investigate=0;
-            h.Set(Hunt.Surface,1.35f);
-            if(h.species==Species.Mimic)Tell(id,"","lure");
+            V anchor=spot+V.up*h.Chest;
+            foreach(var ally in crew){
+                if(ally==null||ally.Dead)continue;
+                if(ally.Near(spot,6.6f)||!water&&ally.Near(spot,40)&&
+                   V.Dot(ally.Aim,(anchor-AtEyes(ally)).normalized)>.55f&&ClearReach(AtEyes(ally),anchor)){
+                    clear=false;break;
+                }
+            }
+            if(!clear||!CreatureSpace(h,spot,.069f))continue;
+            if(k<4&&!water&&ClearReach(AtEyes(p),anchor))continue;
+            h.Appear(id,spot,p.p,water?1.35f:1.04f);
             return;
         }
     }
@@ -139,28 +157,6 @@ public sealed partial class Contract
     {
         h.Set(Hunt.Dormant,night?encounterDice.Next(25,41):encounterDice.Next(33,65));
         h.impact=0;
-    }
-
-    // Probe the next short segment at body height. NPCs try both shoulders
-    // around a tree, but committed dashes stop at solid cover.
-    bool Advance(Horror h,V dir,float distance,bool committed=false)
-    {
-        for(int i=0;i<(committed?1:5);i++){
-            float side=(i%2==0?-1:1)*((i+1)/2)*41;
-            V step=Quaternion.Euler(0,side,0)*dir*distance;
-            V pos=h.pos+step;
-            if(Mathf.Abs(pos.x)>1199||Mathf.Abs(pos.z)>1199||Refuge(pos))continue;
-            V dst=District.Ground(pos);
-            if(h.species==Species.Drowned&&!Bog(dst))continue;
-            if(Mathf.Abs(h.pos.y-dst.y)>.58f)continue;
-            float pivot=h.species==Species.Moth?1.77f:.86f;
-            V ray=dst-h.pos;
-            if(Physics.SphereCast(h.pos+V.up*pivot,.27f,ray.normalized,out _,ray.magnitude,
-                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))continue;
-            h.pos=dst;h.yaw=Heading(step);
-            return true;
-        }
-        return false;
     }
 
     void Harm(int id,Crew p,Horror h)
@@ -208,6 +204,24 @@ public sealed partial class Contract
         return result;
     }
 
+    // The charge has a front edge, not a damage sphere. A worker can slip
+    // sideways or behind it, and a second worker in the lane can take the hit.
+    int InPath(Horror h){
+        V axis=h.Facing;
+        float width=h.species==Species.Rattle?1.25f:1.06f;
+        int first=-1;float near=2.35f;
+        for(int i=0;i<Limit;i++){
+            Crew q=crew[i];
+            if(q==null||q.Dead||Refuge(q.p))continue;
+            V to=q.p-h.pos;
+            float forward=V.Dot(axis,to);
+            if(forward<-.18f||forward>=near||Mathf.Abs(to.x*axis.z-to.z*axis.x)>width)continue;
+            if(!InRange(q,h,2.35f))continue;
+            first=i;near=forward;
+        }
+        return first;
+    }
+
     bool Repelled(Horror h,Crew target,float dt)
     {
         if(h.species==Species.Watcher&&h.revenge<=0){
@@ -253,12 +267,15 @@ public sealed partial class Contract
     {
         Horror h=horrors[id];
         Crew p=crew[id];
-        h.revenge=Mathf.Max(0,h.revenge-dt);
+        h.revenge=Mathf.Max(0,h.revenge-dt);h.replan=Mathf.Max(0,h.replan-dt);
         h.left-=dt;h.impact=Mathf.Max(0,h.impact-dt);
         if(state!=Result.Live||p==null){if(h.mode!=Hunt.Dormant)Hide(h);return;}
         if(h.mode==Hunt.Dormant){if(h.left<=0&&!p.Dead)TryEncounter(id,h,p);return;}
         if(h.mode==Hunt.Collapse){if(h.left<=0)Hide(h);return;}
-        id=h.focus=PickVictim(h);
+        int choice=PickVictim(h);
+        if((uint)choice>=Limit){Hide(h);return;}
+        if(choice!=h.focus){h.route?.Clear();h.marked=false;h.lost=h.replan=0;}
+        id=h.focus=choice;
         p=crew[id];
         if(p==null||p.Dead){Hide(h);return;}
         V delta=p.p-h.pos;
@@ -295,7 +312,8 @@ public sealed partial class Contract
             }
         }
         if(h.mode==Hunt.Dash){
-            if(InRange(p,h,2.35f))Harm(id,p,h);
+            int hit=InPath(h);
+            if(hit>=0)Harm(hit,crew[hit],h);
             else if(h.left<=0||!Advance(h,h.Facing,dt*14,true))h.Set(Hunt.Recover,2.7f);
             return;
         }
@@ -303,21 +321,25 @@ public sealed partial class Contract
             if(h.left>0)return;
             if(h.species==Species.Rattle||h.species==Species.Mimic){h.Set(Hunt.Dash,.65f);return;}
             float reach=h.species==Species.Drowned?4.7f:3.98f;
-            if(InRange(p,h,reach)&&V.Dot(dir,h.Facing)>.25f)Harm(id,p,h);
+            bool onLine=h.species!=Species.Drowned||
+                Mathf.Abs(delta.x*h.Facing.z-delta.z*h.Facing.x)<1.02f&&ClearReach(p.p+V.up*.94f,h.Body);
+            if(onLine&&InRange(p,h,reach)&&V.Dot(dir,h.Facing)>.25f)Harm(id,p,h);
             else h.Set(Hunt.Recover,1.8f);
             return;
         }
+        if(!TrackCreature(h,p,dist,dt,out var goal))return;
         h.Set(Hunt.Chase);
-        h.yaw=Heading(dir);
         float start=h.species switch{Species.Rattle=>8.3f,Species.Mimic=>7.8f,Species.Drowned=>3.55f,_=>2.93f};
-        if(InRange(p,h,start)){
+        if(h.lost<=0&&InRange(p,h,start)){
+            h.route?.Clear();
+            h.yaw=Heading(dir);
             h.Set(Hunt.Brace,h.species==Species.Mimic?.68f:h.species==Species.Rattle?.93f:h.revenge>0?.46f:1.04f);
-            Tell(id,"",h.species==Species.Drowned?"splash":"screech");
+            Tell(id,"",warningCry[(int)h.species]);
             return;
         }
         float pace=h.species switch{ Species.Watcher=>h.revenge>0?7.2f:5.3f, Species.Rattle=>5.7f,Species.Drowned=>3.55f,_=>6.25f };
-        if(Advance(h,dir,pace*(night?1.11f:1)*dt))h.blocked=0;
-        else h.blocked+=dt;
+        if(SeekCreature(h,goal,pace*(night?1.11f:1)*dt))h.blocked=0;
+        else{h.blocked+=dt;h.Set(Hunt.Listen);}
     }
 
     public void StepHorrors(float dt)
@@ -379,7 +401,7 @@ public sealed partial class Contract
         } else {
             if(nearest.mode!=Hunt.Blind){
                 nearest.focus=id;nearest.fear=0;nearest.revenge=4.2f;
-                nearest.attention=3.2f;
+                nearest.attention=3.2f;nearest.mark=shooter.p;nearest.marked=true;nearest.lost=0;nearest.route?.Clear();
                 if(tool!=0)nearest.Set(Hunt.Recover,.73f);
                 else if(nearest.mode!=Hunt.Brace&&nearest.mode!=Hunt.Dash&&
                         (nearest.mode!=Hunt.Recover||nearest.left<.65f)){
@@ -387,7 +409,7 @@ public sealed partial class Contract
                     // Further swings do not interrupt an attack committed to its bearing.
                     nearest.yaw=Heading(shooter.p-nearest.pos);
                     if(nearest.species==Species.Watcher){
-                        nearest.Set(Hunt.Brace,.36f);Tell(id,"","screech");
+                        nearest.Set(Hunt.Brace,.36f);Tell(id,"","gasp");
                     } else nearest.Set(Hunt.Chase);
                 }
             }

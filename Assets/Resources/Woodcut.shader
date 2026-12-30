@@ -9,7 +9,7 @@ Shader "Pine/Woodcut"
   // The same displacement is used in all passes, so the ink edge and
   // shadow of a bending fern stay attached to the colour image.
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-  float _Woodland, _Held, _PilotCut, _HeldPeak;
+  float _Woodland, _Held, _HeldPeak;
   // Ash front is in world space. Colour, shadows and the depth outline
   // must all remove the same fragments, including on a late join.
   float4 _ResinAsh, _BeastRoom;
@@ -66,6 +66,7 @@ Shader "Pine/Woodcut"
    #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+   #include "PineShadows.hlsl"
    struct Input { float4 vertex:POSITION; float3 normal:NORMAL; float4 tint:COLOR; float4 data:TEXCOORD0; float2 lane:TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
    struct Inter { float4 vertex:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 tint:COLOR; float4 data:TEXCOORD2; float3 meta:TEXCOORD3; float3 obj:TEXCOORD4; };
    #include "SearchBeam.hlsl"
@@ -81,14 +82,13 @@ Shader "Pine/Woodcut"
      o.n=TransformObjectToWorldNormal(i.normal);
      o.tint=i.tint;
      o.data=i.data;
-     o.meta=float3(i.lane,_Held-_PilotCut);
+     o.meta=float3(i.lane,_Held);
      o.obj=i.vertex.xyz;
      return o;
    }
    #include "Shelter.hlsl"
    #include "RainRings.hlsl"
    float _FallClock;
-   TEXTURE2D(_FlightColour); SAMPLER(sampler_FlightColour);
    TEXTURE2D(_Duff); SAMPLER(sampler_Duff);
    TEXTURE2D(_PineGrain);
    SAMPLER(sampler_PineGrain);
@@ -96,6 +96,23 @@ Shader "Pine/Woodcut"
    float spot(float3 ray,float3 axis,float width,float range){
      float d=length(ray);
      return smoothstep(1.-width,1.-width*.55,dot(ray,axis)/max(d,.001)) * saturate(1.-d/range);
+   }
+   // Soft contact under the cuffs, palm, ledger, bell and cup. Use local
+   // coordinates, including when the airship lifts off its mooring.
+   float deskShade(float2 p,float2 a,float2 b,float radius){
+      float2 ab=b-a;
+      float2 d=p-a-ab*saturate(dot(p-a,ab)/max(.000001,dot(ab,ab)));
+      return exp2(-dot(d,d)/(radius*radius));
+   }
+   float counter(float3 pos){
+      float2 p=pos.xz;
+      float a=deskShade(p,float2(.286,-2.445),float2(.243,-2.32),.072)*.5;
+      float b=deskShade(p,float2(-.316,-2.446),float2(-.149,-2.208),.063)*.57;
+      float c=deskShade(p,float2(-.135,-2.205),float2(-.092,-2.132),.052)*.63;
+      float d=deskShade(p,float2(.221,-2.235),float2(.122,-2.172),.065)*.36;
+      float e=deskShade(p,float2(-.631,-2.122),float2(-.618,-2.125),.063)*.65;
+      float f=deskShade(p,float2(.676,-2.09),float2(.681,-2.09),.113)*.61;
+      return 1.-max(max(max(a,b),max(c,d)),max(e,f));
    }
    float4 frag(Inter i):SV_Target {
       float3 p=i.w;
@@ -113,42 +130,6 @@ Shader "Pine/Woodcut"
         float2 needles=Sprays(i.data.xy,i.tint.a);
         raw*=.55+.47*needles.r+needles.g*.38;
         raw+=float3(.076,.097,.012)*needles.g;
-      }
-      // Warm fill from the hatch light leaves the pilot's face legible
-      // against the back wall, including the small details of the eyes.
-      if(i.meta.z< -3.5){
-        float3 fabric=SAMPLE_TEXTURE2D(_FlightColour,sampler_FlightColour,i.data.xy).rgb;
-        float window=dot(n,normalize(float3(.45,.63,.82)));
-        float roll=smoothstep(-.35,.72,window);
-        float3 fill=lerp(float3(.63,.53,.58),float3(1.17,1.08,1.02),roll);
-        float rim=pow(1.-saturate(dot(n,view)),3.)*saturate(n.y+.38);
-        return float4(saturate(fabric*fill+rim*float3(.093,.047,.021)),1);
-      }
-      if(i.meta.z<-.5){
-         // Sculpted separately in local space. No projected image or baked
-         // facial features. Turn the key into a broad band on the canvas
-         // and a softer transition across skin.
-         n=normalize(n+float3(0,.0001,0));
-         float key=dot(n,normalize(float3(.41,.69,.66)));
-         float secondary=dot(n,normalize(float3(-.72,.56,-.39)));
-         float edge=pow(1.-saturate(dot(view,n)),3.);
-         float material=step(.02,raw.b-raw.g);
-         float soft=smoothstep(.04,.31,key);
-         float3 shadow=lerp(float3(.73,.55,.57),float3(.88,.81,.81),material);
-         float3 col=raw*lerp(shadow,float3(1.,.945,.941),soft)*(.953+.144*saturate(key));
-         if(i.meta.z< -2.5){
-            float bounce=saturate(dot(view,n))*.43+saturate(key+.16)*.57;
-            col=raw*lerp(float3(.82,.698,.709),float3(1.055,1.,1.),smoothstep(.07,.81,bounce));
-         }
-         float rim=dot(n,normalize(float3(.91,.42,-.19)));
-         col+=float3(.12,.068,.035)*edge*saturate(secondary*1.41+.38);
-         col+=float3(.53,.253,.061)*smoothstep(.751,.867,rim)*saturate(.34+3.3*edge);
-         col*=.94+.064*smoothstep(.02,.23,key);
-         col=lerp(col,col*float3(.777,.636,.784),.26*(1.-saturate(n.y+.57)));
-         col+=smoothstep(.72,.76,secondary)*float3(.144,.071,.036)*saturate(raw.r*1.5);
-         col=lerp(col,raw*.995,step(.92,i.tint.a));
-         if(i.meta.z< -1.5&&i.meta.z> -2.5)col=lerp(float3(.086,.042,.062),col,smoothstep(.019,.141,saturate(dot(view,n))));
-         return float4(col*col,1);
       }
       // No world-space hotspots or HDR on first person hands and tools.
       if(i.meta.z>.5) {
@@ -234,8 +215,7 @@ Shader "Pine/Woodcut"
          }
          film=_Rain*outside*smoothstep(.52,.65,fine.r)*saturate(n.y)*.54;
       }
-      float shadow=MainLightRealtimeShadow(TransformWorldToShadowCoord(p+n*.013));
-      shadow=lerp(shadow,1,GetMainLightShadowFade(p));
+      float shadow=pineShadow(p+n*.013);
       float key=(.15+.45*saturate(nd)+.40*smoothstep(.22,.285,nd))*shadow;
       float3 ambient=lerp(float3(.337,.425,.543),float3(.128,.214,.359),_Night);
       ambient+=_Twilight*float3(.052,.006,.096);
@@ -258,8 +238,8 @@ Shader "Pine/Woodcut"
          float3 ldir=L/len;
          att=att*att*(.40+.8*saturate(dot(ldir,n)));
          if(film>.06){
-            float3 H=normalize(ldir+view);
-            float spec=pow(saturate(dot(H,n)),64.)*saturate(1.-len/(radius*1.6));
+            float3 H=normalize(ldir+view+.000001);
+            float spec=pow(saturate(dot(H,n)),38.)*saturate(1.-len/(radius*1.16))*.42;
             glints+=spec*(_Lamps[j].w<0?float3(.12,.85,.82):float3(1.,.58,.18));
          }
          extra+=att*(_Lamps[j].w<0?float3(.12,1.12,.97):float3(1.64,.89,.28));
@@ -276,7 +256,7 @@ Shader "Pine/Woodcut"
             col*=.22+.78*_Powered;
       }else if(film>.001){
          float glaze=saturate(.062+.63*fres+.081*key);
-         float glint=pow(saturate(dot(reflect(-view,n),sun)),69.)*shadow*(1.-.84*_Night);
+         float glint=pow(saturate(dot(reflect(-view,n),sun)),48.)*shadow*(1.-.84*_Night)*.442;
          glints+=glint*float3(1.,.792,.52)*(.37+.85*fine.g);
          col=lerp(col,col*.76+glaze*(_Mist*.73+extra*.19)+glints*.83,film);
          if(puddles>.01){
@@ -298,6 +278,7 @@ Shader "Pine/Woodcut"
          float fringe=pow(saturate(1.-dot(n,view)),2.);
          col+=float3(.118,.192,.317)*sky*(.23+.82*fringe)*(.3+.70*_Night)*(.89+.25*_Rain);
       }
+      if(i.meta.z<-.5&&i.obj.y>=4.214&&i.obj.y<4.244&&abs(i.obj.x)<1.&&n.y>.85)col*=counter(i.obj);
       float density=lerp(.0192,.035,_Night)*(1.+_Haze*.34+_Rain*.16)*(1.-_Optics*.21);
       float drift=grain((p.xz+_Eye.xz)*.009+float2(.004,.001)*_Time.y).r;
       float layer=saturate(1.-abs(p.y-_Eye.y+1.)*.135);
@@ -311,7 +292,7 @@ Shader "Pine/Woodcut"
       skyHue+=float3(.53,.364,.194)*(pow(toward,7.)+rayLight*.59)*(1.-_Rain*.83)*(1.-_Night);
       col=lerp(col,float3(1.09,.362,.063),.89*coal);
       col=lerp(col,skyHue,fog);
-      col=clamp(col,0.,i.tint.a>.92?2.08:1.42);
+      col=i.tint.a>.92?clamp(col,0.,1.81):pineSurface(col);
       return float4(col*col,1);
    }
    ENDHLSL

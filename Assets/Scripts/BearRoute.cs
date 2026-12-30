@@ -52,7 +52,14 @@ public sealed partial class Contract
     sealed class BearPath
     {
         const int Half=23,Width=Half*2+1,Size=Width*Width,Start=Size/2;
-        const float Cell=1.24f;
+        readonly float Cell;
+        readonly Horror animal;
+        // Small creatures share the bounded search and corner checks. They use
+        // their own footprint and a finer grid, and allocate a map only on demand.
+        public BearPath(Horror guest=null){animal=guest;Cell=guest==null?1.24f:.69f;}
+        V Position(Contract c)=>animal==null?c.bear:animal.pos;
+        V Floor(Contract c,V p)=>animal==null?c.Footing(p):District.Ground(p);
+        bool Clear(Contract c,V p,float margin)=>animal==null?c.BearSpace(p,margin):c.CreatureSpace(animal,p,margin);
         readonly V[] points=new V[Size];
         readonly byte[] state=new byte[Size];
         readonly float[] cost=new float[Size],f=new float[Size];
@@ -88,12 +95,12 @@ public sealed partial class Contract
         bool Open(Contract c,int i){
             if(state[i]!=0)return state[i]!=1;
             V p=origin+new V((i%Width-Half)*Cell,0,(i/Width-Half)*Cell);
-            points[i]=c.Footing(p);
-            state[i]=(byte)(c.BearSpace(points[i],.096f)?2:1);
+            points[i]=Floor(c,p);
+            state[i]=(byte)(Clear(c,points[i],.096f)?2:1);
             return state[i]==2;
         }
         public bool Plot(Contract c,V end){
-            origin=c.bear;goal=end;heapCount=count=0;
+            origin=Position(c);goal=end;heapCount=count=0;
             Array.Clear(state,0,Size);Array.Clear(slot,0,Size);
             points[Start]=origin;cost[Start]=f[Start]=0;
             int closest=Start;
@@ -101,7 +108,7 @@ public sealed partial class Contract
             Queue(Start);
             // Bound failed searches for inaccessible targets (e.g. behind
             // an office desk). Remember the best reachable approach instead.
-            int budget=630;
+            int budget=animal==null?630:230;
             while(heapCount>0&&budget-->0){
                 int i=Pop();state[i]=3;
                 V here=points[i];
@@ -119,9 +126,9 @@ public sealed partial class Contract
                     float rise=Mathf.Abs(next.y-here.y);
                     float path=cost[i]+Cell*(diagonal?1.414214f:1)+rise*.4f+Mathf.Max(0,rise-1.11f);
                     if(slot[j]>0&&path>=cost[j])continue;
-                    if(!c.BearSpace(c.Footing((here+next)*.5f),.055f))continue;
+                    if(animal!=null&&rise>.66f||!Clear(c,Floor(c,(here+next)*.5f),.055f))continue;
                     float water=District.Depth(next);
-                    if(water>.55f)path+=Mathf.Min(1.7f,water*.6f);
+                    if(water>.55f&&animal?.species!=Species.Drowned)path+=Mathf.Min(1.7f,water*.6f);
                     if(slot[j]>0&&path>=cost[j])continue;
                     parent[j]=i;cost[j]=path;f[j]=path+Flat(next-goal)*1.12f;
                     Queue(j);
@@ -131,12 +138,13 @@ public sealed partial class Contract
             return Active;
         }
         public bool Next(Contract c,out V step){
-            while(count>0&&Flat(c.bear-waypoints[count-1])<.31f)count--;
+            V position=Position(c);
+            while(count>0&&Flat(position-waypoints[count-1])<(animal==null?.31f:.23f))count--;
             if(count==0){step=default;return false;}
             // String-pull only a handful of nodes. Check the full shoulder
             // width when trimming a bend to avoid cutting a corner at speed.
             for(int k=Math.Max(0,count-6);k<count-1;k++){
-                if(c.ClearRun(c.bear,waypoints[k])){count=k+1;break;}
+                if(animal==null?c.ClearRun(position,waypoints[k]):c.CreatureRun(animal,waypoints[k],.032f)){count=k+1;break;}
             }
             step=waypoints[count-1];
             return true;

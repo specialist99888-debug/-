@@ -2,7 +2,7 @@ using UnityEngine;
 using V=UnityEngine.Vector3;
 using Q=UnityEngine.Quaternion;
 
-// Each clearing has two meshes. The lid, its beacon and the portable radio leave together.
+// The beacon sits on the case. Its lamp switches off once the seal is broken.
 public static class LostArt
 {
     const string Coal="201e2a",Rubber="342f3b",Iron="57515b",Edge="9b9693",
@@ -17,7 +17,7 @@ public static class LostArt
         box.center=center;box.size=size;
     }
 
-    public static Transform Build(Transform parent,int id)
+    public static ChestArt Build(Transform parent,int id)
     {
         var g=new Geo();
         var lid=new Geo();
@@ -38,7 +38,7 @@ public static class LostArt
                 break;
         }
         g.Make(parent,"Следы пропавшей смены");
-        return lid.Make(parent,"Аварийный запас");
+        return new ChestArt(parent,lid,P(0,.682f,.433f),P(0,.286f,0),1.054f,7);
     }
 
     static void Case(Geo g,Geo lid)
@@ -81,6 +81,8 @@ public static class LostArt
         lid.Box(P(0,.792f,0),P(1.287f,.029f,.69f),Iron);
         lid.Bar(P(-.228f,.925f,-.167f),P(.228f,.925f,-.167f),.065f,.073f,Coal);
         Beacon(lid,P(-.46f,.81f,.127f));
+        // Two steel lugs weld the finder to the cover.
+        for(int i=-1;i<=1;i+=2)lid.Box(P(.411f+.132f*i,.888f,.109f),P(.044f,.15f,.137f),Iron);
         Radio(lid,P(.411f,.81f,.109f));
     }
 

@@ -11,9 +11,9 @@ public sealed class VoiceOutput : MonoBehaviour
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
     internal static bool renderTest;
     internal static int calls,spatialBlocks,radioBlocks,mimicBlocks;
-    readonly float[] scratch=new float[1920];
-    internal void MixInMemory(){
-        audioQueue.Read(scratch,2,48000,radio,echo);
+    static readonly float[] scratch=new float[1920];
+    internal static void MixInMemory(SpeechQueue queue,bool radio,bool echo){
+        queue.Read(scratch,2,48000,radio,echo);
         calls++;
         foreach(float sample in scratch){
             if(System.Math.Abs(sample)<.001f)continue;

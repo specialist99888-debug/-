@@ -12,6 +12,10 @@ internal sealed class VoiceLine : IDisposable
     readonly byte[][] pending=new byte[8][];
     AudioSource source;
     VoiceOutput output;
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+    // The test queue is never attached to a Unity object or an output device.
+    readonly SpeechQueue testQueue=new();
+#endif
     AudioClip carrier;
     ushort next;
     float lastAt=-10,missingSince=-1;
@@ -28,7 +32,7 @@ internal sealed class VoiceLine : IDisposable
         root=parent;slot=channel;
     }
     void Open(){
-        if(source)return;
+        if(source||Application.isBatchMode||PineAudio.Silent)return;
         var go=new GameObject("Голос "+slot);
         go.transform.SetParent(root,false);
         source=go.AddComponent<AudioSource>();
@@ -47,14 +51,18 @@ internal sealed class VoiceLine : IDisposable
         float peak=0;
         for(int i=0;i<mono.Length;i++)peak=Mathf.Max(peak,Mathf.Abs(mono[i]));
         Level=Mathf.Max(Level*.55f,Mathf.Clamp01(peak*4));
-        output.audioQueue.Write(mono);
-        Array.Clear(mono,0,mono.Length);
-        if(Application.isBatchMode){
+        if(Application.isBatchMode||PineAudio.Silent){
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
-            if(VoiceOutput.renderTest)output.MixInMemory();
+            if(VoiceOutput.renderTest){
+                testQueue.Write(mono);
+                VoiceOutput.MixInMemory(testQueue,Radio,Creature>=0);
+            }
 #endif
+            Array.Clear(mono,0,mono.Length);
             return;
         }
+        output.audioQueue.Write(mono);
+        Array.Clear(mono,0,mono.Length);
         if(!source.isPlaying)source.Play();
     }
     public void Push(byte[] packet,int member,int creature,bool radio,float time){
@@ -62,8 +70,10 @@ internal sealed class VoiceLine : IDisposable
         if(!started||time-lastAt>.36f||Talker!=member||Creature!=creature||Radio!=radio){
             Clear();Open();started=true;next=seq;
             Radio=radio;Talker=member;Creature=creature;
-            output.radio=radio;output.echo=creature>=0;
-            source.spatialBlend=radio?0:1;source.volume=0;
+            if(output){
+                output.radio=radio;output.echo=creature>=0;
+                source.spatialBlend=radio?0:1;source.volume=0;
+            }
         }
         int lag=(short)(seq-next);
         if(lag<0)return;
@@ -92,14 +102,19 @@ internal sealed class VoiceLine : IDisposable
         if(!started)return;
         if(now-lastAt>.68f){Clear();return;}
         Drain(now);
-        source.transform.position=at;
-        source.volume=gain*(Creature>=0?.87f:1);
+        if(source){
+            source.transform.position=at;
+            source.volume=gain*(Creature>=0?.87f:1);
+        }
         Level=Mathf.MoveTowards(Level,0,Time.unscaledDeltaTime*2.7f);
     }
     public void Clear(){
         started=false;missingSince=-1;Level=0;Talker=Creature=-1;Radio=false;
         if(source)source.Stop();
         if(output)output.audioQueue.Clear();
+#if RESIN_TEST_DRIVER && !UNITY_EDITOR
+        testQueue.Clear();
+#endif
         Array.Clear(pending,0,pending.Length);
         Array.Clear(mono,0,mono.Length);
         codec.Dispose();

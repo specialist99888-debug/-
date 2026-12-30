@@ -8,6 +8,9 @@ using Op=Contract.ActionId;
 public static class MovementTests{
     public static string Run(){
         if(!Application.isBatchMode||!Application.isPlaying||AudioListener.volume!=0)throw new Exception("Silent batch Play Mode only");
+        if(!AudioListener.pause||UnityEngine.Object.FindAnyObjectByType<AudioListener>(FindObjectsInactive.Include)
+           ||UnityEngine.Object.FindAnyObjectByType<AudioSource>(FindObjectsInactive.Include))
+            throw new Exception("Test playback must be disconnected");
         var shift=UnityEngine.Object.FindFirstObjectByType<Shift>();
         const BindingFlags hidden=BindingFlags.Instance|BindingFlags.NonPublic;
         var bodies=(CharacterController[])typeof(Shift).GetField("bodies",hidden).GetValue(shift);

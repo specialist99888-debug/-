@@ -6,7 +6,7 @@ using static ShiftArt;
 // Small items share the same dimensions and detailing in the first person and on a teammate.
 internal static class HandProps
 {
-    internal enum Item { Battery,Boards,Parcel,Firewood,Gauze,Card,Radio,Flare,Count }
+    internal enum Item { Battery,Boards,Parcel,Firewood,Gauze,Card,Radio,Flare,Spanner,Cell,Marker,Sample,Count }
     const string Dark="25212b",Paint="e89a2b",Metal="5b5760",Trim="8c817b",Light="!fcba51";
     static readonly V X=V.right,Y=V.up,Z=V.forward;
     internal const float BoardScale=5.8f;
@@ -68,9 +68,17 @@ internal static class HandProps
                 for(int i=-1;i<=1;i+=2)g.Rod(X*i*.119f,X*i*.108f,.136f,.136f,"b49465",11);
                 break;
             case Item.Gauze:
-                g.Rod(-X*.051f,X*.051f,.059f,.059f,Tape,13);
-                g.Rod(-X*.015f,X*.015f,.061f,.061f,"b33227",13);
-                for(int i=-1;i<=1;i+=2)g.Rod(X*.05f*i,X*.053f*i,.026f,.026f,Leather,11);
+                g.Rod(-X*.041f,X*.041f,.036f,.036f,"ede2c6",18);
+                for(int i=-1;i<=1;i+=2){
+                    V d=X*i;
+                    g.Rod(d*.036f,d*.038f,.0364f,.0364f,"a26651",18);
+                    for(int j=0;j<7;j++){
+                        float end=.041f+j*.0003f;
+                        float r=.035f-.004f*j;
+                        g.Rod(d*end,d*(end+.0003f),r,r,j%2==0?"b6a48b":"e6d7b6",18);
+                    }
+                    g.Rod(d*.043f,d*.044f,.009f,.009f,"674d3d",12);
+                }
                 break;
             case Item.Card:
                 Press(g,V.zero,new V(.148f,.093f,.008f),.003f,Tape);
@@ -91,6 +99,32 @@ internal static class HandProps
                 g.Rod(new V(-.043f,.117f,0),new V(-.043f,.345f,0),.009f,.006f,Metal,7);
                 g.Rod(new V(.035f,.103f,0),new V(.035f,.166f,0),.019f,.019f,Metal,8);
                 break;
+            case Item.Spanner:
+                EquipmentModels.Tool(g,5,true);
+                break;
+            case Item.Cell:
+                Press(g,V.zero,new V(.091f,.138f,.059f),.011f,"38404b","859394");
+                Press(g,Y*.064f,new V(.095f,.028f,.063f),.005f,Paint,"ffe292");
+                for(int i=-1;i<=1;i+=2)g.Rod(X*i*.024f+Y*.078f,X*i*.024f+Y*(i>0?.094f:.088f),.012f,.011f,Trim,10);
+                for(int i=0;i<4;i++)g.Box(new V(0,.028f-i*.017f,-.030f),new V(.045f,.011f,.006f),"!9ddb65");
+                break;
+            case Item.Marker:
+                g.Rod(-Y*.108f,Y*.085f,.035f,.04f,Metal,10);
+                g.Rod(-Y*.129f,-Y*.087f,.006f,.034f,Dark,10);
+                g.Rod(Y*.069f,Y*.109f,.043f,.041f,"!58cdaa",12);
+                g.Rod(Y*.11f,Y*.123f,.045f,.042f,Dark,12);
+                for(int j=0;j<4;j++)g.Rod(Y*(.04f-j*.026f),Y*(.027f-j*.026f),.04f,.04f,j==0?Paint:Dark,10);
+                break;
+            case Item.Sample:
+                g.Rod(-Y*.074f,Y*.083f,.043f,.043f,"16686a",12);
+                g.Rod(-Y*.052f,Y*.055f,.044f,.044f,"!29b79d",12);
+                for(int k=-1;k<=1;k+=2){
+                    g.Rod(Y*.069f*k,Y*.097f*k,.049f,.048f,Dark,12);
+                    g.Rod(Y*.077f*k,Y*.083f*k,.05f,.05f,Paint,12);
+                    g.Box(X*k*.038f,new V(.012f,.152f,.035f),Metal);
+                }
+                for(int j=0;j<5;j++)g.Box(new V(-.016f,-.035f+.018f*j,-.042f),new V(j%2==0?.021f:.011f,.005f,.007f),Tape);
+                break;
             case Item.Flare:
                 g.Rod(-Y*.121f,Y*.106f,.027f,.027f,"db3721",9);
                 g.Rod(Y*.083f,Y*.138f,.028f,.026f,Tape,9);
@@ -99,6 +133,7 @@ internal static class HandProps
                 break;
         }
         var result=g.Make(parent,"Carry "+id);
+        if(id==Item.Spanner)EquipmentModels.ActionPart(result,5);
         result.gameObject.SetActive(false);return result;
     }
 }

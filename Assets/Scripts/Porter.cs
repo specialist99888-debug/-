@@ -51,13 +51,13 @@ public sealed partial class Contract
     public static bool AtShed(Crew p)=>InCamp(p)&&p.p.x>=Shed.x+.46f&&p.p.x<Shed.x+2.92f&&
         Mathf.Abs(p.p.z-Shed.z)<2.77f&&Mathf.Abs(p.p.y)<1.17f&&
         V.Dot(Q.Euler(0,p.yaw,0)*V.forward,V.left)>.46f;
-    public static V Shelf(int index)=>Shed+new V(0,.485f+(index/4)*.727f,(index%4-1.5f)*1.055f);
+    public static V Shelf(int index)=>Shed+new V(.057f,.486f+(index/4)*.727f,(index%4-1.5f)*1.055f);
     public bool AtScale(Crew p)=>Landed&&OnDeck(p)&&p.p.z>=-22.97f&&Mathf.Abs(p.p.x)<2.33f;
     public Bale HeldBale(int id){
         foreach(var b in crates)if(b.Held(id)&&b.value>0)return b;
         return null;
     }
-    public bool Carrying(int id)=>HeldBale(id)!=null||freight.Holds(id)||courier==id;
+    public bool Carrying(int id)=>Tunes(id)||HeldBale(id)!=null||freight.Holds(id)||courier==id;
     public bool Portage(int id)=>HeldBale(id)!=null||freight.Holds(id);
     int RackIndex(PackageKind kind,int amount){
         int empty=-1,best=-1;

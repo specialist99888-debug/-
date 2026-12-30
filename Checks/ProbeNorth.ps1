@@ -10,6 +10,7 @@ $ErrorActionPreference='Stop'
 if ([bool]$Endpoint -eq $Cloud.IsPresent){throw "Specify a loopback -Endpoint or explicitly use -Cloud"}
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $exe=(Resolve-Path "$root/Builds/NetProbe/PinePanicProbe.exe").Path
+& "$PSScriptRoot/CheckSilentBuild.ps1" -GamePath $exe | Out-Null
 $out=(New-Item -ItemType Directory -Path "$root/Logs/Clients-$([guid]::NewGuid().ToString('N').Substring(0,12))").FullName
 $out|Write-Output
 $instances=@{}
@@ -46,7 +47,7 @@ try{
     for($i=1;$i -lt $Players;$i++){Start-NorthTester "p$i"}
     Wait-NorthTester
     if($BreakLink -and !(Test-Path -LiteralPath "$out/returned")){throw "Broken link was not recovered"}
-    if($Graphics -and (!(Test-Path -LiteralPath "$out/Crew.png") -or !(Test-Path -LiteralPath "$out/Landing.png"))){throw "Missing graphics samples"}
+    if($Graphics -and (!(Test-Path -LiteralPath "$out/Crew.png") -or !(Test-Path -LiteralPath "$out/Landing.png") -or !(Test-Path -LiteralPath "$out/FM.png"))){throw "Missing graphics samples"}
     Start-NorthTester resume
     Wait-NorthTester
     foreach($role in $instances.Keys|Sort-Object){
@@ -54,7 +55,7 @@ try{
         $status
         if($status -notmatch '^PASS ' -or (Select-String -LiteralPath "$out/$role.log" -Pattern 'Exception|Crash!!!|^Error|^FAIL ' -Quiet)){throw "Client runtime error in $role"}
     }
-    "PASS  $Players Unity clients, code, privacy, movement, proximity and radio Opus, succession, leave, restart, resume"
+    "PASS  $Players Unity clients, code, privacy, movement, proximity and radio Opus, FM receiver pickup, tuning, throw, recovery, succession, leave, restart, resume"
 }finally{
     foreach($p in $instances.Values){
         if(!$p.HasExited -and $p.Path -eq $exe){Stop-Process -InputObject $p -Force}

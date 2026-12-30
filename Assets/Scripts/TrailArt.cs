@@ -12,7 +12,7 @@ public static class TrailArt
     static void Stop(Transform t,float x,float y,float z,float w,float h,float d){
         var b=t.gameObject.AddComponent<BoxCollider>();b.center=P(x,y,z);b.size=P(w,h,d);
     }
-    public static Transform Build(Transform parent,int i){
+    public static ChestArt Build(Transform parent,int i){
         var k=Trails.Type(i);
         var t=new GameObject(Trails.Names[k]).transform;t.SetParent(parent,false);t.position=Trails.At(i);
         var g=new Geo();var loot=new Geo();
@@ -24,18 +24,51 @@ public static class TrailArt
             case 4:Train(g,t);break;
             case 5:Bridge(g,t);break;
         }
-        // A red lamp and a painted locker mark unsearched wrecks. Leave a small recess when open.
-        B(g,0,.33f,0,1.14f,.6f,.68f,Iron);Stop(t,0,.35f,0,1.07f,.7f,.63f);
-        B(loot,0,.69f,0,1.22f,.17f,.74f,k==6?Bone:Gold);
-        B(loot,0,.69f,-.396f,.21f,.27f,.084f,Tin);
-        for(int j=-1;j<=1;j+=2){
-            B(g,j*.47f,.33f,0,.083f,.69f,.71f,Tin);
-            B(loot,j*.47f,.7f,0,.083f,.21f,.756f,Brown);
-        }
-        B(loot,.41f,.84f,.12f,.25f,.11f,.22f,Iron);
-        loot.Rod(P(.41f,.865f,.12f),P(.41f,1.12f,.12f),.087f,.076f,Ruby);
-        if(k==6){
-            B(loot,0,.38f,-.355f,.31f,.092f,.04f,Ruby);B(loot,0,.38f,-.355f,.091f,.305f,.04f,Ruby);
+        // Only actual supply caches have a lid. A radio relay, a quartz face
+        // and a timber jam stay recognisable while the job is in progress.
+        Stop(t,0,.32f,0,1.07f,.64f,.63f);
+        if(Contract.IsWreck(i)){
+            B(g,0,.134f,0,1.14f,.266f,.68f,Iron);
+            for(int j=-1;j<=1;j+=2){
+                B(g,0,.403f,j*.314f,1.105f,.409f,.062f,Iron);
+                B(g,j*.535f,.426f,0,.066f,.403f,.662f,Iron);
+                B(g,j*.47f,.33f,0,.083f,.69f,.71f,Tin);
+                B(loot,j*.47f,.69f,0,.083f,.184f,.756f,Brown);
+            }
+            B(loot,0,.69f,0,1.22f,.17f,.74f,k==6?Bone:Gold);
+            B(loot,0,.69f,-.396f,.21f,.27f,.084f,Tin);
+            B(loot,.41f,.815f,.12f,.25f,.095f,.22f,Iron);
+            loot.Rod(P(.41f,.86f,.12f),P(.41f,1.014f,.12f),.087f,.076f,Red);
+            if(k==6){
+                B(g,0,.347f,-.355f,.31f,.092f,.04f,Red);B(g,0,.347f,-.355f,.091f,.305f,.04f,Red);
+            }
+        }else if(k==2){
+            B(g,0,.377f,0,1.14f,.819f,.68f,Iron);
+            B(g,0,.779f,0,1.154f,.054f,.695f,Tin);
+            B(g,0,.865f,.036f,.88f,.207f,.474f,"3a4b43");
+            B(g,-.076f,.877f,-.217f,.439f,.122f,.03f,"172327");
+            B(loot,-.076f,.872f,-.237f,.412f,.096f,.019f,"!43ad84");
+            for(int j=0;j<10;j++)B(g,-.246f+.036f*j,.896f,-.251f,.009f,j%3==0?.058f:.029f,.011f,Bone);
+            for(int j=-1;j<=1;j+=2){
+                g.Rod(P(.32f*j,.883f,-.223f),P(.32f*j,.883f,-.297f),.066f,.061f,Tin,10);
+                g.Rod(P(.36f*j,.929f,.12f),P(.414f*j,1.467f,.135f),.016f,.007f,Iron,7);
+            }
+        }else if(k==3){
+            g.Ball(P(0,.153f,0),P(.659f,.396f,.466f),"44404d",9,6);
+            for(int j=0;j<6;j++){
+                var foot=P(.133f*j-.34f,.349f,-.089f+.12f*(j%2));
+                var tip=foot+P(.051f*j-.123f,.319f+(j%3)*.116f,.023f);
+                loot.Rod(foot,tip,.119f,.081f,j%2==0?"755798":"563281",6);
+                loot.Rod(tip,tip+V.up*.143f,.081f,.005f,"!875fb4",6);
+            }
+        }else{
+            B(g,0,.117f,0,1.36f,.204f,.506f,Brown);
+            for(int j=0;j<3;j++){
+                var turn=Q.Euler(0,9*j-14,0);
+                var board=V.up*(.284f+j*.124f);
+                loot.Box(board,P(1.798f,.127f,.497f),j==1?Pine:"a16d43",turn);
+                for(int s=-1;s<=1;s+=2)loot.Box(board+turn*V.right*.494f*s,P(.088f,.133f,.503f),Iron,turn);
+            }
         }
         for(int j=0;j<16;j++){
             float x=3.97f*Mathf.Cos(j*2.39f+i)*(.54f+j*.025f);
@@ -44,7 +77,7 @@ public static class TrailArt
             else g.Ball(P(x,.024f,z),P(.24f+j*.014f,.026f,.27f),j%2==0?"551d1a":"3c2931",6,2);
         }
         g.Make(t,"Следы");
-        return loot.Make(t,"Пломба");
+        return Contract.IsWreck(i)?new ChestArt(t,loot,P(0,.609f,.358f),P(0,.267f,0),.834f,k):new ChestArt(loot.Make(t,"Находка"));
     }
     static void Truck(Geo g,Transform t,bool med){
         string paint=med?"a89e86":"8c4928";

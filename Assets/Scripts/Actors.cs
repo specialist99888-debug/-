@@ -329,21 +329,53 @@ public sealed partial class WorkerArt
         float phase=action.phase;
         int item=action.kind switch{
             Contract.Gesture.Lift or Contract.Gesture.Install or Contract.Gesture.Carry=>(int)HandProps.Item.Battery,
-            Contract.Gesture.Beacon or Contract.Gesture.Turn=>(int)HandProps.Item.Radio,
+            Contract.Gesture.Beacon=>(int)HandProps.Item.Radio,
+            Contract.Gesture.Repair=>(int)HandProps.Item.Spanner,
+            Contract.Gesture.CellSwap=>(int)HandProps.Item.Cell,
+            Contract.Gesture.PlantMark=>(int)HandProps.Item.Marker,
+            Contract.Gesture.Sample=>(int)HandProps.Item.Sample,
             Contract.Gesture.Wrap or Contract.Gesture.Help=>(int)HandProps.Item.Gauze,
             Contract.Gesture.Boards=>(int)HandProps.Item.Boards,
             Contract.Gesture.Give=>(int)HandProps.Item.Parcel,
             Contract.Gesture.Fuel or Contract.Gesture.Feed=>(int)HandProps.Item.Firewood,
             Contract.Gesture.Flare=>(int)HandProps.Item.Flare,Contract.Gesture.Unlock=>(int)HandProps.Item.Card,_=>-1
         };
-        if(!action.Gripping)item=-1;
+        if(!action.Gripping||action.kind==Contract.Gesture.Wrap&&phase>.779f||
+            (action.kind==Contract.Gesture.CellSwap||action.kind==Contract.Gesture.PlantMark)&&phase>.75f)item=-1;
         if(item!=display){
             if(display>=0)items[display].gameObject.SetActive(false);
             display=item;
             if(item>=0)items[item].gameObject.SetActive(true);
         }
         float reach=Mathf.Sin(phase*Mathf.PI);
+        if(action.kind==Contract.Gesture.Wrap){
+            BindArm(0,new V(.016f,.221f+.097f*reach,.501f),Q.Euler(0,44,-6));
+            var wrist=fist[0].localPosition;
+            var elbow=forearm[0].localPosition;
+            var axis=(wrist-elbow).normalized;
+            float lay=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.147f,.781f,phase));
+            V around=Q.AngleAxis(759.6f*lay,axis)*V.ProjectOnPlane(V.up,axis).normalized;
+            V roll=V.Lerp(elbow,wrist,.41f+.19f*lay)+around*.148f;
+            BindArm(1,roll+around*.069f,Q.Euler(0,-48,32));
+            if(item>=0){
+                items[item].localPosition=roll;
+                items[item].localRotation=Q.FromToRotation(V.right,axis);
+            }
+            return;
+        }
         V mid=new V(0,.202f,.461f+.112f*reach),side=V.right*.149f;
+        if(action.kind==Contract.Gesture.Repair){
+            var q=Q.AngleAxis(62-53*Mathf.SmoothStep(0,1,phase),V.forward)*Q.Euler(19,0,0);
+            var gripPoint=new V(.164f,.127f,.405f)+V.forward*(reach*.083f);
+            items[item].SetLocalPositionAndRotation(gripPoint,q);
+            BindArm(0,new V(-.209f,.293f,.507f),Q.identity);
+            BindArm(1,gripPoint,q);
+            return;
+        }
+        if(action.kind==Contract.Gesture.Turn){
+            Reach(arms[0],new V(-.256f,.04f,.238f));
+            Reach(arms[1],mid+new V(.025f,.09f*phase,0));return;
+        }
         if(action.kind==Contract.Gesture.Wheel)side=Q.AngleAxis(-18+186*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.17f,.82f,phase)),V.forward)*side;
         if(action.kind==Contract.Gesture.Pull)mid.y+=.21f-.29f*phase;
         if(action.kind==Contract.Gesture.Search||action.kind==Contract.Gesture.Lift||action.kind==Contract.Gesture.Help)mid.y-=.318f*(1-phase);
@@ -408,7 +440,7 @@ public sealed partial class WorkerArt
         Transform held=equipment[tool];
         EquipmentModels.Articulate(moving[tool],tool,work,work);
         held.gameObject.SetActive(!down&&!motion.Manual);
-        ShowWorkArms(!down&&!motion.Manual&&ToolStroke.Active(tool));
+        ShowWorkArms(!down&&(motion.Manual?motion.kind==Contract.Gesture.Wrap||motion.kind==Contract.Gesture.Repair:ToolStroke.Active(tool)));
         if(down||!motion.Manual){
             if(display>=0)items[display].gameObject.SetActive(false);
             display=-1;

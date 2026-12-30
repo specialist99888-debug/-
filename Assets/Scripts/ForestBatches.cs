@@ -69,8 +69,10 @@ public sealed partial class ResinField
         readonly Camera camera;
         readonly Plane[] planes=new Plane[6];
         readonly RenderParams colour,shadow;
+        readonly float[] coverage=new float[6];
         List<Stem> active;
-        public float range=176,detail=77,shadowDetail=27;
+        public float range=176,detail=77;
+        public bool fullCanopy=true;
 
         public GroveRenderer(Camera view,Material bark){
             camera=view;
@@ -104,15 +106,25 @@ public sealed partial class ResinField
             for(int i=0;i<6;i++)if(planes[i].GetDistanceToPoint(centre)< -radius)return false;
             return true;
         }
+        bool ProjectsIntoView(in Stem stem,float fall){
+            for(int i=0;i<6;i++)
+                if(planes[i].GetDistanceToPoint(stem.centre)+coverage[i]*fall< -stem.radius)return false;
+            return true;
+        }
         void Render(ScriptableRenderContext context,Camera eye){
             if(eye!=camera)return;
             GeometryUtility.CalculateFrustumPlanes(eye,planes);
             var position=eye.transform.position;
             var sun=RenderSettings.sun;
-            float limit=sun&&sun.shadows!=LightShadows.None?
-                UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset.shadowDistance+22:0;
-            float detailed=detail*detail,crisp=shadowDetail*shadowDetail;
-            float outer=(range+41)*(range+41);
+            float reach=sun&&sun.shadows!=LightShadows.None?
+                UnityEngine.Rendering.Universal.UniversalRenderPipeline.asset.shadowDistance:0;
+            // Keep the entire swath on the sunward side, including trees behind
+            // the player. A tall crown at dusk can cast more than 50 m downhill.
+            V shine=reach>0?sun.transform.forward:V.down;
+            float slope=1f/Mathf.Max(.26f,-shine.y);
+            for(int j=0;j<6;j++)coverage[j]=Mathf.Max(0,V.Dot(shine,planes[j].normal))*slope;
+            float detailed=detail*detail;
+            float radius=Mathf.Max(range,reach+84)+41,outer=radius*radius;
             foreach(var pair in cells){
                 V off=Base(pair.Key)+new V(24,0,24)-position;
                 if(off.x*off.x+off.z*off.z>outer)continue;
@@ -121,12 +133,16 @@ public sealed partial class ResinField
                     var plant=stems[j];
                     float x=plant.centre.x-position.x,z=plant.centre.z-position.z;
                     float dist=x*x+z*z;
-                    if(dist>(range+plant.reach)*(range+plant.reach))continue;
-                    if(Visible(plant.centre,plant.radius))
+                    if(dist<=(range+plant.reach)*(range+plant.reach)&&Visible(plant.centre,plant.radius))
                         (dist<detailed?plant.main:plant.distant).colour.Push(plant.pose);
-                    // Casters outside the camera frustum can still shadow a visible road.
-                    if(limit>0&&dist<(limit+plant.reach)*(limit+plant.reach))
-                        (dist<crisp?plant.main:plant.distant).caster.Push(plant.pose);
+                    if(reach<=0)continue;
+                    float maxFall=Mathf.Max(0,plant.centre.y-position.y+plant.radius+reach*.28f+4);
+                    float travel=Mathf.Clamp(-(x*shine.x+z*shine.z)/Mathf.Max(.1f,1-shine.y*shine.y),0,maxFall*slope);
+                    float dx=x+shine.x*travel,dz=z+shine.z*travel,cut=reach+plant.reach+2;
+                    if(dx*dx+dz*dz>cut*cut||!ProjectsIntoView(plant,maxFall))continue;
+                    // One silhouette for the whole shadow pass. A colour LOD
+                    // switch must never redraw a moving patch of sun at our feet.
+                    (fullCanopy?plant.main:plant.distant).caster.Push(plant.pose);
                 }
             }
             foreach(var model in models.Values){

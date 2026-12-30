@@ -41,6 +41,9 @@ public sealed partial class Shift
     bool ViewInit(){
         viewOutput=Option("-resinShots");
         if(!Application.isBatchMode||!Directory.Exists(viewOutput))return false;
+        if(!AudioListener.pause||AudioListener.volume!=0||!PineAudio.Silent||!NoAudioObjects()){
+            Debug.LogError("Unattended test refused an active mixer");Application.Quit(3);return true;
+        }
         viewRows=File.ReadAllLines(Path.Combine(viewOutput,"Views.txt"));
         Debug.Log($"VIEW {SystemInfo.graphicsDeviceType} {SystemInfo.graphicsDeviceName} {Screen.width} x {Screen.height}");
         if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null){
@@ -51,7 +54,8 @@ public sealed partial class Shift
         Application.targetFrameRate=60;
         cycling=Option("-gpuMode")=="cycle";
         if(cycling)gpu.Pacing.hiddenTest=true;
-        if(Option("-samples")!="")PrepareBench();
+        if(Option("-aircheck")=="yes")StartRadioCheck();
+        else if(Option("-samples")!="")PrepareBench();
         else if(Option("-reel")=="yes")ReelBegin();
         else if(cycling||gpu.Temporal||picture.aa==3){
             int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
@@ -93,6 +97,7 @@ public sealed partial class Shift
         string[] fields=line.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
         float F(int n,float fallback=0f)=>fields.Length>n?float.Parse(fields[n],CultureInfo.InvariantCulture):fallback;
         viewName=Path.GetFileName(fields[0]);viewKind=(int)F(22);
+        if(viewKind==8||viewKind==9)proofAt=F(23);
         if(pictureOpen)ClosePicture(false);
         SwitchGPU(fields);pan=F(17);yawAtEnd=F(3);
         pageShot=fields[1]=="picture"?(int)F(2):-1;
@@ -200,15 +205,69 @@ public sealed partial class Shift
             }
             if(F(24)>0)ToolPreview(ref point,F(23),(int)F(24));
             else {me.task=-1;me.progress=0;if(game.crew[1]!=null)game.Remove(1);}
+            me.action=(Contract.Gesture)(int)F(26);
+            me.actionTime=F(26)>0?Contract.GestureDuration(me.action)*(1-F(23)):0;
+            if(me.Dressing){game.meds=1;me.hp=F(23)>=Contract.TieAt?91:49;}
+            if(F(28)>0){
+                game.PreviewChest((int)F(28),(int)F(29),(int)F(30));
+                notice=0;
+            }
+            int loadtest=(int)F(27);
+            if(loadtest!=0){
+                foreach(var crate in game.crates)crate.Clear();
+                if(loadtest==1){
+                    for(int i=0;i<Contract.Slots;i++){
+                        var box=game.crates[i];box.kind=(Contract.PackageKind)(i%11);
+                        box.stored=true;box.value=100+i*31;box.bearing=90;box.centre=Contract.Shelf(i);
+                    }
+                }else if(loadtest==2||loadtest==3){
+                    bool pair=loadtest==3;
+                    var box=game.crates[0];box.kind=Contract.PackageKind.Cell;
+                    box.lead=0;box.value=1050;box.bearing=pair?-90:yaw;
+                    if(pair){box.mate=1;game.Add(1,"Пихта");game.crew[1].p=point+V.forward*1.94f;game.crew[1].yaw=180;}
+                    float drop=Mathf.SmoothStep(0,.166f,Mathf.InverseLerp(2,26,pitch));
+                    box.centre=point+V.up*(pair?.943f:.912f-drop)+Quaternion.Euler(0,yaw,0)*V.forward*(pair?.97f:1.008f-drop*.39f);
+                }
+            }
+            int aircheck=(int)F(25);
+            knobTest=aircheck==7||aircheck==8?aircheck:0;
+            if(aircheck>0){
+                var fm=game.fm;
+                fm.Dock();fm.started=fm.power=aircheck!=1;fm.air=16;fm.dial=SeverFM.North;
+                if(aircheck==2||aircheck==3||aircheck>=6){
+                    fm.owner=0;fm.pose=SeverFM.Position.Hands;fm.point=point+V.up;
+                    if(aircheck==3)fm.dial=SeverFM.Grove;
+                    if(aircheck==6)fm.dial=954;
+                    if(aircheck>=7){
+                        lastSet=fm;seenHolder=0;displayedTune=fm.serial;
+                        setPulse=1;turnVolume=aircheck==8;
+                    }
+                }
+                if(aircheck==4){fm.owner=-1;fm.pose=SeverFM.Position.Rest;fm.point=point+new V(0,.085f,1.5f);}
+                if(aircheck==5||aircheck==9){
+                    game.Add(1,"Север");fm.owner=aircheck==5?1:0;fm.pose=SeverFM.Position.Hands;
+                    fm.offer=1-fm.owner;fm.offerTime=3;
+                    game.crew[1].p=point+V.forward*1.82f;game.crew[1].yaw=178;
+                }
+                Show(ScreenMode.Play);
+            }
             game.bossHP=game.bossMax=4800;
             var ahead=Quaternion.Euler(0,yaw,0)*V.forward;
+            if(F(31)>0){
+                game.weatherId=(int)F(32);
+                if(F(31)>1){
+                    V origin=District.Ground(point+ahead*F(31))+V.up*.078f;
+                    game.stars[0]=new Contract.FireStar{start=point+V.up*1.6f,end=origin,flight=.28f,age=.28f+F(33,2.1f)};
+                }else game.stars[0]=null;
+            }
             game.bear=District.Ground(point+ahead*F(10,18));game.face=-ahead;
             game.InitHorrors();
+            if(F(34)>0)game.PlaceThreat((int)F(34)-1,(int)F(35),F(36),District.Ground(point+ahead*F(37,6)),-ahead);
             for(int i=0;i<60;i++)field.Render(point,game.hits,.04f);
         }
         for(int i=0;i<7;i++)RenderWorld(.04f);
     }
-    int checkPhase;
+    int checkPhase,knobTest;
     // Drive the shipping menu and decoder. Capture an advancing frame, or
     // verify both seek and pause at the requested time before taking the shot.
     bool FilmReady(){
@@ -231,6 +290,7 @@ public sealed partial class Shift
     }
     void ViewTick(){
         try{
+            if(checkingRadio){RadioCheck();return;}
             if(benchTarget){BenchTick();return;}
             if(reel){ReelTick();return;}
             if(viewIndex>=viewRows.Length){
@@ -245,8 +305,14 @@ public sealed partial class Shift
             }
             if(viewFrame==0)ViewSetup(viewRows[viewIndex]);
             if(pan!=0)yaw=me.yaw=yawAtEnd-(17-viewFrame)*pan;
+            if(knobTest>0){setPulse=.50f;turnVolume=knobTest==8;}
             if(viewKind==5)Direct(proofAt,true);else RenderWorld(.018f);
-            if(viewKind==1)hands.root.gameObject.SetActive(false);
+            if(viewKind==8||viewKind==9){
+                // Exercise the real key poses independently of render frame rate.
+                V focus=viewKind==8?eye.transform.position:V.zero;
+                for(int n=0;n<11;n++)passenger.Pose(proofAt,.12f,focus,false);
+            }
+            if(viewKind==1||viewKind==8||viewKind==9)hands.root.gameObject.SetActive(false);
             if(temporalTarget)eye.Render();
             if(++viewFrame<18)return;
             if(viewKind==6&&!FilmReady())return;
@@ -259,6 +325,7 @@ public sealed partial class Shift
             }
             viewIndex++;viewFrame=0;
         }catch(Exception e){
+            if(checkingRadio)EndRadioCheck();
             if(reel)ReelFinish();Debug.LogException(e);viewIndex=viewRows.Length;viewFrame=1;Application.Quit(2);
         }
     }
@@ -351,6 +418,12 @@ public sealed partial class Shift
     }
 }
 public sealed partial class Contract {
+    internal void PlaceThreat(int type,int action,float seconds,V at,V faceDir){
+        var h=horrors[0];
+        h.species=(Species)type;
+        h.pos=at;h.yaw=Heading(faceDir);h.hp=100;h.focus=0;
+        h.Set((Hunt)action,seconds);
+    }
     public void PreviewHut(int target){for(int seed=0;seed<256;seed++){routeSeed=seed;if(MarkedHouse==target)break;}}
 }
 #endif

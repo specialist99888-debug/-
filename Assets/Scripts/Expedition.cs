@@ -75,6 +75,7 @@ public sealed partial class Contract
     void BeginWork(int id,Crew p,int work){
         if(p.task==work||work<0)return;
         if(p.reload>0||p.cool>0)return;
+        if(ChestReady(work)){TakeContents(id,p,work);return;}
         if(work>=FirstTrail&&Condition(p,work)!=""){Tell(id,Condition(p,work));return;}
         int need=WorkTool(work);
         if(need>=0&&need!=p.tool){
@@ -105,8 +106,8 @@ public sealed partial class Contract
         p.task=-1;p.progress=0;p.cool=.33f;
         if(work>=FirstAid){FinishRecovery(id,p,work);return;}
         if(work==FreightTask){TakeCase(id);return;}
+        if(RaiseLid(id,work))return;
         if(work>=FirstTrail){FinishField(id,p,work);return;}
-        if(work>=FirstLocker){Salvage(id,p,work-FirstLocker);return;}
         if(resource){
             if(p.cargo>=p.Capacity)return;
             hits[work]=0;map.Harvest(work);

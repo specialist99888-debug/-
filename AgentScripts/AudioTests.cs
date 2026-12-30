@@ -31,12 +31,13 @@ public static class AudioTests
         }
         foreach (string id in ("day night rain engine blade rip generator dam stream radio "+
             "grass wood water metal mud cloth chop pick wrench tap sample swing arcWood arcPick "+
-            "stride growl roar splash screech rustle snap whisper lure hurt breath pant owl "+
+            "twig inhale chitter gasp charge surge wings decoy huff grudge rush "+
+            "farBear stride growl roar splash screech rustle snap whisper lure hurt breath pant owl "+
             "shotgun rifle pump bolt shell wet brass dirt release lock latch ricochet flash click loot sale upgrade bell dawn loss win horn saw poweroff "+
             "trap repair crash fell thunder bellow sniff notice maul tread pulse lockon fuse dial pip spark launch "+
             "miraHello miraDown miraArrive mira150 mira90 mira60 mira30 mira10 miraRise miraBonus miraLost miraBox miraDone").Split(' '))
             Check(ids.ContainsKey(id),"missing "+id);
-        foreach (string id in "grass wood metal mud water stride roar growl maul bellow sniff notice tread chop pick arcWood arcPick wrench tap sample shotgun rifle shell wet brass dirt".Split(' '))
+        foreach (string id in "huff grudge rush grass wood metal mud water stride roar growl maul bellow sniff notice tread chop pick arcWood arcPick wrench tap sample shotgun rifle shell wet brass dirt".Split(' '))
             Check(ids[id]>=3,"too few variations for "+id);
         var container=typeof(PineAudio).GetNestedType("Takes",System.Reflection.BindingFlags.NonPublic);
         var bag=Activator.CreateInstance(container,true);

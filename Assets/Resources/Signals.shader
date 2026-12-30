@@ -20,9 +20,10 @@ Shader "Pine/Signals" {
       float a=r*r;
       // Premultiplied charcoal smoke. Zero-alpha quads emit light without
       // cutting a dark hole in the scene or drawing through objects.
-      if(i.tint.a>.001) {
+      if(i.tint.a>0.) {
          float v=i.uv.x*4.+i.uv.y*6.;
-         float cloud=saturate(.89+.08*sin(v)+.09*sin(2.4*v+i.uv.x*8.));
+         float billow=sin(v+i.uv.y*.8)+sin(2.4*v+i.uv.x*8.);
+         float cloud=smoothstep(.058,.81,r+.117*billow)*saturate(.79+.164*billow);
          return half4(i.tint.rgb,1)*i.tint.a*cloud*a;
       }
       return half4(i.tint.rgb*a*r,0);

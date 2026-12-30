@@ -115,6 +115,9 @@ public static class ReplayTests
             Check(p.ammo==190&&p.rounds==44&&p.flashes==17&&c.cash==282,"legacy surplus retained");
             c.meds=4;p.hp=5;p.actionTime=0;
             c.Do(0,Op.Bandage);c.Do(0,Op.Bandage);
+            Check(c.meds==4&&c.FreeDressings==3&&p.hp==5,"one wrap reserved");
+            c.time=33;
+            for(int i=0;i<50;i++)c.Step(.04f);
             Check(c.meds==3&&p.hp==47,"bandages cannot stack during one animation");
 
             // The corpse must break up where it landed, including in its depth pass.

@@ -41,15 +41,18 @@ public sealed partial class Shift
         rgb=new FileStream(Path.Combine(viewOutput,"frames.rgb"),FileMode.Create,FileAccess.Write,FileShare.Read,512*1024);
         stereo=new FileStream(Path.Combine(viewOutput,"audio.f32"),FileMode.Create,FileAccess.Write,FileShare.Read,65536);
         var config=AudioSettings.GetConfiguration();
-        soundOffline=Option("-fileSound")=="yes"&&config.speakerMode==AudioSpeakerMode.Stereo&&AudioRenderer.Start();
-        PineAudio.OfflineExport=soundOffline;
-        if(soundOffline)AudioListener.volume=.78f;
+        if(Option("-fileSound")=="yes"){
+            soundOffline=BeginOfflineMix();
+            if(!soundOffline){
+                ReelFinish();
+                Debug.LogError("File sound needs an isolated worker with no output devices.");
+                Application.Quit(3);return;
+            }
+        }
         Debug.Log($"FILM {width} {height} {fps} audio={soundOffline} rate={AudioSettings.outputSampleRate} mode={config.speakerMode}");
     }
     void ReelFinish(){
-        AudioListener.volume=0;
-        PineAudio.OfflineExport=false;
-        if(soundOffline)AudioRenderer.Stop();
+        EndOfflineMix();
         soundOffline=false;
         eye.targetTexture=null;rgb?.Dispose();stereo?.Dispose();
         if(filmRT){filmRT.Release();Destroy(filmRT);}
