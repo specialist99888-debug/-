@@ -667,7 +667,7 @@ func main() {
 	handlers.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":3}", revision, int(time.Since(launched).Seconds()), h.count.Load())
+		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":4}", revision, int(time.Since(launched).Seconds()), h.count.Load())
 	})
 	handlers.HandleFunc("GET /play", func(w http.ResponseWriter, r *http.Request) {
 		(&peer{h: h, slot: -1, out: make(chan packet, 96), pulse: make(chan struct{}, 1)}).serve(w, r)

@@ -75,6 +75,12 @@ func TestWorld(t *testing.T) {
 	cmd := exec.CommandContext(ctx, "node", args...)
 	if os.Getenv("NORTH_NETPROBE") != "" {
 		cmd = exec.CommandContext(ctx, "pwsh", "-NoProfile", "-File", "../../Checks/ProbeNorth.ps1", "-Endpoint", url, "-Players", os.Getenv("NORTH_NETPROBE"))
+		if os.Getenv("NORTH_RECOVERY") == "1" {
+			cmd.Args = append(cmd.Args, "-BreakLink")
+		}
+		if os.Getenv("NORTH_RENDER") == "1" {
+			cmd.Args = append(cmd.Args, "-Graphics")
+		}
 	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
