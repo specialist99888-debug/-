@@ -33,6 +33,10 @@ public sealed partial class Shift
     static readonly string[] directions={"С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"};
     void Hud()
     {
+        if(net?.Stalled==true){
+            RectFill(W*.5f-182,104,364,42,Panel,6);
+            Label(W*.5f-178,104,356,42,"Связь прервалась. Ждём сервер…",18,Gold,1);
+        }
         if(me.panel!=Contract.PanelKind.None&&!me.Dead){PanelHud();return;}
         if(game.Airborne){CabinHud();return;}
         if(Input.GetKey(KeyCode.J)){Notes();return;}

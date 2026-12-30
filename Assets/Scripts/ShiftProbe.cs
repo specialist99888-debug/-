@@ -4,19 +4,31 @@ using System.IO;
 using UnityEngine;
 using Op=Contract.ActionId;
 
+// Launch separate, real clients in batch mode. They use isolated run books,
+// simulated input and synthetic Opus frames only. Never open a microphone.
 public sealed partial class Shift
 {
-    bool probeRevoke,heardVoice,heardEcho;
-    bool haulStage,hostLift,leadLift,leadSignal,sawPair,sawCall,handedOff,leadSettled;
-    int micPhase,blockedTicks;
-    float micWait;
-    bool micTest,probeOnline;
-    string probeDir,probeRole;
-    bool probing,probeDone,probeRelay,probeShot,probeReload;
-    int probeCount;
-    bool cycle,cycled;
-    float awayUntil;int lastSeat=-1;
-    float probeStart,probeReady,probeStep;
+    string probeDir,probeRole,profile,qaStatus;
+    bool watchProbe,probedLobby,probedForest;
+    int voiceBeforeDrop;
+    void WatchProbe(float dt){
+        if(!watchProbe||probeDone)return;
+        RenderWorld(dt);
+        if(!running||net==null)return;
+        if(!probedLobby&&mode==ScreenMode.Lobby&&Array.FindAll(game.crew,p=>p!=null).Length==probeCount){
+            viewKind=7;viewName="Crew";Measure(ProbePath("Crew"));probedLobby=true;
+        }
+        if(!probedForest&&mode==ScreenMode.Play&&!game.Airborne&&game.time>1.55f){
+            viewKind=2;viewName="Landing";Measure(ProbePath("Landing"));probedForest=true;
+        }
+    }
+    bool probing,probeDone,probeExit,probeReturn,probeLeader,probeAsked,probeVoted,probeMoved,probeCheck;
+    int probeCount,probeSeat,probeMaxGap;
+    bool broke,restored;string originalId;
+    float probeStart,probeReady,probeStep,probeFlight,probeNet;
+    uint probeFrame;
+    Vector3 probePoint;
+    FlightBook.Record beforeFlight;
     string ProbePath(string name)=>Path.Combine(probeDir,name);
     static string Option(string key){
         string[] args=Environment.GetCommandLineArgs();
@@ -27,46 +39,27 @@ public sealed partial class Shift
         probeRole=Option("-resinProbe");probeDir=Option("-qaDir");
         if(!Application.isBatchMode||probeRole==""||!Directory.Exists(probeDir))return false;
         probing=true;probeStart=Time.realtimeSinceStartup;
-        micTest=Option("-micProbe")=="synthetic";
+        probeCount=int.Parse(Option("-players"));
+        probeLeader=probeRole=="p0";probeReturn=probeRole=="resume";
+        watchProbe=probeLeader&&Option("-watchClient")=="yes";
         AudioListener.volume=0;
-        VoiceOutput.renderTest=micTest;
-        probeRelay=Option("-via")=="relay";
-        probeOnline=Option("-via")=="online";
-        probeCount=int.Parse(Option("-players"));cycle=Option("-cycle")=="yes";
-        alias="Проверка "+probeRole;
-        publicEndpoint="127.0.0.1:"+Option("-qaPort");
-        relayHost=publicEndpoint;
-        if(probeRole=="host"){
-            StartContract(probeOnline?4:probeRelay?3:1);
-            if(!probeOnline&&!probeRelay&&net!=null){
-                // Validate address selection without logging IPs or opening a second socket.
-                string ip=ResinNet.RadminIP();
-                if(ip!=null&&(!CrewAddress.ForAdapter(net.Invitation,ip,out var other)||
-                   !CrewAddress.Parse(other,true,out var entry)||entry.host!=ip||
-                   !other.EndsWith("#"+net.Invitation.Split('#')[1]))){
-                    ProbeEnd(false,"incorrect address selection");return true;
-                }
-                Debug.Log("Alternate VPN invitation: "+(ip!=null?"verified":"adapter absent"));
-            }
-        }
-        else {
-            addr=File.ReadAllText(ProbePath("invite"));
-            if(!(probeOnline?CrewAddress.Parse(addr,true,out var entry)&&entry.online:addr.StartsWith((probeRelay?"@":"")+"127.0.0.1:"))){
-                ProbeEnd(false,"unexpected probe route");return true;
-            }
-            if(probeRole=="reject")addr=addr.Substring(0,addr.Length-1)+(addr.EndsWith("A")?"B":"A");
-            StartContract(2);
-        }
-        Application.targetFrameRate=40;
+        VoiceOutput.renderTest=true;
+        var id=probeReturn?"p"+(probeCount-1):probeRole;
+        profile=ProbePath(id);
+        book=new FlightBook(profile);
+        alias="Проверка "+id;
+        Application.targetFrameRate=48;
+        if(probeReturn){
+            if(book.Entries.Count!=1){ProbeEnd(false,"lost book");return true;}
+            beforeFlight=book.Entries[0];
+            ResumeRun(beforeFlight);
+        }else OpenDirectory();
         return true;
     }
     void ProbeEnd(bool ok,string detail){
         if(probeDone)return;
         probeDone=true;
-        if(VoiceOutput.renderTest){
-            VoiceOutput.renderTest=false;
-            detail+=$" muted={AudioListener.volume==0} filters={VoiceOutput.calls} dsp={VoiceOutput.spatialBlocks}/{VoiceOutput.radioBlocks}/{VoiceOutput.mimicBlocks}";
-        }
+        VoiceOutput.renderTest=false;
         var result=(ok?"PASS ":"FAIL ")+probeRole+" "+detail;
         Debug.Log(result);
         File.WriteAllText(ProbePath(probeRole+".result"),result);
@@ -75,269 +68,130 @@ public sealed partial class Shift
     void ProbeTick(){
         if(probeDone)return;
         if(AudioListener.volume!=0||PineAudio.OfflineExport){
-            AudioListener.volume=0;ProbeEnd(false,"live sound not allowed in automation");return;
+            AudioListener.volume=0;ProbeEnd(false,"live sound in automation");return;
         }
         float now=Time.realtimeSinceStartup;
-        if(net==null&&awayUntil>0){
-            if(now<awayUntil)return;
-            alias="Возврат";awayUntil=0;StartContract(2);return;
+        if(now-probeStart>138){
+            ProbeEnd(false,$"timeout mode={mode} seats={game?.Alive} frame={probeFrame} moved={probeMoved} voted={probeVoted} op={voice?.ProbeDecoded} t={game?.time} stored={book.Entries.Count}");return;
         }
-        if(net==null){
-            bool rejected=probeRole=="reject"&&(error.Contains("приглашение")||error.Contains("Комната не найдена"))||
-                probeRole=="extra"&&error.Contains("уже заполнена");
-            ProbeEnd(rejected,error);return;
+        if(!string.IsNullOrEmpty(error)||directory?.Error!=null){ProbeEnd(false,error+" "+directory?.Error);return;}
+        if(probeExit){
+            if(net!=null)return;
+            if(!book.Flush()||book.Entries.Count!=1){ProbeEnd(false,"flight write failed");return;}
+            var r=book.Entries[0];
+            var disk=new FlightBook(profile).Find(r.id);
+            if(disk==null||disk.ended||disk.seconds<1||disk.code!=r.code||disk.body.Length==0){ProbeEnd(false,"missing disk checkpoint");return;}
+            ProbeEnd(true,qaStatus+" disk="+disk.seconds+"s");return;
         }
-        if(now-probeStart>(probeOnline?100:75)){
-            ProbeEnd(false,$"timeout ready={net.Ready} relay={net.RelayReady} mode={mode} slot={local} frames={net.Frame} reports={reports.Count} ammo={me?.ammo} pos={me?.p} voice={voice?.ProbeDetails} haul={haulStage} lead={game?.freight.lead} pair={sawPair} point={game?.freight.centre}");return;
+        if(directory!=null){
+            if(!directory.DirectoryReady||!directory.Measured)return;
+            if(probeLeader)BeginOnline("create");
+            else{
+                string code=NorthSession.Normalize(File.ReadAllText(ProbePath("invite")));
+                if(code.Length!=8||Array.Exists(directory.Rooms,row=>row.Code==code)){
+                    ProbeEnd(false,"invalid or publicly listed private room");return;
+                }
+                invitation=NorthSession.FormatCode(code);JoinCode();
+            }
+            return;
         }
-        if(!net.Ready||!net.RelayReady)return;
-        if(probeRole=="reject"||probeRole=="extra"){ProbeEnd(false,"unexpected admission");return;}
-        if(!client&&probeReady==0){
-            File.WriteAllText(ProbePath("invite"),net.Invitation);probeReady=now;
+        if(net==null){ProbeEnd(false,"no session");return;}
+        if(!net.Ready||!running||voice==null||!net.Measured)return;
+        if(probeReady==0){
+            probeReady=now;probeSeat=local;originalId=net.Id;
+            Debug.Log($"Ready {local} lobby={game.gathering} ping={net.Ping}ms");
+            if(probeLeader)File.WriteAllText(ProbePath("invite"),net.Invitation);
+            if(probeReturn){
+                if(!net.Captain||!game.gathering||beforeFlight.id!=net.Id||beforeFlight.code!=net.Code||
+                   Mathf.FloorToInt(game.time)!=beforeFlight.seconds||me.tool!=1||
+                   File.ReadAllText(ProbePath("seat"))!=local.ToString()){
+                    ProbeEnd(false,$"resume mismatch leader={net.Captain} paused={game.gathering} item={me.tool} t={game.time} expected={beforeFlight.seconds} slot={local}");return;
+                }
+                Debug.Log("Restored same time, tool, crew seat, party and leadership");
+            }
         }
-        if(!running)return;
-        int n=0;foreach(var p in game.crew)if(p!=null)n++;
+        if(broke&&!restored&&net.Frame!=probeFrame&&net.InputSequence==0){
+            if(net.Id!=originalId||local!=probeSeat||me.tool!=1||game.gathering){
+                ProbeEnd(false,"lost live session during reconnect");return;
+            }
+            restored=true;
+            Debug.Log("Restored live session and loadout after broken socket");
+        }
+        if(net.Frame!=probeFrame){
+            if(probeNet>0)probeMaxGap=Mathf.Max(probeMaxGap,Mathf.RoundToInt((now-probeNet)*1000));
+            probeFrame=net.Frame;if(!game.gathering)probeNet=now;
+        }
         if(game.gathering){
-            if(cycle){
-                if(!client&&n==probeCount&&!File.Exists(ProbePath("full")))File.WriteAllText(ProbePath("full"),"full");
-                if(!File.Exists(ProbePath("extra.result"))||voice==null)return;
-                if(probeRole=="guest1"){
-                    if(!cycled){
-                        if(!voice.CanRepeat){voice.PermitEcho(true);lastSeat=local;return;}
-                        if(!File.Exists(ProbePath("permit")))return;
-                        cycled=true;Home();awayUntil=now+.53f;return;
-                    }
-                    if(local!=lastSeat||voice.CanRepeat||voice.Enabled){ProbeEnd(false,"rejoin leaked consent or wrong slot");return;}
-                    if(me.banks!=2||me.flashes!=7){ProbeEnd(false,"rejoin lost supplies");return;}
-                }
-                if(!client){
-                    if(!cycled){
-                        for(int i=1;i<N;i++)
-                            if(game.crew[i]?.name=="Проверка guest1"&&voice.ProbePermit(i)){
-                                game.crew[i].banks=2;game.crew[i].flashes=7;
-                                lastSeat=i;cycled=true;File.WriteAllText(ProbePath("permit"),"ready");
-                            }
-                        return;
-                    }
-                    if(game.crew[lastSeat]?.name!="Возврат")return;
-                    if(game.crew[lastSeat].banks!=2||game.crew[lastSeat].flashes!=7){ProbeEnd(false,"return dropped kit");return;}
-                    if(voice.ProbePermit(lastSeat)||voice.Muted(lastSeat)){ProbeEnd(false,"stale preferences");return;}
-                    Debug.Log("REJOINED, kit restored, fresh preferences, slot="+lastSeat);
-                }
-            }
-            if(client||n<probeCount)return;
-            for(int i=1;i<n;i++){
-                var p=game.crew[i];p.shellGun=true;p.tube=6;p.ammo=12;p.weapon=p.tool=2;
-            }
-            game.gathering=false;sendAt=0;Show(ScreenMode.Play);
-            Debug.Log("START crew="+n+" target="+game.target);
-        }
-        if(haulStage){ProbeHaul();return;}
-        if(n!=probeCount||game.target!=1900+650*(probeCount-1)){
-            ProbeEnd(false,"state mismatch "+n+" target "+game.target);return;
-        }
-        if(probeStep==0)probeStep=now;
-        float elapsed=now-probeStep;
-        if(client){
-            var action=Op.None;
-            if(!probeShot&&elapsed>.52f){action=Op.Attack;probeShot=true;}
-            if(!probeReload&&me.tube==5&&me.cool<=0){action=Op.Reload;probeReload=true;}
-            net.Send(0,Contract.Command(0,elapsed<.5f?1:0,local*5,56,false,-1,action));
-            if(action==Op.Attack&&!trigger.Pull(game,local,net.InputSequence,Time.unscaledTime)){
-                ProbeEnd(false,"local trigger");return;
-            }
-        }
-        if(voice==null)return;
-        if(voice.Enabled){ProbeEnd(false,"unexpected input device");return;}
-        if(local==1&&!voice.CanRepeat&&!probeRevoke)voice.PermitEcho(true);
-        if(micTest&&micPhase==0){
-            blockedTicks++;
-            if(!voice.ProbeInput(true,false,"--stall",now)){
-                if(voice.Problem=="")return;
-                if(!voice.Problem.Contains("не ответил")||blockedTicks<10||net.Frame<12){
-                    ProbeEnd(false,"mic timeout gameplay "+blockedTicks+" "+voice.Problem);return;
-                }
-                voice.ProbeInput(false,false,"",now);
-                micWait=elapsed;micPhase=1;
-            }else {ProbeEnd(false,"unexpected data from stalled input");return;}
-        }
-        elapsed-=micWait;
-        if(micPhase<3&&elapsed>.22f){
-            bool wide=micPhase==2;
-            if(voice.ProbeInput(true,wide,"--tone",now)){
-                if(voice.ProbeSent>=40&&!wide)micPhase=2;
-                if(voice.ProbeSent>=80&&wide){
-                    voice.ProbeInput(false,false,"",now);micPhase=3;
-                    if(voice.Capturing||voice.Starting){ProbeEnd(false,"speech continued after release");return;}
-                }
-            }else if(voice.Problem!=""){ProbeEnd(false,"mic "+voice.Problem);return;}
-        }
-        heardVoice|=voice.ProbeLoud;
-        heardEcho|=voice.Echoing;
-        if(elapsed>=5f&&local==1&&!probeRevoke){
-            voice.PermitEcho(false);probeRevoke=true;
-        }
-        if(elapsed<5.7f||micPhase!=3||!heardVoice||!heardEcho||!voice.ProbeOK(n)||reports.Count<probeCount-1||net.Frame<30)return;
-        for(int i=1;i<n;i++){
-            var p=game.crew[i];
-            if(!client&&net.GuestPing(i)==0||client&&!net.Measured)return;
-            if(p.ammo!=11||p.tube!=6||p.reload>0||p.p.z<Contract.Spawn(i).z+.5f||Math.Abs(p.yaw-5*i)>.1f)return;
-        }
-        if(client){
-            int matches=0;
-            foreach(var report in reports)if(report.shooter==local&&trigger.Predicted(report))matches++;
-            if(matches!=1){ProbeEnd(false,"host volley did not match trigger");return;}
-        }
-        if(micTest&&Math.Min(VoiceOutput.spatialBlocks,Math.Min(VoiceOutput.radioBlocks,VoiceOutput.mimicBlocks))<2){ProbeEnd(false,"missing DSP path");return;}
-        if(!File.Exists(ProbePath(probeRole+".ready")))File.WriteAllText(ProbePath(probeRole+".ready"),"ready");
-        if(Directory.GetFiles(probeDir,"*.ready").Length!=n)return;
-        haulStage=true;
-        if(!client){
-            for(int i=0;i<2;i++){
-                var p=game.crew[i];
-                p.p=District.Ground(new Vector3(i==0?.875f:-.875f,0,20))+Vector3.up*.053f;
-                bodies[i].enabled=false;bodies[i].transform.position=p.p;bodies[i].enabled=true;
-                p.move=p.strafe=p.cool=p.fall=p.speed=0;
-            }
-            game.freight.centre=District.Ground(new Vector3(0,0,19))+Vector3.up*.395f;
-            game.map.PhysicsNear(game.crew);Physics.SyncTransforms();
-            sendAt=0;
-        }
-    }
-    void ProbeHaul(){
-        if(watchingInvoice){ProbeInvoice();return;}
-        var m=game.freight;
-        if(m.centre.z>24)return;
-        sawPair|=m.lead==1&&m.mate==0;
-        sawCall|=game.crew[1]?.Calling==true;
-        if(m.Available){
-            if(local==1){
-                Op op=Op.None;
-                if(!leadSignal){op=Op.CallCrew;leadSignal=true;}
-                else if(!leadLift&&me.Calling){leadLift=true;op=Op.Use;}
-                if(m.Tandem&&m.centre.z<14&&!handedOff){handedOff=true;op=Op.DropCase;}
-                net.Send(0,Contract.Command(0,m.Tandem&&m.centre.z>12?1:0,m.Tandem?180:153,22,false,-1,op,leadLift&&!handedOff));
-            }
-            if(local==0){
-                Op op=Op.None;
-                if(!hostLift&&m.lead==1&&m.lift>=1){hostLift=true;op=Op.Use;}
-                if(sawPair&&m.lead==0&&game.InReceiving&&!leadSettled){op=Op.Use;leadSettled=true;}
-                game.InputFor(0,0,sawPair&&m.centre.z>8.6f?1:0,180,22,false,-1,op,hostLift);
+            if(!probeAsked&&net.Captain&&(probeReturn||Array.FindAll(game.crew,p=>p!=null).Length==probeCount)&&now-probeReady>.55f){
+                if(watchProbe&&!probedLobby)return;
+                probeAsked=true;net.Command("start");
             }
             return;
         }
-        if(!sawCall||!sawPair||game.GroundValue!=320||game.paid!=0||m.status!=Contract.Shipment.Credit){
-            ProbeEnd(false,$"freight mismatch pair={sawPair} beacon={sawCall} stored={game.GroundValue}");return;
+        if(game.Planning&&!probeVoted){
+            net.Send(Contract.Command(0,0,0,0,false,-1,Op.Launch));probeVoted=true;
         }
-        string flag=ProbePath(probeRole+".delivered");
-        if(!File.Exists(flag))File.WriteAllText(flag,"ok");
-        if(Directory.GetFiles(probeDir,"*.delivered").Length!=probeCount)return;
-        ProbeInvoice();
-    }
-    bool watchingInvoice,rackSent,scaleSent,departureSent,renewSent;
-    void ProbeInvoice(){
-        void Stamp(string key){
-            var file=ProbePath(probeRole+"."+key);if(!File.Exists(file))File.WriteAllText(file,"ok");
-        }
-        bool Every(string key)=>Directory.GetFiles(probeDir,"*."+key).Length==probeCount;
-        if(!watchingInvoice){
-            watchingInvoice=true;
-            if(!client){
-                game.day=3;game.time=Contract.Length-.01f;
-                game.crew[0].move=game.crew[1].move=0;sendAt=0;
+        if(game.Airborne||game.time<=.13f)return;
+        if(probeFlight==0){probeFlight=now;probeStep=now;probePoint=me.p;}
+        float elapsed=now-probeFlight;
+        if(now>=probeStep){
+            probeStep=now+.024f;
+            int direction=elapsed<.82f?1:0;
+            net.Send(Contract.Command(0,direction,local*60,0,false,me.tool==1?-1:1,Op.None));
+            if(watchProbe){
+                yaw=elapsed<1?0:Mathf.Min(1,(elapsed-1)*1.8f)*176;
+                pitch=3;
+                travel.Record(net.InputSequence,Time.unscaledTime,0,direction,local*60,false,false,false,false);
             }
+            if(!probeReturn&&elapsed<2.6f)voice.ProbeSignal(elapsed>1.3f);
         }
-        if(game.cycle==2&&game.Planning){
-            if(game.GroundValue!=0||game.boardValue!=0||game.Aboard!=probeCount||
-               !game.crew[1].shellGun||game.target!=game.Quota(2)||!game.ReadNote(3)){
-                ProbeEnd(false,"incorrect new contract");return;
+        probeMoved|=(me.p-probePoint).sqrMagnitude>.19f;
+        if(!probeCheck&&elapsed>2.9f&&me.acceptedInput>10&&me.tool==1&&probeMoved&&book.Entries.Count==1&&
+           (probeReturn||voice.ProbeVerified(probeCount))){
+            probeCheck=true;
+            Debug.Log($"Verified movement and item, decoded={voice.ProbeDecoded}");
+            if(probeRole=="p"+(probeCount-1))File.WriteAllText(ProbePath("seat"),local.ToString());
+            File.WriteAllText(ProbePath(probeRole+".ready"),"ok");
+        }
+        if(!probeCheck)return;
+        if(probeRole=="p"+(probeCount-1)&&Option("-dropLink")=="yes"){
+            if(!broke){
+                broke=true;probeNet=0;voiceBeforeDrop=voice.ProbeDecoded;net.SimulateBlackout();
+                return;
             }
-            Stamp("renewed");if(!Every("renewed"))return;
-            if(!client&&Directory.GetFiles(probeDir,"guest*.result").Length<probeCount-1)return;
-            ProbeEnd(true,$"seat={local} crew={probeCount} frames={net.Frame} size={net.LastFrameBytes} shots={reports.Count} blockedUpdates={blockedTicks} {voice.ProbeDetails} ping={net.Ping}ms guest1={net.GuestPing(1)}ms tandem={sawPair} beacon={sawCall} stored=320 delivered=true quota2={game.target}");
-            return;
+            if(!restored||me.acceptedInput<8)return;
+            File.WriteAllText(ProbePath("returned"),"ok");
         }
-        if(!game.live){ProbeEnd(false,"invoice failed "+game.state);return;}
-        void Act(Op op,float heading=180){
-            if(client)net.Send(0,Contract.Command(0,0,heading,15,false,-1,op));
-            else game.InputFor(0,0,0,heading,15,false,-1,op);
+        if(!probeReturn&&Option("-dropLink")=="yes"&&!File.Exists(ProbePath("returned")))return;
+        if(!probeReturn){
+            if(Directory.GetFiles(probeDir,"p*.ready").Length!=probeCount)return;
+            if(!probeLeader&&(game.crew[0]!=null||net.Leader==0))return;
+            if(probeRole=="p"+(probeCount-1)&&(!net.Captain||Array.FindAll(game.crew,p=>p!=null).Length!=1))return;
         }
-        if(game.Assessing){
-            if(game.passengers!=probeCount||game.serviceBonus!=game.SigningBonus||game.boardCount!=2||game.boardValue!=game.target){
-                ProbeEnd(false,"incorrect flight bill");return;
-            }
-            Stamp("invoice");if(!Every("invoice"))return;
-            if(!renewSent){renewSent=true;Act(Op.Renew);}
-            return;
-        }
-        if(!game.Landed)return;
-        void Position(int i,Vector3 pt,float yaw){
-            var p=game.crew[i];bodies[i].enabled=false;
-            p.p=pt;p.move=p.strafe=p.fall=p.speed=0;p.yaw=yaw;p.pitch=15;
-            bodies[i].transform.position=pt;bodies[i].enabled=true;
-        }
-        if(!client&&!rackSent){
-            rackSent=true;
-            ship.localPosition=Vector3.zero;Active(ship,true);Active(holdDoor,false);Active(shipRamp,true);
-            game.looted|=8;
-            for(int j=0;j<probeCount;j++)Position(j,Contract.DeckSeat(j),180);
-            Position(1,Contract.Shed+new Vector3(1.86f,.08f,0),-90);
-            Physics.SyncTransforms();
-            var leader=game.crew[0];leader.cargo=1;leader.load[2]=1;leader.haul=game.target-320;
-            Act(Op.Use);sendAt=0;return;
-        }
-        if(local==1&&!rackSent&&Contract.AtShed(me)){
-            rackSent=true;Act(Op.Use,-90);return;
-        }
-        if(game.MovingValue==320){
-            Stamp("carried");
-            if(!client&&!scaleSent&&Every("carried")){
-                scaleSent=true;Position(1,Contract.DeckSeat(1),180);Physics.SyncTransforms();
-                sendAt=0;
-            }
-            if(local==1&&!scaleSent&&game.CanStow(1)){
-                scaleSent=true;Act(Op.Use);Act(Op.Use);
-            }
-            return;
-        }
-        if(!game.CanBoard||!game.Signed)return;
-        if(game.boardCount!=2||game.GroundValue!=0||game.boardValue!=game.target){ProbeEnd(false,"duplicate delivery");return;}
-        Stamp("weighted");if(!Every("weighted"))return;
-        if(!departureSent){departureSent=true;Act(Op.Launch);}
+        if(watchProbe&&(!probedForest||!probedLobby)){ProbeEnd(false,"missing graphics");return;}
+        qaStatus=$"seat={probeSeat} startup={probeReady-probeStart:0.0}s median={net.Ping}ms jitter={net.Jitter}ms tick={probeFrame} maxGap={probeMaxGap}ms input={me.acceptedInput} opus={voiceBeforeDrop+voice.ProbeDecoded} filters={VoiceOutput.calls} leader={net.Captain}";
+        probeExit=true;ExitRun();
     }
 }
-public sealed partial class Contract
-{
-    internal void ProbeMimic(){
-        if(Airborne||state!=Result.Live)return;
-        var h=horrors[0];
-        h.pos=new Vector3(3,0,9);h.species=Species.Mimic;h.hp=92;h.Set(Hunt.Listen,6);h.focus=0;
-    }
-}
+
 public sealed partial class CrewVoice
 {
     string probeMic,probeMode;
-    internal int ProbeSent=>sequence;
+    readonly float[] probeSignal=new float[SpeechCodec.Samples];
+    internal int ProbeDecoded{
+        get{int n=0;foreach(var line in lines)n+=line.Decoded;return n;}
+    }
+    internal bool ProbeVerified(int size){
+        for(int i=0;i<size;i++)if(i==local?lines[i].Decoded!=0:lines[i].Decoded<15)return false;
+        return VoiceOutput.spatialBlocks>0&&VoiceOutput.radioBlocks>0;
+    }
+    internal void ProbeSignal(bool wide){
+        for(int i=0;i<probeSignal.Length;i++)probeSignal[i]=.08f*Mathf.Sin((i+sequence*probeSignal.Length)*.1349f);
+        SendFrame(probeSignal,wide,false);
+    }
     internal bool ProbeInput(bool down,bool wide,string mode,float now){
         probeMic=Path.Combine(Path.GetDirectoryName(Application.dataPath),"ResinMicSynthetic.exe");
-        probeMode=mode;
-        Held(down,wide,now);
-        return Capturing;
-    }
-    internal string ProbeDetails{
-        get{
-            int count=0;
-            foreach(var l in lines)count+=l.Decoded;
-            return $"sent={ProbeSent} opus={count} mimic={echo.Decoded} echoOwner={stolen} consent={permit[1]}";
-        }
-    }
-    internal bool ProbePermit(int slot)=>permit[slot];
-    internal bool ProbeLoud=>Array.Exists(lines,l=>l.Level>.035f);
-    internal bool ProbeOK(int count){
-        for(int i=0;i<count;i++){
-            if(history[i].Count>0||permit[i]||i!=local&&lines[i].Decoded<50)return false;
-        }
-        return lines[local].Decoded==0&&echo.Decoded>=19;
+        probeMode=mode;Held(down,wide,now);return Capturing;
     }
 }
 #endif

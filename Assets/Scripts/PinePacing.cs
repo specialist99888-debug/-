@@ -46,7 +46,7 @@ public sealed class PinePacing
         }
 #endif
     }
-    // Preserve the rest of the player loop, including changes by FishNet.
+    // Preserve the rest of the player loop, including engine subsystems.
     static bool Edit(ref PlayerLoopSystem parent,PlayerLoopSystem.UpdateFunction update){
         var children=parent.subSystemList;
         if(children==null)return false;

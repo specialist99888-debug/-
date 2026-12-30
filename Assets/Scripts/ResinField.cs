@@ -86,9 +86,11 @@ public sealed partial class ResinField
     public ResinField(Transform parent)
     {
         scene=parent;
+#if !PINE_WORKER
         PrepareNursery();
         for(int i=0;i<harvest.Length;i++)harvest[i]=Resource(i);
         Yard();
+#endif
         Add(new V(-3.4f,0,14.4f),1);Add(new V(5.3f,0,15.2f),0);
         Add(new V(-5,0,23),0);Add(new V(3.9f,0,25),1);Add(new V(-5,0,34),2);
         Add(new V(-16,0,3.8f),0);Add(new V(15,0,-3.6f),1);Add(new V(23,0,4),2);

@@ -17,7 +17,7 @@ public sealed class GuestTravel
     readonly Contract.Crew[] nearby=new Contract.Crew[Contract.Limit];
     int first,count;
     uint lastSnapshot;
-    bool valid;
+    bool valid,wasDeck;
     float fall,advanced;
     Sample current;
     public int Waiting=>count;
@@ -33,7 +33,10 @@ public sealed class GuestTravel
     }
     public V Position(Contract game,int slot,CharacterController body,uint frame,float now){
         var p=game.crew[slot];
-        if(!game.live||game.gathering||p.Dead||p.panel!=Contract.PanelKind.None||game.Knocked(slot)||game.Dragged(slot)||game.Portage(slot)||game.Riding(slot)||game.Airborne){
+        bool deck=game.Airborne&&!game.Transit&&game.OnDeck(p);
+        if(valid&&wasDeck!=deck)Clear();
+        wasDeck=deck;
+        if(!game.live||game.gathering||p.Dead||p.panel!=Contract.PanelKind.None||game.Knocked(slot)||game.Dragged(slot)||game.Portage(slot)||game.Riding(slot)||game.Airborne&&!deck){
             if(body.enabled)body.enabled=false;
             // While another simulation drives this body, keep the last button
             // state for rate limiting, but discard all movement for replay.
@@ -43,7 +46,7 @@ public sealed class GuestTravel
         if(!valid||lastSnapshot!=frame){
             valid=true;lastSnapshot=frame;
             nearby[0]=p;
-            game.map.PhysicsNear(nearby);
+            if(!deck)game.map.PhysicsNear(nearby);
             while(count>0&&!MovementWire.Later(pending[first].serial,p.acceptedInput)){
                 first=(first+1)%Capacity;count--;
             }
@@ -74,6 +77,12 @@ public sealed class GuestTravel
     }
     void Move(Contract game,Contract.Crew p,int id,CharacterController body,Sample input,float dt,bool jump){
         var position=body.transform.position;
+        if(wasDeck){
+            V drive=Quaternion.Euler(0,input.yaw,0)*V.ClampMagnitude(new V(input.x,0,input.z),1);
+            fall=body.isGrounded?-2:Mathf.Max(-10,fall-19*dt);
+            body.Move((drive*3.3f+V.up*fall)*dt);
+            return;
+        }
         float water=District.Depth(position);
         bool scope=input.aim&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&game.courier!=id;
         bool sprint=Contract.CanSprint(input.run,p,scope,water);

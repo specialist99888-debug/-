@@ -99,7 +99,7 @@ public sealed partial class Shift
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         if(voiceMenu&&voice!=null)VoiceMenu();
         else if(!running)Title();
-        else if(game.gathering)Lobby();
+        else if(game.gathering){ /* rendered at native resolution in LateUpdate */ }
         else if(!game.live)Outcome();
         else if(mode==ScreenMode.Workshop)Workshop();
         else if(mode==ScreenMode.Tablet){ /* physical display, rendered by eye */ }
@@ -112,11 +112,10 @@ public sealed partial class Shift
     {
         GUI.DrawTexture(new Rect(0,0,Mathf.Max(840,W*.56f),H),fade);
         if(mode==ScreenMode.Guide){Guide();return;}
-        if(mode==ScreenMode.Connect){ConnectMenu();return;}
     }
     void ExitGame()
     {
-        Save();voice?.Dispose();net?.Dispose();
+        Save();directory?.Dispose();voice?.Dispose();net?.Dispose();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying=false;
 #else
@@ -131,13 +130,13 @@ public sealed partial class Shift
     }
     void ConnectionList(float x,float y)
     {
-        if(!net.HasGuests)return;
+        if(net==null)return;
         float px=x+500,py=y+7;
         int n=0;
-        for(int i=1;i<N;i++)if(game.crew[i]!=null)n++;
+        for(int i=0;i<N;i++)if(game.crew[i]!=null)n++;
         RectFill(px,py,337,80+n*44,Ink,10);
         Label(px+18,py+10,296,40,"ПИНГ БРИГАДЫ",19,Gold);
-        for(int i=1;i<N;i++)if(game.crew[i]!=null){
+        for(int i=0;i<N;i++)if(game.crew[i]!=null){
             int ms=net.GuestPing(i);
             RectFill(px+12,py+57,313,39,Panel,4);
             Label(px+19,py+57,201,39,game.crew[i].name,17,Snow);
@@ -148,19 +147,18 @@ public sealed partial class Shift
     void PauseMenu()
     {
         float size=net==null?687:846;
-        float x=(W-520)/2,y=(H-size)/2;
+        float x=(W-(net==null?520:880))/2,y=(H-size)/2;
         Shade(x,y,520,size);
         x+=40;
         Label(x,y+26,440,78,net==null?"ПАУЗА":"БРИГАДА",52,Snow,0,true);
-        if(net!=null&&net.IsHost)ConnectionList(x,y);
-        Label(x,y+105,445,38,net==null?"Смена приостановлена":net.IsHost?"Смена идёт   /   "+net.Endpoint:"Смена идёт   /   "+net.PingText,21,Gold);
+        if(net!=null)ConnectionList(x,y);
+        Label(x,y+105,445,38,net==null?"Смена приостановлена":net.Region+"   /   "+net.PingText,21,Gold);
         Label(x,y+166,440,32,"Чувствительность мыши",20,Snow);
         sensitivity=GUI.HorizontalSlider(new Rect(x,y+216,440,22),sensitivity,.5f,5.1f);
         Label(x,y+251,440,32,"Громкость",20,Snow);
         volume=GUI.HorizontalSlider(new Rect(x,y+298,440,22),volume,0,1);AudioListener.volume=Application.isBatchMode?0:volume;
         if(net!=null){
-            if(net.IsHost)InviteButton(x,y+345,440,48);
-            else Label(x,y+345,440,48,net.ThroughRelay?"Сервер   /   Ретранслятор":net.Online?"Интернет   /   Прямое соединение":"LAN   /   Прямое соединение",19,LatencyColor(net.Measured?(int)net.Ping:0));
+            InviteButton(x,y+345,440,48);
             VoiceButton(x,y+410,440,48);y+=147;
         }
         if(Btn(x,y+332,205,45,"Скримеры",false,sound.Startles?"ВКЛ":"ВЫКЛ"))
@@ -169,8 +167,8 @@ public sealed partial class Shift
         y+=47;
         if(Btn(x,y+356,440,58,"Продолжить",true,"ESC")){Save();Show(ScreenMode.Play);}
         if(Btn(x,y+430,440,58,"Инструктаж")){beforeHelp=ScreenMode.Pause;Show(ScreenMode.Guide);}
-        if(Btn(x,y+518,440,58,net!=null&&net.IsHost?"Закрыть сервер":"Завершить смену")){Save();Home();}
-        Label(x,y+580,445,34,client?"Смена продолжится без вас.":activeSlot!=null?"Продолжить можно с начала квоты "+game.cycle+".":"Первая запись после выполнения квоты.",16,Dim);
+        if(Btn(x,y+518,440,58,net?.Closing==true?"Сохраняем рейс…":"Сохранить и выйти",false,"",net?.Closing!=true)){Save();ExitRun();}
+        Label(x,y+580,445,34,SaveHint(),16,Dim);
     }
     void Guide()
     {

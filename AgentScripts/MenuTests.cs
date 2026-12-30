@@ -33,27 +33,18 @@ public static class MenuTests
                     throw new Exception("Found a dot separator in "+path);
             }
             string online=File.ReadAllText("Assets/Scripts/ShiftOnline.cs");
-            int count=0,end=-9;
-            foreach(Match m in Regex.Matches(online,"Tab\\(\\d,(\\d+),(\\d+),\"([^\"]+)\"")){
-                int start=int.Parse(m.Groups[1].Value),width=int.Parse(m.Groups[2].Value);
-                if(start-end<8||start+width>730)throw new Exception("Connection tabs overlap");
-                Check(m.Groups[3].Value,width-34,20,50,false,18);
-                end=start+width;count++;
+            int count=0;
+            foreach(string tab in new[]{"Открытые комнаты","Мои рейсы"}){
+                if(!online.Contains(tab))throw new Exception("Connection page missing "+tab);
+                Check(tab,211,18,52,false,16);count++;
             }
-            if(count!=4||end!=730)throw new Exception("Expected four connection tabs");
-            foreach(Match m in Regex.Matches(online,"Label\\(x,y\\+\\d+,(\\d+),(\\d+),\"([^\"]+)\",(\\d+),([^;]+)\\);"))
-                Check(m.Groups[3].Value,int.Parse(m.Groups[1].Value),int.Parse(m.Groups[4].Value),int.Parse(m.Groups[2].Value),m.Groups[5].Value.Contains("true"));
-            foreach(string s in new[]{"Создать комнату","Подключиться","Создать бригаду"})Check(s,301,25,60);
-            foreach(string s in new[]{"Скопировать код комнаты","Возвращаем связь с сервисом…","Скопировать приглашение","Подключение к ретранслятору…"})Check(s,406,20,48);
-            Check("Вставить",108,20,50);
-            Check("5000 мс",95,17,39);
-            Check("ВЕДУЩИЙ",139,16,41);
-            Check("Скопировать для Radmin",230,20,50);
-            Check("Подключены через ретранслятор",440,19,48);
+            foreach(string s in new[]{"Создать комнату","Войти по коду","Быстрый вход","Все комнаты заняты","Скопировать код","Код скопирован",
+                "Начать рейс","Голосовой чат","Дальше","Обновить","Вставить","Выйти","По коду","Для всех",
+                "Продолжить","Завершён","Нет мест","Вы ведёте","Ведущий","5000 мс","Свободно","Вы"})Check(s,214,18,50);
+            Check("Отправьте этот код друзьям",392,17,35);
+            Check("Первый запуск после простоя может занять около минуты.",739,19,44);
             Check("В лагере    /    E  В квоту    R  Вскрыть",355,16,31);
-            Check("Прямой UDP недоступен. Попробуйте Radmin или ретранслятор.",780,20,54);
-            Check("Код BR17 открывает интернет-комнату. Для LAN нужен адрес с кодом.",730,18,32);
-            Check("Доступ по приглашению     FishNet    /    "+Application.version+"     Все участники на одной версии",730,16,29);
+            Check("Один код для всей бригады    /    До шести игроков",1132,16,39);
             Check("На весь экран",141,20,45);
             Check("Скримеры",121,20,45);
             Check("Перезарядка / сеть базы",245,17,30);

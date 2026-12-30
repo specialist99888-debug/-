@@ -29,6 +29,20 @@ public sealed partial class Shift
             var view=node.GetComponent<T>();view.raycastTarget=false;return view;
         }
         RawImage emblem,back,screen;
+        readonly List<RawImage> photos=new();
+        readonly Dictionary<string,Texture2D> scenes=new();
+        int photoCount;
+        public void Photo(string scene,float x,float y,float width,float height){
+            if(!scenes.TryGetValue(scene,out var tex))scenes[scene]=tex=Resources.Load<Texture2D>("Route"+scene);
+            if(!tex)return;
+            if(photos.Count==photoCount)photos.Add(Child<RawImage>("Вид участка"));
+            var p=photos[photoCount++];p.enabled=true;p.texture=tex;
+            p.rectTransform.anchoredPosition=new Vector2(x,-y);
+            p.rectTransform.sizeDelta=new Vector2(width,height);
+            float ratio=(width/height)*tex.height/tex.width;
+            float u=Mathf.Min(1,ratio),v=Mathf.Min(1,1/ratio);
+            p.uvRect=new Rect((1-u)*.5f,(1-v)*.5f,u,v);
+        }
         public void Emblem(float x,float y,float width,float alpha){
             if(!emblem){emblem=Child<RawImage>("PINE & PANIC");emblem.texture=Resources.Load<Texture2D>("PineTitle");}
             emblem.enabled=true;
@@ -55,7 +69,7 @@ public sealed partial class Shift
             ink.rectTransform.sizeDelta=new Vector2(w,h);
             if(emblem)emblem.enabled=false;
             if(back){back.enabled=false;screen.enabled=false;screen.texture=null;}
-            used=0;ink.Begin();
+            used=0;photoCount=0;ink.Begin();
         }
         public void Write(float x,float y,float w,float h,string s,int size,Color32 fg,int align,bool display){
             if(w<2||string.IsNullOrEmpty(s))return;
@@ -83,16 +97,21 @@ public sealed partial class Shift
         }
         public void End(){
             for(int i=used;i<labels.Count;i++)if(labels[i].gameObject.activeSelf)labels[i].gameObject.SetActive(false);
+            for(int i=photoCount;i<photos.Count;i++)if(photos[i].enabled)photos[i].enabled=false;
             ink.Finish();
         }
     }
 
     FieldOverlay overlay,drawField;
     void LateUpdate(){
+#if PINE_WORKER
+        return;
+#endif
 #if RESIN_TEST_DRIVER && !UNITY_EDITOR
         if(viewRows!=null||probing)return;
 #endif
         if(MainDeck){PaintWatch(Screen.width,Screen.height,SavedTier,SeatTime);return;}
+        if(!pictureOpen&&!voiceMenu&&(mode==ScreenMode.Connect||mode==ScreenMode.Lobby&&running)){PaintRooms(Screen.width,Screen.height);return;}
         bool play=running&&mode==ScreenMode.Play&&!pictureOpen&&!voiceMenu&&game!=null&&game.live&&!game.gathering&&me!=null;
         if(!play||me.panel!=Contract.PanelKind.None||me.ThroughScope||game.Airborne||
            Input.GetKey(KeyCode.J)||Input.GetKey(KeyCode.M)){

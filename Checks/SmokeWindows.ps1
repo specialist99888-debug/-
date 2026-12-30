@@ -2,7 +2,7 @@
 param([string]$GamePath="",[switch]$Graphics)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.9.0/PINE & PANIC.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.10.0/PINE & PANIC.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
 $data=Join-Path (Split-Path -Parent $exe) 'PINE & PANIC_Data'
 $cecil=Get-ChildItem "$root/Library/PackageCache/com.unity.nuget.mono-cecil@*/Mono.Cecil.dll" | Select-Object -First 1
@@ -10,7 +10,7 @@ Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
 try{
     $types=@($asm.MainModule.Types)
-    foreach($type in 'FishSession','GuestTravel','MovementWire','ResinBeat','InternetRoom','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','FishGate','Shift','Contract','PictureOptions','PineGPU','PineUpscaler','PinePacing'){
+    foreach($type in 'NorthSession','FlightBook','GuestTravel','MovementWire','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','Shift','Contract','PictureOptions','PineGPU','PineUpscaler','PinePacing'){
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     # PreviewDisplay is the fifteen-second display confirmation used in the public build.
@@ -19,27 +19,30 @@ try{
     if($asm.MainModule.GetTypeReferences().FullName -contains 'UnityEngine.Microphone'){throw 'Synchronous Unity microphone left in player'}
     if($asm.MainModule.GetType('ResinNet').Methods.Name -contains 'Host'){throw 'Legacy transport in release'}
     if(!($asm.MainModule.AssemblyReferences.Name -contains 'UnityEngine.VideoModule')){throw 'Missing video support'}
-    if(!($asm.MainModule.AssemblyReferences.Name -contains 'FishNet.Runtime')){throw 'Missing network runtime'}
+    if(($asm.MainModule.AssemblyReferences.Name -contains 'FishNet.Runtime') -or ($types.Name -contains 'FishSession') -or ($types.Name -contains 'WorldPipe')){throw 'Wrong build type or old multiplayer'}
+    if($asm.MainModule.GetTypeReferences().FullName -notcontains 'System.Net.WebSockets.ClientWebSocket'){throw 'Missing North WebSocket transport'}
+    if($asm.MainModule.AssemblyReferences.Name -notcontains 'UnityEngine.IMGUIModule'){throw 'Missing player UI'}
+    if($asm.MainModule.GetType('NorthSession').Fields.Where({$_.Name -eq "Server"}).Constant -ne "wss://pine-and-panic-north.onrender.com/play"){throw 'Unexpected endpoint'}
 }finally{$asm.Dispose()}
-foreach($lib in 'Opus','libsodium','PineLatency'){
+foreach($lib in 'Opus','PineLatency'){
     if(!(Test-Path -LiteralPath "$data/Plugins/x86_64/$lib.dll")){throw "Missing $lib"}
 }
 foreach($lib in 'AMDUnityPlugin','NVUnityPlugin','nvngx_dlss'){
     if(!(Test-Path -LiteralPath (Join-Path (Split-Path -Parent $exe) "$lib.dll"))){throw "Missing $lib"}
 }
-foreach($name in 'ResinMic.exe','ResinOnline.exe','Briefing.mp4'){
+foreach($name in 'ResinMic.exe','Briefing.mp4'){
     $helper=Join-Path $data "StreamingAssets/$name"
     if((Get-FileHash -LiteralPath $helper).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$name").Hash){throw "Missing or changed $name"}
 }
-$log=Join-Path $root "Logs/Smoke090-$((Get-Date).ToString('HHmmssfff')).log"
+$log=Join-Path $root "Logs/Smoke0100-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {
     if($game.WaitForExit(9700)){throw "Exited with code $($game.ExitCode). See $log"}
     $report=Get-Content $log
-    $errors=@($report|Where-Object {$_ -match 'Exception|not supported on this GPU|Could not load|^Error|[Cc]rash!!!|script .* missing|failed to load|^Shader error'})
+    $errors=@($report|Where-Object {$_ -match 'Exception|IMGUI module is stripped|not supported on this GPU|Could not load|^Error|[Cc]rash!!!|script .* missing|failed to load|^Shader error'})
     if($errors.Count){$errors|Select-Object -First 12;throw "Launch errors in $log"}
     if(!($report -match 'UnloadTime:')){throw "Did not load in time, see $log"}
     $report|Where-Object {$_ -match 'engine version|Direct3D|Renderer:|UnloadTime'}
-    "PASS Release player loaded. FishNet + Opus, no test driver and no legacy TCP backend. $log"
+    "PASS Release player loaded. North WSS + Opus, no test driver and no legacy TCP backend. $log"
 }finally{if(!$game.HasExited -and $game.Path -eq $exe){Stop-Process -InputObject $game -Force}}

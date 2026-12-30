@@ -106,7 +106,7 @@ internal sealed partial class TabletScreen
         for(int i=0;i<Contract.AvailableDistricts;i++){
             bool active=n==i,locked=i>c.clearances;
             Chip(19,225+i*46,216,41,Contract.Regions[i].ToUpperInvariant(),
-                Act((Op)((int)Op.Region0+i)),active,!locked&&slot==0,19);
+                Act((Op)((int)Op.Region0+i)),active,!locked&&slot==c.Captain,19);
         }
         if(Contract.AvailableDistricts==1){
             ink.Tile(19,273,215,176,6,Soot);
@@ -124,7 +124,7 @@ internal sealed partial class TabletScreen
         Label(251,402,258,35,c.AreaThreat,16,Cream,1);
         bool ready=c.ballot[slot]==Contract.Vote.Extract;
         Chip(18,462,500,54,(ready?"ОТОЗВАТЬ ГОЛОС":"НА ВЫСАДКУ")+"    "+c.Votes(Contract.Vote.Extract)+" / "+c.Majority,Act(Op.Launch),true,true,24);
-        Label(18,522,500,31,slot==0?"Три дня на земле. Сложите добычу под навесом.":"Район выбирает ведущий. Решение за большинством.",16,Muted,1);
+        Label(18,522,500,31,slot==c.Captain?"Три дня на земле. Сложите добычу под навесом.":"Район выбирает ведущий. Решение за большинством.",16,Muted,1);
     }
     void Takeoff(){
         Photo(portrait,18,187,172,121);

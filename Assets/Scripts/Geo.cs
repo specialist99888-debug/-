@@ -148,6 +148,7 @@ public sealed class Geo
     {
         var t=new GameObject(name).transform;
         t.SetParent(parent,false);
+#if !PINE_WORKER
         var mesh=Bake(name);
         t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
         if(!shared)shared=new Material(Resources.Load<Shader>("Woodcut"));
@@ -155,6 +156,7 @@ public sealed class Geo
         r.sharedMaterial=shared;
         r.lightProbeUsage=LightProbeUsage.Off; r.reflectionProbeUsage=ReflectionProbeUsage.Off;
         r.shadowCastingMode=ShadowCastingMode.TwoSided;
+#endif
         return t;
     }
 }

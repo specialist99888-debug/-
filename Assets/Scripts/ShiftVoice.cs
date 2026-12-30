@@ -20,7 +20,7 @@ public sealed partial class Shift
         Label(x,y+397,462,30,"ПОДРАЖАТЕЛЬ",16,Gold);
         if(Btn(x,y+433,459,46,"Повторять мои фразы",voice.CanRepeat,voice.CanRepeat?"Да":"Нет",voice.Enabled||voice.CanRepeat))
             voice.PermitEcho(!voice.CanRepeat);
-        Label(x,y+492,462,96,"Монстр может выманить вас голосом напарника.\nДо 3,2 с вашей речи останется в памяти ведущего\nна 45 с. При отключении повтора фраза стирается.",17,Dim);
+        Label(x,y+492,462,96,"Монстр может выманить вас голосом напарника.\nДо 3,2 с вашей речи останется в памяти сервера\nна 45 с. При отключении повтора фраза стирается.",17,Dim);
         Label(x+525,y+226,410,30,"ГРОМКОСТЬ БРИГАДЫ    /    "+Mathf.RoundToInt(voice.Mix*100)+"%",16,Gold);
         voice.Mix=GUI.HorizontalSlider(new Rect(x+525,y+274,405,23),voice.Mix,0,1);
         int row=0;

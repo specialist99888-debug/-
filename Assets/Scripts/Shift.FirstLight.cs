@@ -21,7 +21,7 @@ public sealed partial class Shift {
     bool useMouse;
     bool MainDeck=>!pictureOpen&&!voiceMenu&&mode is ScreenMode.Title or ScreenMode.Waiting;
     bool Curtain=>opening<ReadyAt&&mode==ScreenMode.Title;
-    int SavedTier=>soloSlot?.Tier??0;
+    int SavedTier=>book?.LatestSolo?.tier??(book?.Entries.Count>0?book.Entries[0].tier:Mathf.Max(soloSlot?.Tier??0,crewSlot?.Tier??0));
     float SeatTime=>string.IsNullOrEmpty(returnAddress)?0:returnUntil-Time.realtimeSinceStartup;
     float MenuLeft=>Mathf.Min(W*.065f,134);
     float MenuTop=>(H-900)*.5f;
@@ -148,11 +148,10 @@ public sealed partial class Shift {
         pressMenu=Choice.None;
         switch(choice){
             case Choice.Solo:
-                if(SavedTier>0){Ask(Dialog.Replace);break;}
                 DepartFromShip(0);break;
-            case Choice.Resume:if(SavedTier>0)DepartFromShip(0,true);break;
-            case Choice.Rejoin:if(SeatTime>0){addr=returnAddress;StartContract(2);}break;
-            case Choice.Crew:error="";ResinNet.RefreshAddresses();Show(ScreenMode.Connect);break;
+            case Choice.Resume:if(SavedTier>0)OpenDirectory(true);break;
+            case Choice.Rejoin:if(SeatTime>0)Reconnect();break;
+            case Choice.Crew:OpenDirectory();break;
             case Choice.Watch:PlayBriefing();break;
             case Choice.Guide:beforeHelp=ScreenMode.Title;Show(ScreenMode.Guide);break;
             case Choice.Picture:OpenPicture();break;
@@ -163,7 +162,7 @@ public sealed partial class Shift {
             case Choice.Exit:Ask(Dialog.Quit);break;
             case Choice.Window:ToggleDisplay();break;
             case Choice.Back:WatchReset();break;
-            case Choice.Cancel:Home();break;
+            case Choice.Cancel:OpenDirectory(returnToBook);break;
             case Choice.Confirm:
                 if(question==Dialog.Quit)ExitGame();
                 else if(question==Dialog.Replace)DepartFromShip(0);
@@ -201,14 +200,15 @@ public sealed partial class Shift {
                 overlay.Emblem(x+228-w/2,y+(tier>0?184:204)-w/3,w,stamp);
             }
             if(mode==ScreenMode.Waiting){
-                Label(x,y+434,504,55,net?.Opening==true?"СОЕДИНЯЕМСЯ":"ИЩЕМ БРИГАДУ",40,linen,0,true);
+                Label(x,y+434,504,55,recovering?"ВОЗВРАЩАЕМСЯ":net?.Opening==true?"СОЕДИНЯЕМСЯ":net?.LocalId>=0?"ГОТОВИМ РЕЙС":"ИЩЕМ БРИГАДУ",40,linen,0,true);
+                Label(x,y+534,668,31,net?.Opening==true&&net.Seconds>4?"Запускаем сервер после простоя. Это может занять минуту.":net?.LocalId>=0?net.Region+"    /    Комната "+net.Invitation:"Подключаемся к серверу",18,chill);
                 for(int i=0;i<12;i++)
                     pen.Bar(x+1+i*38,y+518,30,7,(i+12-(int)(stageClock*8)%12)%12<3?oldGold:slip,3);
             }else if(question!=Dialog.None){
                 bool leave=question==Dialog.Quit;
                 Label(x,y+392,508,62,leave?"ВЫЙТИ ИЗ ИГРЫ?":"НАЧАТЬ ЗАНОВО?",42,linen,0,true);
-                Label(x,y+477,566,33,leave?"Рейсы сохраняются в начале каждой новой квоты.":"После первой квоты новый рейс займёт",20,chill);
-                Label(x,y+510,558,33,leave?"До встречи на борту!":"место сохранения квоты "+tier+".",20,chill);
+                Label(x,y+477,566,33,leave?"Рейсы записываются отдельно на этом ПК.":"У каждого рейса своя запись.",20,chill);
+                Label(x,y+510,558,33,leave?"До встречи на борту!":"Прошлые рейсы останутся доступны.",20,chill);
             }else if(!Curtain){
                 if(error!=""){
                     float widthBox=Mathf.Min(W-520-x,766);
@@ -271,11 +271,11 @@ public sealed partial class Shift {
             return;
         }
         string title=s.key switch {
-            Choice.Resume=>"ПРОДОЛЖИТЬ",Choice.Solo=>tier>0?"НОВЫЙ РЕЙС":"НАЧАТЬ РЕЙС",Choice.Crew=>"ИГРАТЬ ВМЕСТЕ",
+            Choice.Resume=>"МОИ РЕЙСЫ",Choice.Solo=>tier>0?"НОВЫЙ РЕЙС":"НАЧАТЬ РЕЙС",Choice.Crew=>"ИГРАТЬ ВМЕСТЕ",
             Choice.Rejoin=>"ВЕРНУТЬСЯ В РЕЙС",Choice.Confirm=>question==Dialog.Quit?"Выйти":"Начать",Choice.Back=>"Назад",
             Choice.Picture=>"Графика",Choice.Guide=>"Как играть",Choice.Cancel=>"Отменить",_=>""
         };
-        string code=s.key switch {Choice.Resume=>"КВОТА "+tier,Choice.Crew=>"СЕТЬ   1–6",Choice.Solo=>"СОЛО",Choice.Rejoin=>Clock(back),_=>""};
+        string code=s.key switch {Choice.Resume=>"ПРОДОЛЖИТЬ",Choice.Crew=>"СЕТЬ   1–6",Choice.Solo=>"СОЛО",Choice.Rejoin=>Clock(back),_=>""};
         bool pair=s.key is Choice.Picture or Choice.Guide or Choice.Back or Choice.Confirm;
         Color32 face=on?linen:main?oldGold:pane;
         if(on&&pressMenu==s.key)face=oldGold;

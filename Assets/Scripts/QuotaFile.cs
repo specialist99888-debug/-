@@ -130,31 +130,3 @@ public sealed class QuotaFile
         Tier=0;receipt=null;
     }
 }
-
-public sealed partial class Shift
-{
-    QuotaFile soloSlot,crewSlot,activeSlot;
-    bool resumeCrew;
-    void OpenSlots(){
-        if(Application.isBatchMode)return;
-        ReadRouteBook();
-        soloSlot=new QuotaFile(Application.persistentDataPath,false);
-        crewSlot=new QuotaFile(Application.persistentDataPath,true);
-    }
-    void SaveQuota(){
-        var slot=net==null?soloSlot:crewSlot;
-        if(slot==null||client)return;
-        try{
-            slot.Store(game);activeSlot=slot;
-            game.bulletin+="    /    Сохранено";
-        }catch(Exception){
-            game.bulletin="Не удалось сохранить квоту на этом ПК";
-        }
-    }
-    void FinishQuota(){
-        if(activeSlot==null||client||game.live)return;
-        try{activeSlot.Finish();}
-        catch(Exception){Debug.LogWarning("Не удалось закрыть ведомость квоты");}
-        activeSlot=null;
-    }
-}

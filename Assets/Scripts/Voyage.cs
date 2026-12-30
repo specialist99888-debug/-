@@ -109,7 +109,7 @@ public sealed partial class Contract
         if(Planning){
             if(op>=Op.Region0&&op<=Op.Region4){
                 int n=(int)op-(int)Op.Region0;
-                if(id!=0||n>clearances||n>=AvailableDistricts||n==territory)return;
+                if(id!=Captain||n>clearances||n>=AvailableDistricts||n==territory)return;
                 territory=n;weatherId=WeatherAt(n);Array.Clear(ballot,0,Limit);
                 News("Мира   /   "+AreaTitle+"    "+Weather,"bell");return;
             }

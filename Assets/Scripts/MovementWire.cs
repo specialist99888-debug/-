@@ -1,8 +1,6 @@
 using System;
 
-// A newer walk command replaces an older one. Button presses and equipment
-// changes still use FishNet's reliable, ordered channel. Sequence numbers are
-// inside the authenticated envelope and are reset when a seat changes owner.
+// Server acknowledgements refer to the current connection only.
 public static class MovementWire
 {
     public const int Bytes=15;

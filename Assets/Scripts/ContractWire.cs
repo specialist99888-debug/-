@@ -5,7 +5,7 @@ using V=UnityEngine.Vector3;
 
 public sealed partial class Contract
 {
-    // Clients submit intent only. Collision, resource allocation, AI and money live on the host.
+    // Clients submit intent only. Collision, loot, AI and money live on the server.
     public void InputFor(int id,float x,float z,float yaw,float pitch,bool run,int select,ActionId op,bool held=false,bool aim=false)
     {
         var p=crew[id];
@@ -36,7 +36,7 @@ public sealed partial class Contract
     }
     public void ReadInput(int id,byte[] data)
     {
-        if(id<=0||id>=Limit||crew[id]==null||data==null||data.Length!=11&&data.Length!=MovementWire.Bytes)return;
+        if(id<0||id>=Limit||crew[id]==null||data==null||data.Length!=11&&data.Length!=MovementWire.Bytes)return;
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();

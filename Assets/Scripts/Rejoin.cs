@@ -16,7 +16,7 @@ public sealed partial class Contract
 
     public void Depart(int seat,Guid key)
     {
-        if(seat<=0||seat>=Limit||crew[seat]==null)return;
+        if(seat<0||seat>=Limit||crew[seat]==null)return;
         var worker=crew[seat];
         bool keep=key!=Guid.Empty&&live;
         Remove(seat);
@@ -34,18 +34,18 @@ public sealed partial class Contract
             if(absent[i].seconds<absent[free].seconds)free=i;
         }
         absent[free]=new Absent{key=key,worker=worker,seconds=GracePeriod};
-        if(!gathering)News(worker.name+" потерял связь    /    Возврат в течение 3 минут","click");
+        if(!gathering)News(worker.name+(PersistentParty?" покинул бригаду":" потерял связь    /    Возврат в течение 3 минут"),"click");
     }
 
     public bool Arrive(int seat,string name,Guid key)
     {
-        if(seat<=0||seat>=Limit||crew[seat]!=null)return false;
+        if(seat<0||seat>=Limit||crew[seat]!=null)return false;
         for(int i=0;i<absent.Length;i++){
             var entry=absent[i];
             if(entry.worker==null||entry.seconds<=0||entry.key!=key)continue;
             absent[i]=default;
             var worker=entry.worker;
-            if(gathering)worker.p=Spawn(seat);
+            if(gathering&&!PersistentParty)worker.p=Spawn(seat);
             JoinSeat(seat,name,worker);
             if(!gathering){
                 News(name+" снова на связи","bell");
@@ -76,32 +76,10 @@ public sealed partial class Contract
     {
         for(int i=0;i<absent.Length;i++){
             var p=absent[i].worker;if(p==null)continue;
-            if((absent[i].seconds-=dt)<=0){absent[i]=default;continue;}
+            if(!PersistentParty&&(absent[i].seconds-=dt)<=0){absent[i]=default;continue;}
             p.cool=Mathf.Max(0,p.cool-dt);p.blind=Mathf.Max(0,p.blind-dt);
             p.cold=Mathf.Max(0,p.cold-dt);p.panic=Mathf.Max(0,p.panic-dt);
             p.receiver=Mathf.Max(0,p.receiver-dt);
-        }
-    }
-}
-
-public sealed partial class Shift
-{
-    // Do not put an invitation, a visitor key, or microphone permission in
-    // PlayerPrefs. Changing rooms or exiting the player starts a fresh visit.
-    Guid visitor;
-    string visitRoom,returnAddress;
-    float returnUntil;
-    Guid VisitKey(){
-        if(!CrewAddress.Parse(addr,true,out var entry))return Guid.Empty;
-        if(!string.Equals(visitRoom,entry.code,StringComparison.Ordinal)){
-            visitRoom=entry.code;visitor=Guid.NewGuid();returnUntil=0;returnAddress=null;
-        }
-        return visitor;
-    }
-    void RememberRoom(){
-        if(client&&net.Ready&&game!=null&&me!=null&&game.live){
-            returnAddress=addr;
-            returnUntil=Time.realtimeSinceStartup+Contract.GracePeriod;
         }
     }
 }

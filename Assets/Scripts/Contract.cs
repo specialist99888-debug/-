@@ -98,7 +98,7 @@ public sealed partial class Contract
         if(crew[i]!=null)return;
         crew[i]=restored??TakeKit(i,user);
         crew[i].name=user;ClearControl(i);
-        if(Airborne)MoveSeat(i,DeckSeat(i)+V.up*Altitude,180);
+        if(Airborne&&(restored==null||!OnDeck(crew[i])))MoveSeat(i,DeckSeat(i)+V.up*Altitude,180);
         int count=0; foreach(var p in crew)if(p!=null)count++;
         if(state==Result.Live)peak=Mathf.Max(peak,count);
         target=Quota(cycle);
@@ -111,7 +111,7 @@ public sealed partial class Contract
         if(courier==i)courier=-1;
         crew[i]=null;bodies[i].enabled=false;
         ClearControl(i);
-        if(gathering){
+        if(gathering&&!LoadedCampaign){
             peak=Array.FindAll(crew,p=>p!=null).Length;
             target=Quota(cycle);
         }

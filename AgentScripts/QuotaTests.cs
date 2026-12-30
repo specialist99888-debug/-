@@ -32,7 +32,7 @@ public static class QuotaTests
                 for(int j=0;j<127;j++)c.Step(.04f);
                 Require(c.Assessing&&c.live,"invoice");c.Do(0,Contract.ActionId.Renew);
             }
-            Renew();
+            Renew();solo.Store(c);
             Require(solo.Tier==2&&host.Tier==0,"agreed renewal save");
             int cash=c.cash;var anomaly=c.Anomaly;
             c.Do(0,Contract.ActionId.Launch);for(int j=0;j<103;j++)c.Step(.05f);
@@ -48,12 +48,12 @@ public static class QuotaTests
             Require(c.Anomaly==anomaly&&p.p==Contract.Spawn(0)&&p.callDelay==0&&p.acceptedInput==0,"same field no transient inputs");
             Require(p.tube==5&&p.ammo==31&&p.flashes==11&&p.tool==2&&p.shellGun&&p.pack&&p.insured&&p.frame&&p.baton&&p.coils==9,"loadout");
             Require(p.cargo==0&&p.tar==0&&p.haul==0&&p.oddments==0&&p.timber==0&&p.load[0]==0,"missing cargo is forfeited");
-            Renew();Require(new QuotaFile(folder,false).Tier==3,"atomic replacement");
+            Renew();solo.Store(c);Require(new QuotaFile(folder,false).Tier==3,"atomic replacement");
             for(int i=1;i<6;i++){c.Add(i,"Смена"+i);c.crew[i].banks=(i%4);c.crew[i].ammo=20+i;}
             host.Store(c);host=new QuotaFile(folder,true);
             Require(host.Tier==3,"separate crew save");
             c.state=Contract.Result.Wiped;End();
-            Require(new QuotaFile(folder,false).Tier==0&&new QuotaFile(folder,true).Tier==3,"failure retires active slot only");
+            Require(new QuotaFile(folder,false).Tier==3&&new QuotaFile(folder,true).Tier==3,"ending a new run does not erase the legacy archives");
             var d=new Contract(c.map,bodies);host.Restore(d);
             d.Add(0,"Новый ведущий");
             Require(d.crew[0].name=="Новый ведущий"&&d.crew[0].tube==5&&d.target==d.Quota(3),"host kit");

@@ -13,23 +13,10 @@ public static class SpeechTests
     }
     public static string Run(){
         checks=0;
-        Check(!CrewAddress.Parse("",true,out _),"empty");
-        Check(!CrewAddress.Parse("127.0.0.1:0",false,out _),"port");
-        Check(!CrewAddress.Parse("test.net#short",true,out _),"short invite");
-        Check(CrewAddress.Parse("127.0.0.1",false,out var local)&&local.port==37117&&!local.viaRelay,"LAN");
-        Check(CrewAddress.Parse("@test.example#abcdefghijklmnopqrstuv",true,out var proxy)&&proxy.port==37118&&proxy.viaRelay,"relay");
-        Check(CrewAddress.Parse(proxy.ToString(),true,out var same)&&same.host==proxy.host&&same.code==proxy.code,"invite round trip");
-        const string example="192.168.10.8:45678#abcdefghijklmnopqrstuv";
-        Check(CrewAddress.ForAdapter(example,"192.0.2.10",out var vpn)&&vpn=="192.0.2.10:45678#abcdefghijklmnopqrstuv","adapter preserves room and port");
-        Check(!CrewAddress.ForAdapter(proxy.ToString(),"192.0.2.10",out _),"relay cannot switch interfaces");
-        Check(!CrewAddress.ForAdapter(example,"192.168.10.8",out _),"same interface");
-        Check(!CrewAddress.ForAdapter(example,null,out _),"missing adapter");
-        Check(!CrewAddress.ForAdapter(example,"bad#value",out _),"invalid IP");
-        const string internet="BR17-abcdefghijklmnopqrstuv";
-        Check(CrewAddress.Parse(internet,true,out var room)&&room.online&&!room.viaRelay&&room.ToString()==internet,"internet invitation");
-        Check(!CrewAddress.Parse(internet,false,out _)&&!CrewAddress.Parse("BR17-short",true,out _),"reject broken cloud codes");
-        Check(!CrewAddress.ForAdapter(internet,"192.0.2.10",out _),"online invite never discloses a private endpoint");
-        Check(!CrewAddress.Parse(internet+"#abcdefghijklmnopqrstuv",true,out _),"no nested address in a code");
+        Check(NorthSession.Normalize("abcd-23ef")=="ABCD23EF","code from clipboard");
+        Check(NorthSession.Normalize("АВСD 23ЕF")=="ABCD23EF","lookalike keyboard letters");
+        Check(NorthSession.Normalize("ABCDE")==""&&NorthSession.Normalize("abcd:xyz")=="","reject malformed codes");
+        Check(NorthSession.Normalize("ABCD-23EF#another")=="","never accept an endpoint or extra token");
         using var encoder=new SpeechCodec();
         using var decoder=new SpeechCodec();
         var source=new float[SpeechCodec.Samples];

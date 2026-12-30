@@ -1,34 +1,35 @@
 # Run from PowerShell 7 after a Windows build.
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$folder=Join-Path $root 'Builds/Windows-0.9.0'
+$folder=Join-Path $root 'Builds/Windows-0.10.0'
 $guide=([System.IO.File]::ReadAllText("$root/README.md") -split '## Для разработки')[0]
 $guide=$guide -replace '(?s)\*\*\[Скачать игру.*?(?=## Запуск)',''
 $guide=$guide -replace '\[([^\]]+)\]\(https[^)]+\)','$1'
-$guide=$guide.Replace('Builds/Windows-0.9.0/PINE & PANIC.exe','PINE & PANIC.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
+$guide=$guide.Replace('Builds/Windows-0.10.0/PINE & PANIC.exe','PINE & PANIC.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
 $guide | Set-Content -LiteralPath "$folder/Как играть.txt" -Encoding utf8BOM
 Copy-Item -LiteralPath "$root/Docs/AudioCredits.md" -Destination "$folder/AudioCredits.md"
 $licenseDir=Join-Path $folder 'Licenses'
 [IO.Directory]::CreateDirectory($licenseDir)|Out-Null
-foreach($file in 'Opus.txt','ResinOnline.txt','Libsodium.txt','FishNet.md','FishNet-Third-Party.md','AMD-AntiLag2.txt','NVIDIA-NVAPI.txt'){
+foreach($file in 'Opus.txt','AMD-AntiLag2.txt','NVIDIA-NVAPI.txt'){
     Copy-Item -LiteralPath "$root/Docs/Licenses/$file" -Destination $licenseDir
 }
-foreach($file in 'opus.dll','libsodium.dll','PineLatency.dll'){
+foreach($file in 'opus.dll','PineLatency.dll'){
     $binary=Join-Path $folder "PINE & PANIC_Data/Plugins/x86_64/$file"
     if((Get-FileHash -LiteralPath $binary).Hash -ne (Get-FileHash -LiteralPath "$root/Assets/Plugins/x86_64/$file").Hash){throw "Missing or changed $file"}
 }
-foreach($helper in 'ResinMic.exe','ResinOnline.exe','Briefing.mp4'){
+foreach($helper in 'ResinMic.exe','Briefing.mp4'){
     $binary=Join-Path $folder "PINE & PANIC_Data/StreamingAssets/$helper"
     if((Get-FileHash $binary).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$helper").Hash){throw "Missing or changed $helper"}
 }
-$items=@("AudioCredits.md","Licenses","FishNet.SDK.Id","PINE & PANIC.exe","UnityPlayer.dll","AMDUnityPlugin.dll","NVUnityPlugin.dll","nvngx_dlss.dll","UnityCrashHandler64.exe","PINE & PANIC_Data","D3D12","MonoBleedingEdge","Как играть.txt")
-$archive=Join-Path $root 'Builds/PINE-and-PANIC-Windows-0.9.0.zip'
+$items=@("AudioCredits.md","Licenses","PINE & PANIC.exe","UnityPlayer.dll","AMDUnityPlugin.dll","NVUnityPlugin.dll","nvngx_dlss.dll","UnityCrashHandler64.exe","PINE & PANIC_Data","D3D12","MonoBleedingEdge","Как играть.txt")
+$archive=Join-Path $root 'Builds/PINE-and-PANIC-Windows-0.10.0.zip'
 $files=@(foreach($name in $items){
     $path=Join-Path $folder $name
     if(!(Test-Path -LiteralPath $path)){throw "missing $name"}
     if(Test-Path -LiteralPath $path -PathType Leaf){Get-Item -LiteralPath $path}
     else {Get-ChildItem -LiteralPath $path -File -Recurse}
 })
+if ($files.Name -match '^(ResinOnline\.exe|libsodium\.dll|FishNet.*|.*Probe\.exe)$'){throw "Old network or test artifacts in build"}
 $stream=[IO.File]::Open($archive,[IO.FileMode]::Create)
 try {
     $z=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create,$false,[Text.Encoding]::UTF8)

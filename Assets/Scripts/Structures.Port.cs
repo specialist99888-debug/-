@@ -10,6 +10,7 @@ public static partial class Structures
         int previous=-1;
         public Tally(Transform parent,Vector3 centre,float size,Mesh[] digits){
             this.digits=digits;
+#if !PINE_WORKER
             for(int i=0;i<6;i++){
                 var g=new Geo();
                 if(!digits[0]){
@@ -24,6 +25,7 @@ public static partial class Structures
                 slots[i]=number.GetComponent<MeshFilter>();
             }
             Show(0);
+#endif
         }
         public void Show(int amount){
             if(previous==amount)return;

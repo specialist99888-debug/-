@@ -1,7 +1,7 @@
 # Windows PowerShell 7 x64, Windows Installer automation, MakeCab, .NET Framework 4.8.
 # Work only from the checked release ZIP. No debug directories enter the installer.
 [CmdletBinding()]
-param([string]$Version="0.9.0",[switch]$Sample,[switch]$PackageOnly)
+param([string]$Version="0.10.0",[switch]$Sample,[switch]$PackageOnly)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 $zip=Join-Path $root "Builds/PINE-and-PANIC-Windows-$Version.zip"

@@ -46,7 +46,7 @@ public sealed partial class Shift
         if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null){
             Debug.LogError("No graphics device for render probe");Application.Quit(3);return true;
         }
-        alias="Пихта";publicEndpoint=relayHost=addr="";
+        alias="Пихта";invitation="";
         AudioListener.volume=0;
         Application.targetFrameRate=60;
         cycling=Option("-gpuMode")=="cycle";
@@ -114,7 +114,25 @@ public sealed partial class Shift
             if(F(7)>0)error="Бригада не отвечает. Проверьте код комнаты.";
             for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
         }else if(fields[1]=="menu"||pageShot>=0){
-            Home();connectionTab=pageShot<0?(int)F(2,-1):-1;if(connectionTab>=0)Show(ScreenMode.Connect);
+            Home();connectionTab=pageShot<0?(int)F(2,-1):-1;if(connectionTab>=0){
+                viewKind=7;int example=connectionTab;
+                connectionTab=example==1||example==4?1:0;
+                if(example==3){
+                    InitContract();net=new NorthSession(3);game.gathering=true;
+                    game.Add(0,"Лесоруб");game.Add(1,"Север");game.Add(2,"Кедр");
+                    Show(ScreenMode.Lobby);
+                }else {
+                    if(example==4){
+                        book=new FlightBook(Path.Combine(viewOutput,"example"));
+                        if(book.Entries.Count==0){
+                            book.Store(new FlightBook.Record(Guid.NewGuid().ToString("N"),"QA22TEST",Guid.NewGuid().ToString("N"),"Пихта",3,2,185,2,new byte[]{1}));
+                            book.Store(new FlightBook.Record(Guid.NewGuid().ToString("N"),"","","Лесоруб",1,1,7,1,new byte[]{1}));
+                            book.Flush();
+                        }
+                    }else book=null;
+                    directory=new NorthSession(example);Show(ScreenMode.Connect);
+                }
+            }
             for(int i=0;i<53;i++)field.Render(Vector3.zero,null,.04f);
         }else{
             int flightShot=(int)F(18);
@@ -256,8 +274,9 @@ public sealed partial class Shift
         }finally{GL.sRGBWrite=wasWrite;}
     }
     void DrawBoard(RenderTexture colour,RenderTexture source){
-        bool hud=viewKind==2||viewKind==3||viewKind==4||viewKind==6;
+        bool hud=viewKind==2||viewKind==3||viewKind==4||viewKind==6||viewKind==7;
         if(viewKind==4||viewKind==6)PaintWatch(colour.width,colour.height,menuTier,menuBack);
+        else if(viewKind==7)PaintRooms(colour.width,colour.height,false);
         else if(hud)PaintField(colour.width,colour.height);
         else OpenPicture(pageShot==5?0:pageShot);
         var surface=hud?overlay.canvas:board.canvas;
@@ -300,7 +319,7 @@ public sealed partial class Shift
     void Measure(string path){
         int w=int.Parse(Option("-shotWidth")),h=int.Parse(Option("-shotHeight"));
         var hdr=temporalTarget?temporalTarget:RenderTexture.GetTemporary(w,h,24,TestFormat,RenderTextureReadWrite.Linear);
-        bool drawUI=pageShot>=0||viewKind==2||viewKind==3||viewKind==4||viewKind==6;
+        bool drawUI=pageShot>=0||viewKind==2||viewKind==3||viewKind==4||viewKind==6||viewKind==7;
         var rt=RenderTexture.GetTemporary(w,h,drawUI?24:0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         var before=RenderTexture.active;var prev=eye.targetTexture;
         var shot=new Texture2D(w,h,TextureFormat.RGB24,false);

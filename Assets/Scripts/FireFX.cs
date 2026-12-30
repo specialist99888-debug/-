@@ -101,7 +101,6 @@ public sealed partial class Shift
     }
 
     void Fired(Contract.Volley shot){
-        if(net!=null&&net.IsHost)net.Broadcast(shot.Pack());
         if(reports.Count<36)reports.Enqueue(shot);
     }
     void SmokeAt(V point,V direction,Color color,float radius,float duration){

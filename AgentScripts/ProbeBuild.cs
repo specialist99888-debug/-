@@ -15,8 +15,10 @@ public static class ProbeBuild
     static void Build()
     {
         try {
+            EditorUserBuildSettings.standaloneBuildSubtarget=StandaloneBuildSubtarget.Player;
             var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=new[]{"Assets/Scenes/District17.unity"},target=BuildTarget.StandaloneWindows64,
+                subtarget=(int)StandaloneBuildSubtarget.Player,
                 locationPathName="Builds/NetProbe/PinePanicProbe.exe",
                 extraScriptingDefines=new[]{"RESIN_TEST_DRIVER"},options=BuildOptions.None});
             var info=report.summary;

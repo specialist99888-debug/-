@@ -8,10 +8,6 @@ using UnityEngine.SceneManagement;
 using Op = Contract.ActionId;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Reflection;
-using System.Threading;
-using Stopwatch = System.Diagnostics.Stopwatch;
 using V = UnityEngine.Vector3;
 
 public static class CrewLoopback
@@ -50,7 +46,7 @@ public static class CrewLoopback
                 body.radius = .36f;
             }
             Physics.SyncTransforms();
-            using var suite = new Suite(field, bodies);
+            var suite = new Suite(field, bodies);
             return suite.Execute();
         }
         finally
@@ -84,18 +80,15 @@ public static class CrewLoopback
         }
     }
 
-    sealed class Suite : IDisposable
+    sealed class Suite
     {
         const int N = Contract.Limit;
         const int Quota = 1900 + 5*650;
         readonly Contract game;
         readonly CharacterController[] bodies;
-        readonly ResinNet host = new ResinNet();
-        readonly ResinNet[] sockets = new ResinNet[N-1];
-        readonly ResinNet[] slots = new ResinNet[N];
         readonly Contract[] worlds = new Contract[N];
         readonly int[] inputs = new int[N], received = new int[N];
-        readonly Stopwatch clock = new Stopwatch();
+        readonly Guid[] passes=new Guid[N];
         int joins, round, largestPacket;
 
         public Suite(ResinField field, CharacterController[] bodies)
@@ -104,14 +97,8 @@ public static class CrewLoopback
             game = new Contract(field, bodies);
             // Only the authority simulates physics. Replicas share the immutable map layout,
             // each with their own mutable crew, deposit health and economy.
-            for (int id = 1; id < N; id++)
+            for (int id = 0; id < N; id++)
                 worlds[id] = new Contract(field, new CharacterController[N]);
-        }
-
-        public void Dispose()
-        {
-            foreach (var socket in sockets) socket?.Dispose();
-            host.Dispose();
         }
 
         static void Require(bool ok, string description)
@@ -119,99 +106,48 @@ public static class CrewLoopback
             if (!ok) throw new InvalidOperationException("CrewLoopback: " + description);
         }
 
-        void PumpUntil(Func<bool> done, string phase)
-        {
-            clock.Restart();
-            while (!done())
-            {
-                if (clock.ElapsedMilliseconds > 3000) throw new TimeoutException("Loopback timeout in " + phase);
-                foreach (var socket in sockets)
-                {
-                    socket.Poll();
-                    Require(socket.Error == null, socket.Error);
-                }
-                host.Poll();
-                if (!done()) Thread.Sleep(1);
-            }
-        }
-
         void Connect()
         {
-            // The public host entry point listens on all interfaces. Tests must only bind 127.0.0.1.
-            var bindLocal = typeof(ResinNet).GetMethod("Host", BindingFlags.Instance | BindingFlags.NonPublic,
-                null, new[] {typeof(string), typeof(IPAddress)}, null);
-            Require(bindLocal != null, "missing local-only Host overload");
-            const string leader = "Бригадир";
-            Require((bool)bindLocal.Invoke(host, new object[] { leader, IPAddress.Loopback }), host.Error);
-            Require(host.LocalId == 0 && host.IsHost && N == 6, "host slot or player limit");
-            game.Add(0, leader);
-            host.Connected = (id, name) =>
-            {
-                Require(id > 0 && id < N && game.crew[id] == null, "invalid or duplicate host slot");
-                game.Add(id, name);
-            };
-            host.Received = (id, payload) =>
-            {
-                game.ReadInput(id, payload);
-                inputs[id]++;
-            };
-            host.Disconnected = id => throw new InvalidOperationException("Unexpected lost client " + id);
-            for (int i = 0; i < sockets.Length; i++)
-            {
-                var socket = sockets[i] = new ResinNet();
-                string alias = "Смена " + (i + 1);
-                socket.Connected = (id, name) =>
-                {
-                    Require(id > 0 && id < N && id == socket.LocalId && !socket.IsHost, "client ID");
-                    Require(slots[id] == null && name == alias && game.crew[id]?.name == alias, "handshake identity");
-                    slots[id] = socket;
-                    joins++;
-                };
-                socket.Received = (sender, payload) =>
-                {
-                    int id = socket.LocalId;
-                    Require(sender == 0 && id > 0, "snapshot sender or recipient");
-                    using var reader = new BinaryReader(new MemoryStream(payload));
-                    Require(reader.ReadByte() == 1, "snapshot discriminator");
-                    worlds[id].ReadSnapshot(reader);
-                    Require(reader.BaseStream.Position == payload.Length, "trailing snapshot data");
-                    received[id]++;
-                };
-                socket.Join(IPAddress.Loopback.ToString(), alias);
-            }
-            PumpUntil(() => joins == N-1, "handshake");
+            for(int i=0;i<N;i++){passes[i]=Guid.NewGuid();game.Add(i,"Смена "+(i+1));joins++;}
             Physics.SyncTransforms();
             Confirm("roster", c => c.crew.All(p => p != null) && c.target == Quota && c.cash == 90);
         }
-
-        // Every checkpoint must arrive in all five replicas and serialize back byte for byte.
+        // Verify byte-exact replicas independently of the real websocket tests.
         void Confirm(string phase, Func<Contract, bool> expected)
         {
-            Require(expected(game), phase + " on host");
+            Require(expected(game), phase + " on server");
             var snapshot = game.Snapshot();
-            Require(snapshot.Length <= 8192, "snapshot exceeds transport bound");
+            Require(snapshot.Length <= 16384, "snapshot exceeds transport bound");
             largestPacket = Math.Max(largestPacket, snapshot.Length);
             round++;
-            host.Broadcast(snapshot);
-            PumpUntil(() => received.Skip(1).All(n => n >= round), phase);
-            for (int id = 1; id < N; id++)
-                Require(received[id] == round && expected(worlds[id]) && snapshot.SequenceEqual(worlds[id].Snapshot()),
-                    phase + " mismatch on client " + id);
-        }
-
-        void Submit(int id, Op action, float yaw = 0, bool move = false, float pitch = 0,
-            int select = -1, bool held = false, bool aim = false)
-        {
-            if (id == 0)
-            {
-                game.InputFor(0, 0, move ? 1 : 0, yaw, pitch, move, select, action, held, aim);
-                return;
+            for(int id=0;id<N;id++){
+                using var reader=new BinaryReader(new MemoryStream(snapshot));
+                Require(reader.ReadByte()==1, "snapshot discriminator");
+                worlds[id].ReadSnapshot(reader);received[id]++;
+                Require(reader.BaseStream.Position==snapshot.Length && received[id]==round &&
+                    expected(worlds[id]) && snapshot.SequenceEqual(worlds[id].Snapshot()),
+                    phase+" mismatch on client "+id);
             }
-            int before = inputs[id];
-            slots[id].Send(0, Contract.Command(0, move ? 1 : 0, yaw, pitch, move, select, action, held, aim));
-            PumpUntil(() => inputs[id] == before + 1, action + " from " + id);
         }
-
+        void Submit(int id, Op action, float yaw=0, bool move=false, float pitch=0,
+            int select=-1, bool held=false, bool aim=false)
+        {
+            var command=Contract.Command(0,move?1:0,yaw,pitch,move,select,action,held,aim);
+            game.ReadInput(id,MovementWire.Wrap(command,(uint)++inputs[id]));
+        }
+        void Checkpoint(){
+            byte[] data=game.Journal(passes);
+            Guid[] restored=new Guid[N];
+            var replica=new Contract(game.map,bodies);
+            replica.ReadJournal(data,restored);
+            Require(restored.SequenceEqual(passes)&&replica.gathering&&replica.crew.All(p=>p!=null),"campaign identities");
+            Require(replica.time==game.time&&replica.cash==game.cash&&replica.bossHP==game.bossHP&&replica.traps.SequenceEqual(game.traps)
+                &&replica.hits.SequenceEqual(game.hits)&&replica.stations.SequenceEqual(game.stations),"campaign simulation");
+            for(int i=0;i<N;i++){
+                var a=game.crew[i];var b=replica.crew[i];
+                Require(a.tool==b.tool&&a.tube==b.tube&&a.mag==b.mag&&a.p==b.p&&a.hp==b.hp&&b.acceptedInput==0,"restored crew equipment");
+            }
+        }
         static float Heading(V d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
 
         void RunTo(int id, V destination, float stop)
@@ -290,7 +226,7 @@ public static class CrewLoopback
 
         public string Execute()
         {
-            clock.Start();
+
             Connect();
             game.gathering=true;
             Submit(1, Op.Attack, 35, true);
@@ -392,7 +328,8 @@ public static class CrewLoopback
             Submit(3,Op.GateN);
             Submit(1,Op.SnareN);
             Confirm("shared defense",c=>c.traps[0]&&c.gates[0]==3&&c.boards==1&&c.steel==1);
-            return $"PASS loopback 127.0.0.1, host + {joins} clients, {inputs.Sum()} commands, " +
+            Checkpoint();
+            return $"PASS dedicated rules + {joins} clients, {inputs.Sum()} commands, " +
                 $"{received.Sum()} exact snapshot deliveries, max {largestPacket} bytes. " +
                 "Movement, hold/release, confirmed sale, quota, six sites, relay, creature, guns, reload, armor and flashes.";
         }
