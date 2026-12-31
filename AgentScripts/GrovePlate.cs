@@ -1,0 +1,151 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+using Unity.Collections;
+using UnityEngine.Experimental.Rendering;
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+using K=Contract.Breed;
+using State=Contract.Temper;
+
+// Offline proofs. Read the actual generated meshes in a preview scene.
+// No GraphicsDevice, audio, player process, Transform changes in District17,
+// or texture dependencies. This is a geometric review, not a URP screenshot.
+public static class GrovePlate
+{
+    const int SS=2;
+    static readonly V key=new V(.6f,1,.48f).normalized;
+    static float[] depth;
+    static Color32[] image,page;
+    static int w,h,pw,ph;
+    static string folder="Logs/Survey12";
+    static int verts,faces;
+    static void Begin(int width,int height,int columns=4,int rows=1){
+        pw=width*columns;ph=height*rows;w=width*SS;h=height*SS;
+        page=new Color32[pw*ph];depth=new float[w*h];image=new Color32[w*h];
+    }
+    static void Save(string filename){
+        Directory.CreateDirectory(folder);
+        var bytes=ImageConversion.EncodeArrayToPNG(page,GraphicsFormat.R8G8B8A8_UNorm,(uint)pw,(uint)ph);
+        File.WriteAllBytes(Path.Combine(folder,filename+".png"),bytes);
+    }
+    static byte Byte(float x)=>(byte)Mathf.Clamp(Mathf.RoundToInt(x),0,255);
+    static void Tri(V a,V b,V c,Color32 paint,bool shadow){
+        V d=b-a,e=c-a;
+        float area=d.x*e.y-d.y*e.x;
+        if(Mathf.Abs(area)<.0001f)return;
+        float inv=1/area;
+        int x0=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.x,Mathf.Min(b.x,c.x))));
+        int y0=Mathf.Max(0,Mathf.FloorToInt(Mathf.Min(a.y,Mathf.Min(b.y,c.y))));
+        int x1=Mathf.Min(w-1,Mathf.CeilToInt(Mathf.Max(a.x,Mathf.Max(b.x,c.x))));
+        int y1=Mathf.Min(h-1,Mathf.CeilToInt(Mathf.Max(a.y,Mathf.Max(b.y,c.y))));
+        for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
+            float u=((x-a.x)*e.y-(y-a.y)*e.x)*inv;
+            float v=((y-a.y)*d.x-(x-a.x)*d.y)*inv;
+            if(u<0||v<0||u+v>1)continue;
+            int k=y*w+x;
+            if(shadow){
+                if(depth[k]>99000)image[k]=new Color32(55,63,64,255);
+                continue;
+            }
+            float z=a.z+d.z*u+e.z*v;
+            if(z>=depth[k])continue;
+            depth[k]=z;image[k]=paint;
+        }
+    }
+    static void Frame(Transform rig,V look,float size,float yaw,float pitch,int col,int row,bool cast=true){
+        Q turn=Q.Euler(pitch,yaw+180,0);
+        V forward=turn*V.forward,up=turn*V.up,right=turn*V.right;
+        V Project(V world){
+            V r=(world-look)*(h/size);
+            return new V(w*.5f+V.Dot(right,r),h*.5f-V.Dot(up,r),V.Dot(forward,r));
+        }
+        for(int y=0;y<h;y++){
+            var clr=Color32.Lerp(new Color32(44,55,61,255),new Color32(118,127,116,255),y/(float)h);
+            for(int x=0;x<w;x++){int id=x+y*w;depth[id]=1e6f;image[id]=clr;}
+        }
+        foreach(var f in rig.GetComponentsInChildren<MeshFilter>(false)){
+            Mesh m=f.sharedMesh;
+            if(!m||m.vertexCount==0||!f.TryGetComponent<Renderer>(out var draw)||!draw.enabled)continue;
+            using var buffer=MeshUtility.AcquireReadOnlyMeshData(m);
+            var part=buffer[0];
+            using var src=new NativeArray<V>(m.vertexCount,Allocator.Temp);
+            using var cols=new NativeArray<Color32>(m.vertexCount,Allocator.Temp);
+            using var indices=new NativeArray<int>((int)m.GetIndexCount(0),Allocator.Temp);
+            part.GetVertices(src);part.GetIndices(indices,0);
+            bool coloured=m.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color);
+            if(coloured)part.GetColors(cols);
+            verts+=src.Length;faces+=indices.Length/3;
+            var world=new V[src.Length];var pixels=new V[src.Length];var shadows=new V[src.Length];
+            Matrix4x4 mat=f.transform.localToWorldMatrix;
+            for(int i=0;i<world.Length;i++){
+                V a=world[i]=mat.MultiplyPoint3x4(src[i]);
+                if(!float.IsFinite(a.sqrMagnitude))throw new Exception("Broken vertex "+f.name);
+                pixels[i]=Project(a);shadows[i]=Project(a-key*(a.y/key.y));
+            }
+            for(int i=0;i<indices.Length;i+=3){
+                int a=indices[i],b=indices[i+1],c=indices[i+2];
+                V normal=V.Cross(world[b]-world[a],world[c]-world[a]).normalized;
+                if(cast)Tri(shadows[a],shadows[b],shadows[c],default,true);
+                if(V.Dot(normal,forward)>0)continue;
+                Color32 k=coloured?cols[a]:new Color32(150,145,141,0);
+                float dot=V.Dot(normal,key);
+                float value=k.a==255?1.32f:.742f+.129f*normal.y+Mathf.Max(0,dot)*.323f+(dot>0?.094f:0);
+                float rim=Mathf.Clamp01(.29f+V.Dot(forward,normal))*42;
+                Color32 paint=new Color32(Byte(value*k.r+rim),Byte(value*k.g+rim),Byte(value*k.b+rim+(dot<0?6:1)),255);
+                Tri(pixels[a],pixels[b],pixels[c],paint,false);
+            }
+        }
+        for(int y=0;y<h;y+=SS)for(int x=0;x<w;x+=SS){
+            int red=0,green=0,blue=0;
+            for(int i=y;i<y+SS;i++)for(int j=x;j<x+SS;j++){
+                int k=i*w+j;
+                var pen=image[k];float z=depth[k];
+                if(i>1&&i<h-2&&j>1&&j<w-2&&z<99000&&
+                    Mathf.Max(Mathf.Max(depth[k-2],depth[k+2]),Mathf.Max(depth[k-w*2],depth[k+w*2]))>z+h*.023f)
+                    pen=Color32.Lerp(pen,new Color32(26,18,28,255),.81f);
+                red+=pen.r;green+=pen.g;blue+=pen.b;
+            }
+            page[(ph-1-(row*h+y)/SS)*pw+(col*w+x)/SS]=new Color32((byte)(red/(SS*SS)),(byte)(green/(SS*SS)),(byte)(blue/(SS*SS)),255);
+        }
+    }
+    static void Animals(Transform root){
+        Begin(408,352,4,4);
+        int row=0;
+        foreach(K kind in new[]{K.Stag,K.Hind,K.Boar,K.Raven}){
+            var model=new WildArt(root,kind,row);
+            bool deer=kind==K.Stag||kind==K.Hind,bird=kind==K.Raven;
+            var a=new Contract.Animal{kind=kind,mode=State.Alert,p=V.zero,serial=1,vital=1};
+            for(int col=0;col<4;col++){
+                a.mode=col==3?(bird?State.Flee:State.Graze):State.Alert;
+                a.air=bird&&col==3?1:0;
+                model.Pose(a,.47f,.005f,false,false);
+                if(col==3)for(int n=0;n<34;n++)model.Pose(a,.47f+n*.04f,.04f,false,false);
+                float span=bird?(col==3?1.53f:1.04f):deer?2.77f:1.797f;
+                Frame(model.root,V.up*(bird?.219f:deer?1.14f:.49f),span,
+                    col==0?21:col==1?97:col==2?198:285,bird?15:8,col,row,!bird||col!=3);
+            }
+            model.Show(false);row++;
+        }
+        Save("woodland");
+    }
+    public static string Run(){
+        if(!Application.isBatchMode||Application.isPlaying||SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
+            throw new InvalidOperationException("Run in hidden nographics editor");
+        var preview=UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        GameObject go=new GameObject("Proof");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,preview);
+        try{
+            verts=faces=0;
+            Animals(go.transform);
+            return "PASS "+verts+" submitted vertices, "+faces+" triangles. "+folder;
+        }finally{
+            var mesh=new HashSet<Mesh>();
+            foreach(var filter in go.GetComponentsInChildren<MeshFilter>(true))if(filter.sharedMesh)mesh.Add(filter.sharedMesh);
+            foreach(var item in mesh)UnityEngine.Object.DestroyImmediate(item);
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(preview);
+        }
+    }
+}

@@ -139,7 +139,7 @@ public sealed partial class Shift : MonoBehaviour
         if(Confirming)RevertDisplay();
         if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
         if(overlay!=null&&overlay.canvas)Destroy(overlay.canvas.gameObject);
-        field?.ReleaseForest();ReleasePicture();
+        field?.ReleaseForest();ReleasePicture();FreeFauna();
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
@@ -539,6 +539,7 @@ public sealed partial class Shift : MonoBehaviour
             }
         }
         ShowSet(title,t,dt);
+        ShowWildlife(title,t,dt);
         UpdateDetail(title,dt);
         UpdateImpacts(dt,title);
         field.Render(eye.transform.position,title?null:game.hits,dt);
