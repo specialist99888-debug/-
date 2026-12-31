@@ -11,6 +11,7 @@ public sealed partial class Shift
     float nextSoloSave,lastSaved,returnUntil,nextDirectory,lastRefresh;
     bool returnToBook,archived,writeFailure,recovering;
     float retryAfter;
+    bool snapshotFailure,leavingSolo;
     int connectionTab,page;
     string invitation="";
     bool openParty;
@@ -76,7 +77,11 @@ public sealed partial class Shift
         if(book==null||archived||string.IsNullOrEmpty(flightId))return;
         book.Store(new Flight(flightId,net.Code,pass,alias,data[1],BitConverter.ToInt32(data,2),
             BitConverter.ToInt32(data,6),data[10],data.AsSpan(11).ToArray()));
+        NoteWrite();
+    }
+    void NoteWrite(){
         lastSaved=Time.realtimeSinceStartup;
+        snapshotFailure=false;
     }
     void ResumeRun(Flight record){
         if(record==null||record.ended)return;
@@ -108,6 +113,12 @@ public sealed partial class Shift
         }
     }
     void ExitRun(){
+        if(net==null&&book!=null&&running&&game.live&&!archived){
+            // The simulation is paused. Keep the world alive until the exact
+            // exit snapshot has been committed, even if the drive is slow.
+            if(!leavingSolo)leavingSolo=SoloSave();
+            return;
+        }
         if(net==null||!net.Ready||game==null||!game.live){
             Home();return;
         }
@@ -116,11 +127,18 @@ public sealed partial class Shift
         net.Leave();
     }
     void NetworkTick(){
+        if(leavingSolo){
+            if(book.Writing)return;
+            if(book.Failed(flightId))leavingSolo=false;
+            else Home();
+            return;
+        }
         if(mode==ScreenMode.Connect)TickDirectory();
         if(net==null)return;
         net.Poll();
         if(net.Left){
-            Home(book?.Fault==true?"Не удалось записать рейс на этом ПК.":"");
+            if(book?.Writing==true)return;
+            Home(book?.Failed(flightId)==true?"Не удалось записать рейс на этом ПК.":"");
             return;
         }
         var reason=net.Error??error;
@@ -138,7 +156,7 @@ public sealed partial class Shift
         if(waiting)OpenDirectory(returnToBook,reason);else Home(reason);
     }
     void SaveQuota(){
-        if(SoloSave())game.bulletin+="    /    Сохранено";
+        if(SoloSave())game.bulletin+="    /    Сохраняем рейс";
     }
     bool SoloSave(){
         if(book==null||client||archived||!running||!game.live||string.IsNullOrEmpty(flightId))return false;
@@ -147,8 +165,8 @@ public sealed partial class Shift
             var data=game.Journal();
             int phase=game.Planning?1:game.Assessing?4:game.state==Contract.Result.Evacuation?3:2;
             book.Store(new Flight(flightId,"","",me.name,game.day,game.cycle,(int)game.time,phase,data));
-            lastSaved=Time.realtimeSinceStartup;return true;
-        }catch(Exception){writeFailure=true;return false;}
+            NoteWrite();return true;
+        }catch(Exception){snapshotFailure=true;return false;}
     }
     void EndRun(){
         if(archived||string.IsNullOrEmpty(flightId))return;
@@ -158,11 +176,13 @@ public sealed partial class Shift
     void FinishQuota(){
         if(!game.live)EndRun();
         else if(!client&&mode!=ScreenMode.Pause&&Time.unscaledTime>=nextSoloSave)SoloSave();
-        if(!writeFailure&&book?.Fault==true){writeFailure=true;Feedback("Запись не удалась. Проверьте место на диске.","hurt");}
+        bool failed=snapshotFailure||book?.Failed(flightId)==true;
+        if(failed&&!writeFailure)Feedback("Запись не удалась. Проверьте место на диске.","hurt");
+        writeFailure=failed;
     }
     string SaveHint(){
-        if(writeFailure||book?.Fault==true)return "Не удалось записать рейс на диск";
         if(net?.Closing==true||book?.Writing==true)return "Сохраняем рейс…";
+        if(snapshotFailure||writeFailure||book?.Failed(flightId)==true)return "Ошибка записи. Освободите место и повторите.";
         if(net?.Stalled==true)return "Ждём ответ сервера…";
         if(lastSaved>0)return "Сохранено на этом ПК    /    "+Mathf.FloorToInt(Time.realtimeSinceStartup-lastSaved)+" с назад";
         return "Автосохранение каждые 10 секунд и при выходе";

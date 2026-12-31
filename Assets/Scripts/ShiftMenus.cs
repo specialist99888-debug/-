@@ -152,6 +152,12 @@ public sealed partial class Shift
         x+=40;
         Label(x,y+26,440,78,net==null?"ПАУЗА":"БРИГАДА",52,Snow,0,true);
         if(net!=null)ConnectionList(x,y);
+        if(leavingSolo){
+            Label(x,y+156,440,64,"Сохраняем рейс…",29,Gold,1,true);
+            Label(x,y+235,440,54,"Смена приостановлена",20,Snow,1);
+            if(Btn(x,y+479,440,58,"Отменить выход",false,"ESC"))leavingSolo=false;
+            return;
+        }
         Label(x,y+105,445,38,net==null?"Смена приостановлена":net.Region+"   /   "+net.PingText,21,Gold);
         Label(x,y+166,440,32,"Чувствительность мыши",20,Snow);
         sensitivity=GUI.HorizontalSlider(new Rect(x,y+216,440,22),sensitivity,.5f,5.1f);
@@ -170,8 +176,10 @@ public sealed partial class Shift
         y+=47;
         if(Btn(x,y+356,440,58,"Продолжить",true,"ESC")){Save();Show(ScreenMode.Play);}
         if(Btn(x,y+430,440,58,"Инструктаж")){beforeHelp=ScreenMode.Pause;Show(ScreenMode.Guide);}
-        if(Btn(x,y+518,440,58,net?.Closing==true?"Сохраняем рейс…":"Сохранить и выйти",false,"",net?.Closing!=true)){Save();ExitRun();}
-        Label(x,y+580,445,34,SaveHint(),16,Dim);
+        bool failed=writeFailure||snapshotFailure||book?.Failed(flightId)==true;
+        string exitLabel=net?.Closing==true?"Сохраняем рейс…":failed&&!client?"Повторить запись и выйти":"Сохранить и выйти";
+        if(Btn(x,y+518,440,58,exitLabel,false,"",net?.Closing!=true)){Save();ExitRun();}
+        Label(x,y+580,445,34,SaveHint(),16,failed?Coral:Dim);
     }
     void Guide()
     {

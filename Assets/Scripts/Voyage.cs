@@ -85,7 +85,7 @@ public sealed partial class Contract
         p.move=p.strafe=p.fall=p.speed=p.pitch=0;p.yaw=yaw;p.p=point;
         p.holding=p.scoped=p.sprint=p.aimHeld=false;p.progress=p.reload=p.actionTime=0;p.task=-1;
         p.stroke=SwingKind.Rest;p.cycling=p.device=false;p.panel=PanelKind.None;
-        var body=bodies[i];body.enabled=false;body.transform.position=point;body.enabled=!p.Dead;
+        SyncBody(i);
     }
     public void OpenBridge(int discovered,ushort notes){
         if(state!=Result.Live||time!=0||day!=1)return;
@@ -234,7 +234,7 @@ public sealed partial class Contract
             p.device=p.sprint=p.holding=p.scoped=p.cycling=p.aimHeld=false;p.beam=false;
             p.task=-1;p.stroke=SwingKind.Rest;p.hp=p.charge=p.stamina=100;p.yaw=0;p.pitch=-3;p.flashes=Math.Max(2,p.flashes);
             p.p=Spawn(i);
-            var controller=bodies[i];controller.enabled=false;controller.transform.position=p.p;controller.enabled=true;
+            SyncBody(i);
         }
         target=Quota(cycle);
         OpenBridge(clearances,archiveNotes);

@@ -104,7 +104,16 @@ public sealed partial class Contract
         int count=0; foreach(var p in crew)if(p!=null)count++;
         if(state==Result.Live)peak=Mathf.Max(peak,count);
         target=Quota(cycle);
-        var body=bodies[i]; body.enabled=false;body.transform.position=crew[i].p;body.enabled=true;
+        SyncBody(i);
+    }
+    // Restoring a seat, loading a campaign and getting up must agree on the
+    // physical actor. A downed player has no invisible standing capsule.
+    void SyncBody(int i){
+        var body=bodies[i];if(!body)return;
+        body.enabled=false;
+        var p=crew[i];if(p==null)return;
+        body.transform.position=p.p;
+        body.enabled=!p.Dead;
     }
     public void Remove(int i){
         ReleaseSet(i,false);
@@ -112,7 +121,7 @@ public sealed partial class Contract
         ballot[i]=Vote.None;readyForNight&=~(1<<i);ruckus[i]=0;DropCase(i,false);
         if(crew[i]!=null)ClearPanel(crew[i],true);
         if(courier==i)courier=-1;
-        crew[i]=null;bodies[i].enabled=false;
+        crew[i]=null;SyncBody(i);
         ClearControl(i);
         if(gathering&&!LoadedCampaign){
             peak=Array.FindAll(crew,p=>p!=null).Length;

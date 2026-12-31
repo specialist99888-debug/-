@@ -26,12 +26,21 @@ public sealed class FlightBook
             this.body=body;this.ended=ended;utc=stamp>0?stamp:DateTime.UtcNow.Ticks;
         }
         public Record Closed()=>new(id,code,pass,name,day,tier,seconds,phase,Array.Empty<byte>(),true);
+        internal Record After(long previous)=>utc>previous?this:
+            new Record(id,code,pass,name,day,tier,seconds,phase,body,ended,Math.Min(DateTime.MaxValue.Ticks,previous+1));
     }
     readonly List<Record> entries=new();
     readonly string folder;
     Task writing=Task.CompletedTask;
-    volatile bool fault;
-    public bool Fault=>fault;
+    readonly HashSet<string> failures=new();
+    public bool Fault{get{lock(failures)return failures.Count!=0;}}
+    public bool Failed(string id){lock(failures)return failures.Contains(id)||failures.Contains("directory");}
+    void Failure(string id,bool failed){
+        lock(failures){
+            if(failed)failures.Add(id);
+            else failures.Remove(id);
+        }
+    }
     public bool Writing=>!writing.IsCompleted;
     public int Recovered{get;private set;}
     public int Unreadable{get;private set;}
@@ -48,16 +57,17 @@ public sealed class FlightBook
                 string id=Path.GetFileName(path).Split('.')[0];
                 if(!Guid.TryParseExact(id,"N",out _)||!ids.Add(id))continue;
                 string file=Path.Combine(folder,id+".pine");
-                var record=Read(file,id);
-                if(record==null){
-                    record=Read(file+".bak",id)??Read(file+".tmp",id);
-                    if(record!=null)Recovered++;
-                }
+                // An interrupted replace can leave a complete, newer save
+                // beside a still valid primary. Use the record's own stamp.
+                var main=Read(file,id);
+                var record=Latest(Latest(main,Read(file+".bak",id)),Read(file+".tmp",id));
+                if(record!=main)Recovered++;
                 if(record!=null)entries.Add(record);else Unreadable++;
             }
             entries.Sort((a,b)=>b.utc.CompareTo(a.utc));
-        }catch(Exception){fault=true;}
+        }catch(Exception){Failure("directory",true);}
     }
+    static Record Latest(Record a,Record b)=>a==null||b!=null&&b.utc>a.utc?b:a;
     static bool Valid(Record r)=>
         r!=null&&Guid.TryParseExact(r.id,"N",out _)&&r.utc>0&&r.utc<=DateTime.MaxValue.Ticks&&r.body!=null&&
         (r.Online?Guid.TryParseExact(r.pass,"N",out _)&&NorthSession.Normalize(r.code)==r.code:r.pass.Length==0)&&
@@ -83,7 +93,12 @@ public sealed class FlightBook
         }catch(Exception){return null;}
     }
     public void Store(Record item){
-        if(!Valid(item)){fault=true;return;}
+        if(!Valid(item)){Failure(item?.id,true);return;}
+        var prior=Find(item.id);
+        if(prior!=null){
+            if(prior.ended&&!item.ended)return;
+            item=item.After(prior.utc);
+        }
         entries.RemoveAll(r=>r.id==item.id);
         entries.Insert(0,item);
         writing=writing.ContinueWith(_=>Write(item),TaskScheduler.Default);
@@ -92,6 +107,23 @@ public sealed class FlightBook
         string file=Path.Combine(folder,item.id+".pine"),temp=file+".tmp";
         try{
             Directory.CreateDirectory(folder);
+            string backup=file+".bak";
+            var main=Read(file,item.id);
+            var prior=Read(backup,item.id);
+            var staged=Read(temp,item.id);
+            void Install(){
+                // Keep the best known fallback when the primary is corrupt or older.
+                if(File.Exists(file)){
+                    bool rotate=main!=null&&Latest(main,prior)==main;
+                    File.Replace(temp,file,rotate?backup:null);
+                    if(rotate)prior=main;
+                }else File.Move(temp,file);
+            }
+            // Never truncate the only good copy in order to start the next write.
+            if(staged!=null&&Latest(Latest(main,prior),staged)==staged){
+                Install();
+                main=staged;
+            }
             using var buffer=new MemoryStream();
             using var w=new BinaryWriter(buffer,Encoding.UTF8,true);
             w.Write(Format);w.Write(item.id);w.Write(item.code);w.Write(item.pass);w.Write(item.name);
@@ -99,20 +131,23 @@ public sealed class FlightBook
             w.Write(item.ended);w.Write(item.body.Length);w.Write(item.body);w.Flush();
             using var hash=SHA256.Create();
             byte[] sum=hash.ComputeHash(buffer.GetBuffer(),0,(int)buffer.Length);
-            using(var output=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None)){
+            void Stage(){
+                using var output=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None);
                 buffer.WriteTo(output);output.Write(sum,0,sum.Length);
                 output.Flush(true);
             }
-            if(File.Exists(file)){
-                // Keep a known good backup even when recovering a damaged primary.
-                string backup=Read(file,item.id)!=null?file+".bak":null;
-                File.Replace(temp,file,backup);
-            }else File.Move(temp,file);
-            fault=false;
-        }catch(Exception){fault=true;}
+            Stage();Install();
+            if(item.ended){
+                // Corrupting an ended run must not offer a playable older copy.
+                Stage();
+                if(File.Exists(backup))File.Replace(temp,backup,null);
+                else File.Move(temp,backup);
+            }
+            Failure(item.id,false);
+        }catch(Exception){Failure(item.id,true);}
     }
     public void Close(string id){
         var r=Find(id);if(r!=null&&!r.ended)Store(r.Closed());
     }
-    public bool Flush(int milliseconds=2500)=>writing.Wait(milliseconds)&&!fault;
+    public bool Flush(int milliseconds=2500)=>writing.Wait(milliseconds)&&!Fault;
 }

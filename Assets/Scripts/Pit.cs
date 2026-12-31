@@ -61,6 +61,18 @@ public sealed partial class Contract
         float y=p.p.y-PitOrigin.y-pit.Height;
         return y>=-.19f&&y<1.38f;
     }
+    // A disconnected rider has no live seat bit. Reattach by position on
+    // return, including old campaigns saved partway through the same ride.
+    void ReturnToCage(int seat,Crew p){
+        if(!InShaft(p.p))return;
+        V offset=p.p-CageAt(0);
+        if(offset.y< -SeamDepth-.25f||offset.y>1.45f)return;
+        offset.x=Mathf.Clamp(offset.x,-1.47f,1.47f);
+        offset.z=Mathf.Clamp(offset.z,-1.54f,1.54f);
+        offset.y=.044f;
+        p.p=CageAt(pit.Height)+offset;p.fall=-2;
+        if(pit.moving)pit.riders|=1<<seat;
+    }
     Fixture MineFixture(Crew p){
         V a=PitOrigin;
         if(AtCage(p))return Fixture.Lift;
@@ -191,6 +203,10 @@ public sealed partial class Contract
         foreach(var b in crates){
             if(b.value>0&&!b.stored&&InShaft(b.centre)&&Mathf.Abs(b.centre.y-PitOrigin.y-old)<1.52f)b.centre.y+=dy;
         }
+        foreach(var bag in lost)
+            if(bag!=null&&InShaft(bag.point)&&Mathf.Abs(bag.point.y-PitOrigin.y-old)<.52f)bag.point.y+=dy;
+        if(freight.lead<0&&InShaft(freight.centre)&&Mathf.Abs(freight.centre.y-PitOrigin.y-old)<.86f)
+            freight.centre.y+=dy;
         for(int i=0;i<Limit;i++)if(Riding(i)){
             var p=crew[i];if(p==null){m.riders&=~(1<<i);continue;}
             if(!InShaft(p.p)||Mathf.Abs(p.p.y-PitOrigin.y-old)>1.45f){m.riders&=~(1<<i);continue;}

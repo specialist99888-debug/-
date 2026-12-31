@@ -46,6 +46,7 @@ public sealed partial class Contract
             absent[i]=default;
             var worker=entry.worker;
             if(gathering&&!PersistentParty)worker.p=Spawn(seat);
+            else if(!Airborne)ReturnToCage(seat,worker);
             JoinSeat(seat,name,worker);
             if(!gathering){
                 News(name+" снова на связи","bell");
@@ -68,7 +69,12 @@ public sealed partial class Contract
             worker.hp=Mathf.Min(100,worker.hp+38);
             worker.charge=100;Refill(worker,0,0,2);
         }
-        foreach(var p in crew)Restock(p);
+        for(int i=0;i<Limit;i++){
+            var p=crew[i];if(p==null)continue;
+            bool down=p.Dead;
+            Restock(p);
+            if(down)Wake(i,p.hp);
+        }
         foreach(var entry in absent)Restock(entry.worker);
     }
     void ClearAbsentees()=>Array.Clear(absent,0,absent.Length);

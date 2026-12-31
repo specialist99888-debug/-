@@ -164,8 +164,9 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Home(string reason="")
     {
-        SoloSave();sound?.HushPilot();pilotGreeted=0;RememberRoom();recovering=false;
-        directory?.Dispose();directory=null;flightId=null;archived=writeFailure=false;lastSaved=0;
+        if(!leavingSolo)SoloSave();
+        leavingSolo=false;sound?.HushPilot();pilotGreeted=0;RememberRoom();recovering=false;
+        directory?.Dispose();directory=null;flightId=null;archived=writeFailure=snapshotFailure=false;lastSaved=0;
         travel.Clear();trigger.Clear();voice?.Dispose();voice=null;voiceMenu=false;sound.Echoing=false;
         net?.Dispose();net=null;game=null;error=reason??"";
         foreach(var b in bodies)b.enabled=false;
@@ -282,6 +283,10 @@ public sealed partial class Shift : MonoBehaviour
     void Controls()
     {
         if(Application.isBatchMode||net?.Closing==true)return;
+        if(leavingSolo){
+            if(Input.GetKeyDown(KeyCode.Escape))leavingSolo=false;
+            return;
+        }
         if(pictureOpen){
             UpdatePictureUI();
             if(running&&game.live&&!game.gathering)Submit();

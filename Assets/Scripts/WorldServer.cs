@@ -149,7 +149,6 @@ public sealed partial class Shift {
             }
             tickets[slot]=key;present|=flag;exiting&=~flag;lastInput[slot]=now;
             if(game.crew[slot]==null)game.Arrive(slot,name,key);else game.crew[slot].name=name;
-            if(!game.crew[slot].Dead)bodies[slot].enabled=true;
             WorldGeometry();nextLids=nextSet=nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
             break;
         case 3:

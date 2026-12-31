@@ -163,13 +163,14 @@ public sealed partial class Contract
     }
     void Fall(Crew p){
         int id=Array.IndexOf(crew,p);if(id<0)return;
-        ReleaseSet(id,false);DropCase(id,false);if(courier==id)courier=-1;
+        ReleaseSet(id,false);DropCase(id,false);ReleaseBale(id);if(courier==id)courier=-1;
         CancelRescue(FirstAid+id);
         ClearPanel(p,true);ClearControl(id);ClearRest();
         p.down=p.recall=p.signal=p.callDelay=0;
         p.move=p.strafe=p.speed=p.fall=p.progress=p.actionTime=p.reload=0;
         p.task=-1;p.stroke=SwingKind.Rest;p.sprint=p.scoped=p.holding=p.aimHeld=p.cycling=p.beam=p.device=false;
         if(p.tool==1)p.tool=0;
+        SyncBody(id);
         LeavePack(p);
     }
     void Wake(int id,float health){
@@ -177,7 +178,7 @@ public sealed partial class Contract
         CancelRescue(FirstAid+id);
         p.hp=health;p.down=p.recall=p.callDelay=p.fall=p.move=p.strafe=0;
         p.holding=p.sprint=false;p.stamina=Mathf.Max(p.stamina,40);
-        ClearControl(id);
+        ClearControl(id);SyncBody(id);
     }
     void GroundInput(int id,Crew p,ActionId op,bool held){
         // No movement, sales or weapon changes while down. The aim still
@@ -198,9 +199,8 @@ public sealed partial class Contract
         if(p.recalled||p.down<RecallWait||!p.holding||Helper(id)>=0){p.recall=0;return;}
         p.recall+=dt;
         if(p.recall<RecallTime)return;
-        p.recalled=true;Wake(id,30);
-        var body=bodies[id];
-        body.enabled=false;p.p=Spawn(id);body.transform.position=p.p;body.enabled=true;
+        pit.riders&=~(1<<id);
+        p.recalled=true;p.p=Spawn(id);Wake(id,30);
         News(p.name+" вернулся на базу   /   30 ОЗ","bell");
     }
     void TickPacks(float dt){

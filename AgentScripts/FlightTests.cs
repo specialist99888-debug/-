@@ -64,6 +64,22 @@ public static class FlightTests
             retired.Store(new Flight(netId,code,key,"Контроль",2,3,111,2,new byte[220]));
             Require(retired.Flush()&&new FlightBook(folder).ByCode(code).pass==key,"resume ticket persisted per run");
             retired.Close(netId);Require(retired.Flush()&&new FlightBook(folder).ByCode(code)==null,"no automatic return to ended crew");
+            // A folder occupying the destination reliably forces a failed replace,
+            // without altering permissions, exhausting disk space or using real saves.
+            New();
+            var active=shift.game;active.time=333;
+            string flight=(string)typeof(Shift).GetField("flightId",Hidden).GetValue(shift);
+            string block=Path.Combine(folder,"Flights",flight+".pine");
+            Directory.CreateDirectory(block);
+            Call("ExitRun");
+            Require(shift.game==active&&!book.Flush(),"failed write keeps active world");
+            Call("NetworkTick");Call("FinishQuota");
+            Require(shift.game==active&&((string)Call("SaveHint")).Contains("Ошибка"),"retry prompt");
+            Directory.Delete(block);
+            active.time=354;Call("ExitRun");
+            Require(book.Flush()&&shift.game==active,"commit before leaving");
+            Call("NetworkTick");
+            Require(shift.game==null&&!book.Writing&&new FlightBook(folder).Find(flight)?.seconds==354,"exit once with latest timestamp");
             var baseFrame=Enumerable.Range(0,200).Select(i=>(byte)(i+1)).ToArray();
             using var stream=new MemoryStream();
             stream.Write(new byte[]{1,1,0,0,0,200,0,0},0,8);

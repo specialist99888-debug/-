@@ -127,11 +127,7 @@ public sealed partial class Contract
         if(trailer==SealMagic){ReadSeals(r);trailer=r.ReadInt32();}
         if(trailer!=JournalMagic||r.BaseStream.Position!=bytes.Length||wayOut>=4||flankingGate>=4||seenId>=Limit)throw new InvalidDataException();
         map.SyncHarvest(hits);map.PhysicsNear(crew,BearVisible?bear:(V?)null);Outposts.SyncCage(this);
-        for(int i=0;i<Limit;i++){
-            var p=crew[i];var body=bodies[i];body.enabled=false;
-            if(p==null)continue;
-            body.transform.position=p.p;body.enabled=!p.Dead;
-        }
+        for(int i=0;i<Limit;i++)SyncBody(i);
         Physics.SyncTransforms();
     }
 }
