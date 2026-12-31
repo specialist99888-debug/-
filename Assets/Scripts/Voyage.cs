@@ -139,6 +139,14 @@ public sealed partial class Contract
         else if(Votes(Vote.Renew)>=Majority)NextContract();
     }
     void LeaveForest(){state=Result.Escaped;News("Бригада вернулась домой","win");}
+    static Crew Passenger(Crew p,bool late){
+        if(late){
+            if(!p.insured)p=new Crew{name=p.name};
+            else p.insured=false;
+        }
+        EmptyLoad(p);p.hp=Math.Max(1,p.hp);p.down=p.recall=0;
+        return p;
+    }
     void LiftOff(){
         fm.Dock();
         passengers=Aboard;stranded=0;archiveNotes|=looted;
@@ -146,12 +154,18 @@ public sealed partial class Contract
             var p=crew[i];if(p==null)continue;
             bool left=!OnDeck(p);
             ReleaseBale(i,false);DropCase(i,false);
-            if(left){
-                stranded|=1<<i;
-                if(!p.insured)crew[i]=p=new Crew{name=p.name};else p.insured=false;
-            }
-            EmptyLoad(p);p.hp=Math.Max(1,p.hp);p.down=0;
+            if(left)stranded|=1<<i;
+            crew[i]=Passenger(p,left);
+            ClearControl(i);
             MoveSeat(i,DeckSeat(i),180);
+        }
+        // A ticket keeps equipment subject to the same insurance check.
+        // An offline worker cannot vote or lift off in place of a survivor.
+        for(int i=0;i<absent.Length;i++){
+            var p=absent[i].worker;
+            if(p==null)continue;
+            absent[i].worker=Passenger(p,!OnDeck(p));
+            absent[i].worker.p=DeckSeat(absent[i].seat);
         }
         courier=-1;Array.Clear(ballot,0,Limit);time=Boarding;
         flight=FlightPhase.Climbing;passage=0;
@@ -191,6 +205,7 @@ public sealed partial class Contract
         if(flight==FlightPhase.Climbing){Invoice();return;}
         passage=0;flight=FlightPhase.Forest;time=0;
         for(int i=0;i<Limit;i++)MoveSeat(i,Spawn(i),0);
+        foreach(var entry in absent)if(entry.worker!=null)entry.worker.p=Spawn(entry.seat);
         News(AreaTitle+"   /   "+Weather+"   /   Несите груз под навес у трапа","dawn");
     }
     bool Stopover(float dt){
@@ -210,11 +225,22 @@ public sealed partial class Contract
         LiftOff();return true;
     }
     static readonly int[] flightCalls={150,90,60,30,10};
+    static void ReadyForContract(Crew p,int i){
+        EmptyLoad(p);
+        p.down=p.recall=0;p.recalled=false;
+        p.fall=p.cold=p.progress=p.panic=p.speed=p.cool=p.blind=p.receiver=p.callDelay=p.signal=p.reload=p.move=p.strafe=p.actionTime=0;
+        p.device=p.sprint=p.holding=p.scoped=p.cycling=p.aimHeld=false;p.beam=false;
+        p.task=-1;p.stroke=SwingKind.Rest;p.hp=p.charge=p.stamina=100;p.yaw=0;p.pitch=-3;p.flashes=Math.Max(2,p.flashes);
+        p.p=Spawn(i);
+        p.action=Gesture.Idle;p.viewShotAge=p.viewStroke=-1;
+        p.panel=PanelKind.None;p.stable=p.phase=p.pressure=0;
+    }
     void NextContract(){
         previousKills+=kills;
         kills=paid=serviceBonus=passengers=stranded=receipts=0;ResetCargo();ClearWorks();
         ClearRest();
-        ClearAbsentees();Array.Clear(lost,0,lost.Length);lockers=null;
+        if(!PersistentParty)ClearAbsentees();
+        Array.Clear(lost,0,lost.Length);lockers=null;
         cycle++;day=1;state=Result.Live;time=0;peak=0;
         Array.Clear(stations,0,stations.Length);Array.Clear(ballot,0,Limit);
         scavenged=0;looted=0;perks=wheels=0;keyring=0;ResetSeals();
@@ -228,14 +254,10 @@ public sealed partial class Contract
         broken=false;backup=0;fuel=Mathf.Min(100,fuel+28);
         for(int i=0;i<Limit;i++){
             var p=crew[i];if(p==null)continue;peak++;
-            EmptyLoad(p);
-            p.down=p.recall=0;p.recalled=false;
-            p.fall=p.cold=p.progress=p.panic=p.speed=p.cool=p.blind=p.receiver=p.callDelay=p.signal=p.reload=p.move=p.strafe=p.actionTime=0;
-            p.device=p.sprint=p.holding=p.scoped=p.cycling=p.aimHeld=false;p.beam=false;
-            p.task=-1;p.stroke=SwingKind.Rest;p.hp=p.charge=p.stamina=100;p.yaw=0;p.pitch=-3;p.flashes=Math.Max(2,p.flashes);
-            p.p=Spawn(i);
+            ReadyForContract(p,i);
             SyncBody(i);
         }
+        foreach(var entry in absent)if(entry.worker!=null)ReadyForContract(entry.worker,entry.seat);
         target=Quota(cycle);
         OpenBridge(clearances,archiveNotes);
         OnRenewed?.Invoke();

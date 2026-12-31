@@ -94,7 +94,11 @@ public sealed partial class Contract
             Freeze(p);
         }
         for(int i=0;i<absent.Length;i++){
-            if(r.ReadBoolean())absent[i]=new Absent{key=new Guid(r.ReadBytes(16)),worker=ReadAway(r),seconds=GracePeriod};
+            if(!r.ReadBoolean())continue;
+            Guid key=new Guid(r.ReadBytes(16));
+            int seat=passes==null?-1:Array.IndexOf(passes,key);
+            if(seat<0||key==Guid.Empty)throw new InvalidDataException("Билет");
+            absent[i]=new Absent{key=key,worker=ReadAway(r),seconds=GracePeriod,seat=seat};
         }
         foreach(var bag in lost)if(bag!=null){
             var goods=bag.goods;

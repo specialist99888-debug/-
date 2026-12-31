@@ -9,6 +9,7 @@ public sealed partial class Contract
     struct Absent
     {
         public Guid key;
+        public int seat;
         public Crew worker;
         public float seconds;
     }
@@ -33,7 +34,7 @@ public sealed partial class Contract
             if(absent[i].key==key||absent[i].worker==null){free=i;break;}
             if(absent[i].seconds<absent[free].seconds)free=i;
         }
-        absent[free]=new Absent{key=key,worker=worker,seconds=GracePeriod};
+        absent[free]=new Absent{key=key,worker=worker,seconds=GracePeriod,seat=seat};
         if(!gathering)News(worker.name+(PersistentParty?" покинул бригаду":" потерял связь    /    Возврат в течение 3 минут"),"click");
     }
 
@@ -45,7 +46,7 @@ public sealed partial class Contract
             if(entry.worker==null||entry.seconds<=0||entry.key!=key)continue;
             absent[i]=default;
             var worker=entry.worker;
-            if(gathering&&!PersistentParty)worker.p=Spawn(seat);
+            if(gathering&&!PersistentParty||worker.p==Spawn(entry.seat))worker.p=Spawn(seat);
             else if(!Airborne)ReturnToCage(seat,worker);
             JoinSeat(seat,name,worker);
             if(!gathering){
