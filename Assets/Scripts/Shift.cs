@@ -209,6 +209,7 @@ public sealed partial class Shift : MonoBehaviour
         Physics.SyncTransforms();
         notice=flare=yaw=0;pitch=-3;sendAt=0;
         game.Signal=Dispatch;game.Shot=Fired;
+        game.ForestSound=(cue,at)=>sound.At("pine"+cue,at);
     }
     void Dispatch(int id,string message,string clip)
     {
@@ -234,7 +235,9 @@ public sealed partial class Shift : MonoBehaviour
         try{
             using var r=new BinaryReader(new MemoryStream(payload));
             var type=r.ReadByte();
-            if(type==6)game.ReadFieldFrame(r);
+            if(type==8)game.ForestNote(r);
+            else if(type==7)game.ReadForestFrame(r);
+            else if(type==6)game.ReadFieldFrame(r);
             else if(type==5){
                 if(payload.Length!=12)throw new InvalidDataException();
                 game.ReadSeals(r);

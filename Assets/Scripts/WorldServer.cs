@@ -63,7 +63,7 @@ public sealed partial class Shift {
     ServerRadio broadcast;
     readonly Guid[] tickets=new Guid[N];
     readonly double[] lastInput=new double[N];
-    double nextPicture,nextInfo,nextWrite,worldAt,infoAt,nextSet,nextLids,nextField;
+    double nextPicture,nextInfo,nextWrite,worldAt,infoAt,nextSet,nextLids,nextField,nextWoods;
     bool resuming,endedWorld,inWorld;
     int present,ticks,exiting;
     void OpenWorld(){
@@ -89,6 +89,11 @@ public sealed partial class Shift {
             broadcast=new ServerRadio(game,workerPipe);
             game.Shot=shot=>workerPipe.Send(3,present,shot.Pack());
             game.OnRenewed=()=>nextWrite=0;
+            game.ForestSound=(cue,at)=>{
+                using var buffer=new MemoryStream(14);using var w=new BinaryWriter(buffer);
+                w.Write((byte)8);w.Write((byte)cue);w.Write(at.x);w.Write(at.y);w.Write(at.z);
+                workerPipe.Send(2,present,buffer.ToArray());
+            };
             game.Signal=(id,message,clip)=>{
                 if(present==0)return;
                 using var buffer=new MemoryStream();using var w=new BinaryWriter(buffer);
@@ -149,7 +154,7 @@ public sealed partial class Shift {
             }
             tickets[slot]=key;present|=flag;exiting&=~flag;lastInput[slot]=now;
             if(game.crew[slot]==null)game.Arrive(slot,name,key);else game.crew[slot].name=name;
-            WorldGeometry();nextField=nextLids=nextSet=nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
+            WorldGeometry();nextWoods=nextField=nextLids=nextSet=nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
             break;
         case 3:
             if((present&flag)==0)return;
@@ -220,6 +225,10 @@ public sealed partial class Shift {
             if(game.live&&(game.fieldDirty||now>=nextField)){
                 workerPipe.Send(2,present,game.FieldFrame());
                 nextField=now+(game.FieldRunning?.125:2);
+            }
+            if(game.live&&(now>=nextWoods||game.woodsDirty)){
+                workerPipe.Send(2,present,game.ForestFrame());
+                nextWoods=now+(game.gathering||game.Airborne?2:game.ForestMotion?.115:.65);
             }
             if(game.live&&now>=nextWrite){
                 SendSave(present);

@@ -129,6 +129,12 @@ public sealed partial class PineAudio : IDisposable
     }
 
     static float Level(string id) => id switch {
+        "pineStag" or "pineRaven" or "pineSow"=>.43f,
+        "pineHooves" or "pineFlock" or "pineBoar"=>.62f,
+        "pineStake" or "pineTurn" or "pineFold" or "pineNeedle" or "pineCrank" or "pinePress"=>.452f,
+        "pineBough" or "pineChain" or "pineRattle" or "pineToll"=>.752f,
+        "pineImpact" or "pineSnort" or "pineRage" or "pineRush" or "pineFlint"=>.822f,
+        "pineScent" or "pineWrath" or "pinePlanks"=>.74f,
         "shotgun" => .77f, "rifle" => .835f, "roar" => .94f, "crash" or "hurt" => .78f,
         "saw" or "poweroff" or "flash" => .7f,
         "click" => .18f, "loot" or "sale" or "upgrade" => .36f,
@@ -146,6 +152,11 @@ public sealed partial class PineAudio : IDisposable
     };
 
     static float Radius(string id) => id switch {
+        "pineWrath" or "pineRage"=>118,
+        "pineToll" or "pineBough" or "pineImpact" or "pineRush" or "pinePlanks"=>79,
+        "pineStag" or "pineFlock" or "pineRaven" or "pineBoar" or "pineSnort" or "pineChain"=>59,
+        "pineSow" or "pineHooves" or "pineFlint" or "pineRattle" or "pineScent"=>41,
+        "pineStake" or "pineCrank" or "pinePress" or "pineFold" or "pineNeedle" or "pineTurn"=>19,
         "shotgun" or "rifle" => 125, "ricochet" => 172, "roar" or "bellow" => 98, "saw" => 84, "thunder" => 190,
         "rush" => 39, "grudge" => 77, "huff" => 31, "inhale" or "chitter" => 23,
         "gasp" or "surge" or "wings" or "charge" or "decoy" => 25,

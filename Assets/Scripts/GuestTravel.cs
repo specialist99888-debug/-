@@ -88,7 +88,7 @@ public sealed class GuestTravel
         bool sprint=Contract.CanSprint(input.run,p,scope,water);
         V axis=V.ClampMagnitude(new V(input.x,0,input.z),1);
         V velocity=Contract.OnFoot(p,axis,input.yaw,sprint,scope);
-        velocity=Contract.ThroughWater(position,velocity,water);
+        velocity=Contract.ThroughWater(position,velocity,water)*game.SapPace(id);
         if(game.courier==id)velocity*=.67f;
         velocity=game.PhaseForce(p,position,velocity);
         if(jump&&p.stamina>10&&(body.isGrounded||Mathf.Abs(fall+2)<.01f))fall=5.6f;

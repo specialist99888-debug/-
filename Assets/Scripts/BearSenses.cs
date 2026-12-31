@@ -71,7 +71,7 @@ public sealed partial class Contract
         lookCooldown=.094f;
         int choice=-1;
         float best=float.NegativeInfinity;
-        bool committed=rushing||windup>0||brace>0||feint>0||breach>0;
+        bool committed=LockedOn;
         for(int i=0;i<Limit;i++){
             var p=crew[i];
             if(p==null||p.Dead||committed&&i!=prey)continue;
@@ -80,7 +80,8 @@ public sealed partial class Contract
             // Hysteresis holds an ordinary pursuit, but an immediate
             // interception at paw range beats a distant running target.
             float priority=-d+Mathf.Clamp01((8.5f-d)/2.5f)*22f+Mathf.Min(p.tar*4,11)+ruckus[i]*.7f+(freight.Holds(i)?10:0);
-            if(i==prey&&spotted)priority+=decisionTime>0?16:4;
+            priority+=Challenger(i,p,d);
+            if(i==prey&&spotted)priority+=decisionTime>0?21:4;
             if(priority>best){best=priority;choice=i;}
         }
 
@@ -94,6 +95,7 @@ public sealed partial class Contract
             else velocity=V.zero;
             if(!hadSight||choice!=prey){
                 decisionTime=1.65f;
+                if(choice!=prey)SwitchPrey(prey,choice);
                 if(!committed){
                     ResetPath();
                     stalk=0;

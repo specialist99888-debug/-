@@ -29,6 +29,8 @@ public static class AudioTests
             ids.TryGetValue(id,out int n);
             ids[id]=n+1;
         }
+        foreach(Contract.ForestCue name in Enum.GetValues(typeof(Contract.ForestCue)))
+            Check(ids.ContainsKey("pine"+name),"new forest effect "+name);
         foreach (string id in ("day night rain engine blade rip generator dam stream radio "+
             "grass wood water metal mud cloth chop pick wrench tap sample swing arcWood arcPick "+
             "twig inhale chitter gasp charge surge wings decoy huff grudge rush "+

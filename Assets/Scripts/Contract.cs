@@ -121,7 +121,7 @@ public sealed partial class Contract
         ballot[i]=Vote.None;readyForNight&=~(1<<i);ruckus[i]=0;DropCase(i,false);
         if(crew[i]!=null)ClearPanel(crew[i],true);
         if(courier==i)courier=-1;
-        ForgetExplorer(i);
+        ForgetExplorer(i);WipeFocus(i);
         crew[i]=null;SyncBody(i);
         ClearControl(i);
         if(gathering&&!LoadedCampaign){
@@ -265,6 +265,7 @@ public sealed partial class Contract
             if(p.flashes==0){Tell(id,"Нет вспышек");return;}
             p.task=-1;p.flashes--;p.reload=0;PlayHands(p,Gesture.Flare);p.blind=3.1f;
             FlashHorrors(p);
+            if(woods.resin[id]>0){woods.resin[id]=0;woodsDirty=true;}
             bool cone=FlashOnTarget(p);
             bool hit=cone&&Expose();
             Tell(id,hit?"Панцирь треснул":cone?"Хозяин привык к свету":"Вспышка","flash");return;
@@ -284,7 +285,7 @@ public sealed partial class Contract
         if(!before&&night&&time<Length){
             BeginHunt();
         } else if(state==Result.Live&&time>=Length){
-            time=0;NightReset();
+            time=0;QuietDawn();NightReset();
             if(day==3){
                 Claim();state=Result.Evacuation;open[2]=true;Array.Clear(ballot,0,Limit);
                 News("Мира   /   3 мин 30 с на погрузку! Берите ящики под навесом.","horn");
@@ -323,7 +324,7 @@ public sealed partial class Contract
             if(p.stamina<2)p.cold=1.6f;else p.cold-=dt;
             if(body.isGrounded&&p.fall<0)p.fall=-2;else p.fall-=19*dt;
             var vel=hauling?loadDrive:OnFoot(p,axis,p.yaw,running,p.scoped);
-            vel=ThroughWater(p.p,vel,water);
+            vel=ThroughWater(p.p,vel,water)*SapPace(i);
             vel=Struggle(i,vel);
             if(courier==i)vel*=.67f;
             vel=PhaseForce(p,p.p,vel);

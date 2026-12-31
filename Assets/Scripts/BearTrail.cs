@@ -16,7 +16,7 @@ public sealed partial class Contract
     public bool Warning=>warning>0&&state==Result.Live&&!night;
     public bool TrailHunt=>dayVisit>0&&!night&&state==Result.Live;
     public bool ChargingUp=>brace>0&&threat!=Threat.None;
-    public float WoundLimit=>200+70*(peak-1);
+    public float WoundLimit=>(200+70*(peak-1))*(1-.38f*Fury);
     public bool WeakSpot=>hunting&&stun>0&&wound<WoundLimit-.001f;
     public bool CanBlind=>hunting&&stun<=0&&(ward<=0||threat==Threat.Howl&&brace>0);
     readonly float[] ruckus=new float[Limit];
@@ -93,13 +93,15 @@ public sealed partial class Contract
             if(risk>pressure){pressure=risk;selected=i;}
         }
         scent=Mathf.Min(100,scent+dt*pressure*(1+Mathf.Min(cycle-1,6)*.14f));
-        if(time<(day==1?66:48)||scent<100&&(visits!=0||time<232-day*9))return;
+        if(woods.remembered>=0&&woods.grudge>0&&crew[woods.remembered]!=null&&!crew[woods.remembered].Dead)
+                selected=woods.remembered;
+        else if(time<(day==1?66:48)||scent<100&&(visits!=0||time<232-day*9))return;
         prey=selected;warning=TrailWarning;
         News("Хруст веток   /   "+TraceCause+"   /   Он идёт","growl");
     }
 
     void ClearSpecial(){
-        threat=Threat.None;brace=impactTime=feint=0;
+        threat=Threat.None;brace=impactTime=feint=0;CancelInstinct();
     }
     void NightReset(){
         lampTrip=0;visits=0;nextVisit=scent=warning=dayVisit=waveRadius=0;
@@ -160,8 +162,8 @@ public sealed partial class Contract
                 if(threat==Threat.Stamp){
                     waveOrigin=District.Ground(bear+face*2.72f);
                     if(AcrossClosedGate(waveOrigin,bear)||!ClearReach(bear+V.up*.91f,waveOrigin+V.up*.91f))waveOrigin=bear;
-                    waveRadius=.02f;waveTouched=0;Tell(-1,"","crash");
-                }else{Tell(-1,"","roar");Howl();}
+                    waveRadius=.02f;waveTouched=0;AtWood(ForestCue.Impact,waveOrigin);
+                }else{AtWood(ForestCue.Rage,bear+V.up*3);Howl();}
                 rest=2.3f;
             }
             return true;
@@ -172,13 +174,15 @@ public sealed partial class Contract
         return true;
     }
     bool PickThreat(Crew p,float distance,float beam){
-        if(specialDelay>0||rest>0||assault>=0||distance>21||distance<2.6f||!CanStrike(p))return false;
+        if(specialDelay>0||rest>0||assault>=0||distance>32||!CanStrike(p))return false;
+        if(StartInstinct(p,distance,beam))return true;
+        if(distance>21||distance<2.6f)return false;
         bool howl=!lastWasHowl&&(distance>13||beam>0||ward>2.9f||specials==0&&day==2);
         if(!howl&&distance>13)return false;
         lastWasHowl=howl;specials++;face=FlatDir(p.p-bear);
         threat=howl?Threat.Howl:Threat.Stamp;
         brace=AttackDuration;
-        specialDelay=(night?13.9f:16.5f)+specials%3*1.04f;
+        specialDelay=Cooldown;
         nextCharge=brace+3.45f;
         stalk=0;ResetPath();
         Tell(-1,"",howl?"growl":"stride");
@@ -205,8 +209,8 @@ public sealed partial class Contract
         return false;
     }
     void StartRush(V dir,float distance){
-        rushing=true;crouch=.93f;runLeft=(distance+4)/16.4f;
-        nextCharge=14;ResetPath();face=dir;Tell(-1,"","roar");
+        rushing=true;crouch=.93f;runLeft=(distance+4)/RushPace;
+        nextCharge=10.63f-3*Fury;ResetPath();face=dir;AtWood(ForestCue.Rush,bear+V.up*2);
     }
     void WriteThreat(BinaryWriter w){
         w.Write(lampTrip);w.Write(warning);w.Write(dayVisit);w.Write((byte)threat);w.Write(brace);w.Write(impactTime);

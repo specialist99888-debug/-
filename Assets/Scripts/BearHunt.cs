@@ -4,7 +4,7 @@ using V=UnityEngine.Vector3;
 public sealed partial class Contract
 {
     public const float AssistedExposure=3.7f,BaseExposure=2.95f;
-    public float ExposureTime=>stations[4]==2?AssistedExposure:BaseExposure;
+    public float ExposureTime=>(stations[4]==2?AssistedExposure:BaseExposure)*(1-.24f*Fury);
     public float ward,wound,withdraw,stalk;
     public float bearPace,departure,bearFall;
     public bool rushing;
@@ -26,7 +26,7 @@ public sealed partial class Contract
             int chosen=-1;float value=float.MinValue;
             for(int i=0;i<Limit;i++){
                 var p=crew[i];if(p==null||p.Dead)continue;
-                float risk=p.tar*22+Mathf.Min(Flat(p.p),120)*.1f+ruckus[i]+(freight.Holds(i)?18:0);
+                float risk=p.tar*22+Mathf.Min(Flat(p.p),120)*.1f+ruckus[i]+(freight.Holds(i)||HeldBale(i)!=null?18:0)+(woods.remembered==i?14:0);
                 if(risk>value){chosen=i;value=risk;}
             }
             if(chosen<0)return;
@@ -43,14 +43,15 @@ public sealed partial class Contract
         CancelCharge();PickUpTrail();onWatch=true;snarl=nextSnarl=0;
         escapeStep=V.zero;
         lampTrip=stun=scorch=ward=wound=withdraw=departure=bearPace=bearFall=waveRadius=trailLost=0;
-        specialDelay=scout?7.4f:10.1f;specials=escapes=0;lastWasHowl=false;decisionTime=3;
+        woods.focus=0;woods.previous=-1;System.Array.Clear(woods.attention,0,Limit);
+        specialDelay=(scout?7.4f:9.72f)-Fury*3;specials=escapes=0;lastWasHowl=false;decisionTime=3;
         rest=3;stalk=scout?2.45f:4.4f;nextFlank=24;nextCharge=5.1f;ResetPath();
         News(scout?"Хозяин на следу   /   Ослепите его или спрячьтесь":"Хозяин вышел на охоту   /   Смола ×2","roar");
     }
     bool Expose(){
         if(!CanBlind)return false;
         CancelCharge();snarl=0;escapeStep=V.zero;
-        stun=ExposureTime;ward=12.8f;wound=0;windup=0;scorch=0;rest=.8f;
+        stun=ExposureTime;ward=WardPeriod;wound=0;windup=0;scorch=0;rest=.8f;
         return true;
     }
     // The departure route normally uses an open gate. If all four are shut
@@ -110,13 +111,14 @@ public sealed partial class Contract
     }
     void Maul(int id){
         var victim=crew[id];
-        Hurt(victim,36+(day-1)*5);victim.panic=.72f;
+        Hurt(victim,36+(day-1)*5+WrathLevel*3);
+        woods.previous=id;woods.merciful=4;woods.focus=12;decisionTime=0;victim.panic=.72f;
         Tell(id,victim.Dead?"Нужна помощь":"Удар Хозяина",SnapAt(Flat(victim.p-bear))?"maul":"hurt");
     }
     void Rush(float dt){
         if(crouch>0){crouch=Mathf.Max(0,crouch-dt);return;}
         runLeft-=dt;
-        V next=District.Ground(bear+face*(16.4f*dt));
+        V next=District.Ground(bear+face*(RushPace*dt));
         if(!ClearRun(bear,next,.025f)||AcrossClosedGate(bear,next)){
             runLeft=0;Tell(-1,"","crash");
             // A dodged rush into solid cover can also crack the armour.
@@ -170,7 +172,7 @@ public sealed partial class Contract
         bearPace=0;
         snarl=Mathf.Max(0,snarl-dt);nextSnarl-=dt;
         if(bearFall>0)bearFall=Mathf.Max(0,bearFall-dt);
-        DayTrail(dt,nearest);
+        ChaseClock(dt);DayTrail(dt,nearest);
         AdvanceWave(dt);
         if(!hunting){LeaveForest(nearest,dt);return;}
         LeaveTracks(dt);
@@ -205,6 +207,7 @@ public sealed partial class Contract
         scorch=!CanBlind?0:Mathf.Clamp(scorch+(beam>0?beam:-1.6f)*dt,0,4);
         if(scorch>=4&&Expose()){Tell(-1,"Свет прожёг панцирь","flash");return;}
 
+        if(InstinctStep(dt))return;
         if(lureTime>0&&Flat(decoy-bear)<85){
             huntingMode=HuntingMode.Listening;
             if(Flat(decoy-bear)>4)WalkTo(decoy,8,dt);
@@ -235,7 +238,7 @@ public sealed partial class Contract
         if(spotted&&distance<5.55f&&rest<=0&&breach<=0&&CanStrike(victim)){
             Turn(diff,dt);
             if(distance>.72f&&V.Dot(diff.normalized,face)<.79f)return;
-            windup=1.27f;Tell(-1,"","roar");return;
+            windup=1.27f;AtWood(ForestCue.Snort,bear+V.up*2.7f);return;
         }
         if(rest>2.6f){Turn(lastSeen-bear,dt);return;}
         V destination=enteringCamp?V.zero:lastSeen;
@@ -247,7 +250,7 @@ public sealed partial class Contract
         if(!spotted){SearchTrail(dt);return;}
         if(WatchDoor(dt))return;
         if(nextFlank<=0&&rest<=0&&!hindered&&distance>7.5f&&distance<29){
-            shoulder=-shoulder;stalk=6.9f;nextFlank=27;nextCharge=8;
+            shoulder=-shoulder;stalk=6.9f;nextFlank=24;nextCharge=6-Fury*1.52f;
         }
         if(stalk>0&&distance>12&&!hindered){
             huntingMode=HuntingMode.Circling;
@@ -276,6 +279,7 @@ public sealed partial class Contract
         if(distance<=4.65f&&CanStrike(victim)){Turn(diff,dt);return;}
         float rate=distance>37?11.2f:distance>16?7.4f+day*.43f:5.7f+day*.55f;
         if(distance<13&&victim.Near(V.zero,10)&&powered)rate*=.69f;
+        rate*=1+.17f*Fury;
         if(hindered)rate*=.43f;
         else if(ward>0&&distance>8&&escapes>0)rate*=1.08f;
         WalkTo(Lead(distance),rate,dt);

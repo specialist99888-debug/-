@@ -7,7 +7,7 @@ public sealed partial class Shift
         if(me.Dead)return;
         float progress=0;
         string label=null;Color ink=Coral;
-        bool handsFull=game.freight.Holds(local)||game.courier==local;
+        bool handsFull=game.Carrying(local);
         bool ready=me.flashes>0&&me.blind<=0&&game.courier!=local;
         if(game.Warning){
             label=game.prey==local?"ВАШ СЛЕД   /   Погасите фонарь и укройтесь":"СЛЕД   /   "+(game.crew[game.prey]?.name??"Бригада");
@@ -17,6 +17,13 @@ public sealed partial class Shift
             if(game.waveRadius>0&&range<=Contract.WaveEnd&&range>game.waveRadius&&game.WaveReaches(me,game.waveOrigin)){
                 label=handsFull?"G   Бросьте груз и прыгайте":"ПРОБЕЛ   /   Перепрыгните волну";
                 progress=game.waveRadius/Mathf.Max(.1f,range);
+            }else if(game.woods.tell>0&&game.InSwipe(me)){
+                bool swipe=game.woods.move==Contract.Instinct.Sweep;
+                label=swipe?"ВЗМАХ   /   Отступите":"КОРНИ   /   В сторону или прыжок";
+                progress=1-game.woods.tell/game.TellLength;
+            }else if(game.woods.resin[local]>0){
+                label=ready?"СМОЛА   /   X   Сбросить вспышкой":"СМОЛА   /   Движение замедлено";
+                progress=game.woods.resin[local]/3.22f;
             }else if(!game.HeartInView(me)){
                 return;
             }else if(game.ChargingUp&&me.Near(game.bear,25)){
@@ -36,7 +43,7 @@ public sealed partial class Shift
                 progress=Mathf.Min(game.stun/game.ExposureTime,1-game.wound/game.WoundLimit);
             }else if(game.ward>0&&me.Near(game.bear,25)){
                 ink=Dim;label="ПАНЦИРЬ   /   Ещё "+Mathf.CeilToInt(game.ward)+" с";
-                progress=game.ward/12.8f;
+                progress=game.ward/game.WardPeriod;
             }else if(game.scorch>.04f){
                 ink=Gold;label="ДЕРЖИТЕ ЛУЧ НА ГРУДИ";progress=game.scorch*.25f;
             }else if(game.withdraw<=0&&me.Near(game.bear,24)&&ready&&game.CanBlind&&game.FlashOnTarget(me)){

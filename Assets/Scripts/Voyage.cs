@@ -241,6 +241,7 @@ public sealed partial class Contract
         ClearRest();
         if(!PersistentParty)ClearAbsentees();
         Array.Clear(lost,0,lost.Length);lockers=null;
+        woods=new Grove();woodsDirty=true;
         cycle++;day=1;state=Result.Live;time=0;peak=0;
         Array.Clear(stations,0,stations.Length);Array.Clear(ballot,0,Limit);
         scavenged=0;looted=0;perks=wheels=0;keyring=0;ResetSeals();
