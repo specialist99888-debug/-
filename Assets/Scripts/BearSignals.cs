@@ -41,6 +41,9 @@ public sealed partial class Shift
             }else if(game.WeakSpot){
                 ink=Gold;label="СЕРДЦЕ ОТКРЫТО   /   "+Mathf.CeilToInt(game.bossHP)+" ОЗ";
                 progress=Mathf.Min(game.stun/game.ExposureTime,1-game.wound/game.WoundLimit);
+            }else if(game.woods.brake>0){
+                ink=Gold;label=ready?"ТРОС   /   X   Вспышка в грудь":"ТРОС   /   Светите в грудь";
+                progress=game.woods.brake/5.7f;
             }else if(game.ward>0&&me.Near(game.bear,25)){
                 ink=Dim;label="ПАНЦИРЬ   /   Ещё "+Mathf.CeilToInt(game.ward)+" с";
                 progress=game.ward/game.WardPeriod;

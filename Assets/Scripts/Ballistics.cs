@@ -100,7 +100,7 @@ public sealed partial class Contract
         V side=V.Cross(V.up,aim).normalized,high=V.Cross(aim,side);
         float phase=(pattern++%127)*2.399963f;
         var volley=new Volley{shooter=id,weapon=p.tool,trigger=p.acceptedEvent,eye=eye,impacts=new Hit[shell?9:1]};
-        float bossLoss=0;
+        float bossLoss=0;int strikes=0;
         bool plate=false,hitAny=false;
         Array.Clear(trauma,0,trauma.Length);
         Array.Clear(wildDamage,0,wildDamage.Length);
@@ -125,9 +125,11 @@ public sealed partial class Contract
             }
             int wild=WildContact(eye,dir,ref depth,ref hit,out bool vulnerable);
             if(wild>=0)focus=-1;
+            int striker=Striker(eye,dir,ref depth,ref hit);
+            if(striker>=0)focus=wild=-1;
             if(hunting&&V.Distance(Heart,eye)<=(shell?31:155)&&Sphere(eye,dir,Heart,2.84f,depth,out float impact)
                 &&Visible(eye,Heart)){
-                focus=wild=-1;
+                focus=wild=striker=-1;
                 float offset=V.Cross(Heart-eye,dir).magnitude;
                 bool fragile=WeakSpot&&offset<=1.82f;
                 if(fragile){
@@ -138,6 +140,7 @@ public sealed partial class Contract
                 V point=eye+dir*impact;
                 hit=new Hit(fragile?Contact.Blood:Contact.Armour,point,(point-Heart).normalized);
             }
+            if(striker>=0){strikes|=1<<striker;hitAny=true;}
             if(wild>=0){
                 hitAny=true;
                 wildDamage[wild]+=shell?Mathf.Lerp(89,14,Mathf.InverseLerp(6,31,depth))/9:vulnerable?154:82;
@@ -152,6 +155,7 @@ public sealed partial class Contract
         Scatter(eye,shell?41:59);
         for(int k=0;k<wildDamage.Length;k++)if(wildDamage[k]>0)HarmAnimal(id,k,wildDamage[k]);
         for(int k=0;k<Limit;k++)if(trauma[k]>0)Wound(p,id,horrors[k],trauma[k]);
+        if(strikes>0)for(int k=0;k<woods.devices.Length;k++)if((strikes&(1<<k))!=0)TriggerDevice(woods.devices[k],id,true);
         if(bossLoss>0)BreakHeart(id,bossLoss);
         else if(plate)Tell(id,WeakSpot?"Броня":"Рикошет","");
         return hitAny||bossLoss>0||plate;

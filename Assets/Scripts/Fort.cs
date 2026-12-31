@@ -78,7 +78,7 @@ public sealed partial class Contract
         if(op>=Op.SnareN&&op<=Op.SnareW){
             int side=op-Op.SnareN;
             if(traps[side]||!Pay(1,1))return;
-            traps[side]=true;Tell(-1,Sides[side]+"   /   Растяжка взведена","trap");return;
+            traps[side]=true;AtWood(ForestCue.Stake,Gate(side));Tell(-1,Sides[side]+"   /   Растяжка взведена","");return;
         }
         switch(op){
             case Op.Stock: if(!Pay(0,0,85))return;boards+=3;steel++;break;
@@ -140,13 +140,14 @@ public sealed partial class Contract
     // and the attack cooldown. A charge or decoy can run into it too.
     bool TripSnare()
     {
+        if(TripField())return true;
         for(int i=0;i<4;i++){
             if(!traps[i])continue;
             V gate=Gate(i),offset=bear-gate;
             if(Flat(offset)>=6.9f||V.Dot(gate,offset)<0)continue;
             if(Mathf.Abs(V.Dot(V.Cross(V.up,gate.normalized),offset))>4.5f)continue;
             traps[i]=false;ward=0;Expose();raidDelay=4;
-            News(Sides[i]+"   /   Сработала растяжка","trap");return true;
+            AtWood(ForestCue.Chain,Gate(i));News(Sides[i]+"   /   Сработала растяжка","");return true;
         }
         return false;
     }

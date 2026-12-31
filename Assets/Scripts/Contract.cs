@@ -13,7 +13,8 @@ public sealed partial class Contract
         GateLever, Repair, Battery, Shells, FlarePack, Rig, Radio, Bandage, Sell, ReturnCell, DropCase, BreakSeal, CallCrew, Claim, Insure, Evacuate, Renew,
         Padding, FlareGun, Flares, Baton, Coils, PowerBank, MinerLight, Receiver, Transponder, Trapper, Plate, Bit, Sterile, Converter, SignalKit, Warranty,
         UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp, Launch, Region0, Region1, Region2, Region3, Region4, AltUse, Brake,
-        TakeFM, PowerFM, VolumeFM, SeekFM, UpFM, DownFM, OfferFM, PlaceFM, ThrowFM }
+        TakeFM, PowerFM, VolumeFM, SeekFM, UpFM, DownFM, OfferFM, PlaceFM, ThrowFM,
+        FetchBrake, FetchBeacon, FetchDrum, MakeBrake, MakeBeacon, MakeDrum, ReturnTrap, SetTrap, TakeTrap, WakeTrap }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
     public static readonly string[] Items={"","","","","","","","","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
@@ -158,6 +159,7 @@ public sealed partial class Contract
         if(p.panel!=PanelKind.None){PanelAction(id,p,op);return;}
         if(Knocked(id)&&op!=ActionId.Flash||Dimmed(id)&&op==ActionId.Lamp)return;
         if(Riding(id)&&op!=ActionId.Lamp&&op!=ActionId.CallCrew)return;
+        if(op>=ActionId.FetchBrake){RangerAction(id,p,op);return;}
         if((Tunes(id)||op>=ActionId.TakeFM)&&SetControl(id,p,op))return;
         if((op==ActionId.Use||op==ActionId.AltUse)&&HeldBale(id)!=null&&FixtureAt(p)==Fixture.Lift){
             UsePit(id,p,Fixture.Lift,op);return;
@@ -346,6 +348,7 @@ public sealed partial class Contract
         }
         if(nearest<0){state=Result.Wiped;Tell(-1,"","loss");return;}
         StepWildlife(dt);
+        StepRanger(dt,nearest);
         StepHorrors(dt);
         StepHunt(nearest,dt);
         FreightTick(dt);MoveBales(dt);

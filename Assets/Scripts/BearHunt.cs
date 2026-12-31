@@ -184,7 +184,7 @@ public sealed partial class Contract
             if(stun==0)Recoil();
             return;
         }
-        if(TripSnare())return;
+        if(woods.brake<=0&&TripSnare())return;
         rest-=dt;stalk-=dt;nextFlank-=dt;nextCharge-=dt;
         if(snarl>SnapDuration-.34f)return;
         if(withdraw>0){
@@ -207,6 +207,11 @@ public sealed partial class Contract
         scorch=!CanBlind?0:Mathf.Clamp(scorch+(beam>0?beam:-1.6f)*dt,0,4);
         if(scorch>=4&&Expose()){Tell(-1,"Свет прожёг панцирь","flash");return;}
 
+        if(woods.brake>0){
+            huntingMode=HuntingMode.Listening;
+            if(spotted)Turn(diff,dt);
+            return;
+        }
         if(InstinctStep(dt))return;
         if(lureTime>0&&Flat(decoy-bear)<85){
             huntingMode=HuntingMode.Listening;
