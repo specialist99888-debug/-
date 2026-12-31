@@ -215,7 +215,7 @@ public sealed partial class Shift
                 EdgePrompt(gate,Gold,191);
             }
             bool instruments=drawField!=null&&!depart&&game.fieldOps&&
-                ((post==3||game.OnRescueBand(me))&&RelayHud()||post==4&&CultureHud());
+                ((post==3||game.OnRescueBand(me))&&RelayHud()||post==4&&CultureHud()||post==5&&ChannelHud());
             if(!instruments&&(me.tool==Contract.Finder||me.phase>0))DetectorHud();
         }
         if(carrying&&!game.InReceiving&&quiet){

@@ -29,8 +29,8 @@ public sealed partial class Contract
         if(!Dragged(id)||crew[id]==null)return velocity;
         V pos=crew[id].p;
         int basin=District.Pool(pos,.14f);
-        if(basin<0||!ExposedToWater(crew[id]))return velocity;
-        V deeper=FlatDir(District.Lakes[basin].origin-pos);
+        if((basin<0&&SpillDepth(pos)<=.16f)||!ExposedToWater(crew[id]))return velocity;
+        V deeper=basin<0?V.forward:FlatDir(District.Lakes[basin].origin-pos);
         var hook=hooks[id];
         if(hook!=null)deeper=FlatDir(FlatDir(hook.pos-pos)+.32f*deeper);
         return velocity*.44f+deeper*3.85f;

@@ -63,7 +63,7 @@ public sealed partial class Contract
             horrors[i]=new Horror{left=10+i*2.7f};
         }
     }
-    static bool Bog(V p)=>District.Wet(p)||District.Marsh(p);
+    bool Bog(V p)=>District.Wet(p)||District.Marsh(p)||SpillDepth(p)>.16f;
     bool Refuge(V p)=>Flat(p)<(powered?15f:8f);
     static V FlatDir(V v) { v.y=0; return v.normalized; }
     static float Heading(V dir)=>Mathf.Atan2(dir.x,dir.z)*Mathf.Rad2Deg;

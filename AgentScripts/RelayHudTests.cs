@@ -58,6 +58,19 @@ public static class RelayHudTests
             c.time=(j+.47f)/2.2f;
             t.Check(c.LitBeat(c.CallCode,j)==(j<5&&Contract.LongBeat(c.CallCode,j)),"long and short");
         }
+        c.stations[4]=2;c.stations[5]=2;
+        t.Move(0,Contract.Still-Vector3.forward*1.72f,0,12);
+        c.culture.running=true;Verify("КРИОСТАТ");
+        c.culture.running=false;c.culture.trip=2.4f;Verify("АВАРИЙНЫЙ СБРОС");
+        c.culture.trip=0;c.culture.stage=3;Verify("ПРОБА ГОТОВА");
+        t.Move(0,Contract.Selector-Vector3.forward*1.62f,0,12);
+        Verify("КАНАЛ 03");
+        c.sluice.drain=c.sluice.committed=true;c.sluice.start=4;Verify("ОТКАЧКА");
+        c.sluice.start=0;c.sluice.left=9;Verify("ДО ПОДЪЁМА ВОДЫ");
+        t.Move(0,c.LockBase-Vector3.forward*1.93f,0,23);
+        Verify("ЗАСОВЫ");
+        c.sluice.looted=true;c.sluice.left=4;Verify("СКОРО СБРОС");
+        c.sluice.left=0;c.sluice.flood=3;Verify("СБРОС ВОДЫ");
         t.Begin(1);
         return "PASS "+t.checks+" checks, "+layouts+" layouts. Silent comparison of light, HUD and pip commands.";
     }

@@ -312,7 +312,7 @@ public sealed partial class Contract
             if(p.cool<=0)p.cycling=p.device=false;
             StepReload(p,dt);
             var body=bodies[i];
-            float water=District.Depth(p.p);
+            float water=WalkWater(p.p);
             var bale=HeldBale(i);
             bool hauling=bale!=null||freight.Holds(i);
             bool running=!hauling&&CanSprint(p.sprint,p,p.scoped,water);

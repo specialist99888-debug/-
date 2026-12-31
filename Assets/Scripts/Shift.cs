@@ -219,6 +219,8 @@ public sealed partial class Shift : MonoBehaviour
         if(!string.IsNullOrEmpty(text)){toast=text;notice=1.6f;dangerToast=clip=="hurt"||clip=="maul"||clip=="poweroff";}
         if(clip=="saw")sound.At("saw",Contract.Machine(0));
         else if(clip=="boatWind"||clip=="boatLand"||clip=="boatWake")sound.At(clip=="boatWind"?"lock":clip=="boatLand"?"crash":"splash",Contract.Wharf+Contract.BoatTag);
+        else if(clip=="damPump"||clip=="damBell")sound.At(clip=="damPump"?"lock":"bell",Contract.Selector);
+        else if(clip=="damFlood"||clip=="damHook")sound.At(clip=="damFlood"?"poweroff":"splash",Contract.ChannelEnd);
         else if(clip=="pitCut"){sound.At(PineAudio.ToolCue(6),Contract.VeinPoint);}
         else if(clip=="pitSnap"||clip=="pitDark")sound.At(clip=="pitSnap"?"knock":"poweroff",Contract.PitOrigin+Contract.CoreDock);
         else if(clip=="millSnap"||clip=="millBrake"||clip=="millDrop"||clip=="millKnock")
@@ -693,7 +695,7 @@ public sealed partial class Shift : MonoBehaviour
         sound.PausedFM=!client&&(mode==ScreenMode.Pause||mode==ScreenMode.Guide);
         sound.Talking=false;
         if(voice!=null)for(int i=0;i<N;i++)if(voice.Speaking(i)){sound.Talking=true;break;}
-        sound.Weather(dt,rain*(1-.79f*shelter),!title&&District.Depth(me.p)>.09f?me.speed:0);
+        sound.Weather(dt,rain*(1-.79f*shelter),!title&&game.WalkWater(me.p)>.09f?me.speed:0);
         sound.Tick(dt,night,title?0:me.speed,title||!game.hunting?100:Contract.Flat(me.p-game.bear),title?12:Contract.Flat(me.p-Contract.Engine),title||game.powered);
     }
 }

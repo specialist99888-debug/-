@@ -101,7 +101,7 @@ public sealed partial class Shift {
         }catch(Exception e){Debug.LogException(e);Application.Quit(11);}
     }
     void WorldGeometry(){
-        UpdateDetail(false,0);Outposts.SyncCage(game);
+        UpdateDetail(false,0);Outposts.SyncCage(game);Outposts.SyncField(game);
         Active(ship,game.Airborne||game.Landed);
         ship.localPosition=V.up*game.Altitude;
         Active(holdDoor,game.Airborne);Active(shipRamp,!game.Airborne);

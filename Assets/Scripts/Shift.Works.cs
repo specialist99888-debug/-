@@ -16,6 +16,8 @@ public sealed partial class Shift
             var m=game.mill;
             return m.Exhausted?"Брус на поддонах":m.power?"Шум привлекает Щелкуна":m.cooldown>1?"Срабатывание защиты":"Ручной ход или мотор";
         }
+        if(post==5&&game.fieldOps&&game.stations[5]==2&&!game.sluice.looted)
+            return game.sluice.Bridge?"Ячейка за мостом":game.sluice.Dry?"К сейфу по дну канала":"Шлюз у правой подстанции";
         if(post==4&&game.fieldOps&&game.stations[4]==2&&!game.culture.claimed)
             return game.culture.Ready?"Выберите награду":game.culture.running?"Давление   "+Mathf.RoundToInt(game.culture.gauge):"Пульт под кардиограммой";
         if(post==3&&game.fieldOps&&game.stations[3]==2&&!game.band.claimed)
@@ -39,6 +41,8 @@ public sealed partial class Shift
             if(game.culture.cells>0)return "Разряды периметра   ×"+game.culture.cells;
             if(!game.culture.claimed)return "Капсула   "+game.CulturePay+" кр.   /   Питание";
         }
+        if(post==5&&game.fieldOps&&game.stations[5]==2&&!game.sluice.looted)
+            return game.sluice.committed?game.sluice.drain?"Сейф    "+game.VaultPay+" кр.":"Груз    "+game.BridgePay+" кр.":"Выберите мост или откачку";
         return previous;
     }
     bool DockHint(Fx at,ref string hint,ref string extra){
@@ -128,7 +132,7 @@ public sealed partial class Shift
             }
             return true;
         }
-        if(RelayHint(at,ref hint,ref extra)||CultureHint(at,ref hint,ref extra))return true;
+        if(RelayHint(at,ref hint,ref extra)||CultureHint(at,ref hint,ref extra)||ChannelHint(at,ref hint,ref extra))return true;
         if(DockHint(at,ref hint,ref extra)||MineHint(at,ref hint,ref extra))return true;
         var m=game.mill;
         if(at==Fx.MillBrake){

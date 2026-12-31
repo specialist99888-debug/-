@@ -134,7 +134,7 @@ public sealed partial class Contract
         if(trailer==OperationsMagic){ReadOperations(r);trailer=r.ReadInt32();}
         if(trailer==HuntMagic){ReadHuntMemory(r);trailer=r.ReadInt32();}
         if(trailer!=JournalMagic||r.BaseStream.Position!=bytes.Length||wayOut>=4||flankingGate>=4||seenId>=Limit)throw new InvalidDataException();
-        map.SyncHarvest(hits);map.PhysicsNear(crew,BearVisible?bear:(V?)null);Outposts.SyncCage(this);
+        map.SyncHarvest(hits);map.PhysicsNear(crew,BearVisible?bear:(V?)null);Outposts.SyncCage(this);Outposts.SyncField(this);
         for(int i=0;i<Limit;i++)SyncBody(i);
         Physics.SyncTransforms();
     }

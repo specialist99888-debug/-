@@ -83,7 +83,7 @@ public sealed class GuestTravel
             body.Move((drive*3.3f+V.up*fall)*dt);
             return;
         }
-        float water=District.Depth(position);
+        float water=game.WalkWater(position);
         bool scope=input.aim&&p.tool==3&&p.reload<=0&&p.actionTime<=0&&p.task<0&&game.courier!=id;
         bool sprint=Contract.CanSprint(input.run,p,scope,water);
         V axis=V.ClampMagnitude(new V(input.x,0,input.z),1);

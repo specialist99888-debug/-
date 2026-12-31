@@ -56,6 +56,7 @@ public static partial class Outposts
         public PierRig pier;
         public RelayRig receiver;
         public CultureRig still;
+        public ChannelRig canal;
         public Site(Transform parent){root=parent;}
         public void Block(V p,V size){
             var box=root.gameObject.AddComponent<BoxCollider>();box.center=p;box.size=size;
@@ -84,6 +85,7 @@ public static partial class Outposts
         else for(int i=0;i<2;i++)Console(s,g,panels[id,i],i);
         if(id==3)BuildRelay(s);
         if(id==4)BuildCulture(s);
+        if(id==5)BuildChannel(s);
         g.Make(site,"Корпус");
         s.powered=lit.Make(site,"Линия под напряжением");
         UpdateStation(id,0);

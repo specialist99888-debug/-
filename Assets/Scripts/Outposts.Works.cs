@@ -65,17 +65,20 @@ public static partial class Outposts
     static void Lit(Transform tr,bool on){
         if(tr&&tr.gameObject.activeSelf!=on)tr.gameObject.SetActive(on);
     }
+    public static void SyncField(Contract game){
+        Lit(sites[3]?.receiver?.root,game.fieldOps);
+        Lit(sites[4]?.still?.root,game.fieldOps);
+        Lit(sites[5]?.canal?.root,game.fieldOps);
+        if(game.fieldOps)SyncChannel(game);
+    }
     public static void AnimateWorks(Contract game,V viewpoint,float dt){
         if(game==null)return;
-        SyncCage(game);
+        SyncCage(game);SyncField(game);
         for(int id=0;id<sites.Length;id++){
             var s=sites[id];
             if(s==null||!s.root||s.cabinet==null||!s.root.gameObject.activeInHierarchy||
                 (District.Sites[id]-viewpoint).sqrMagnitude>95*95)continue;
-            if(id>=3){
-                Lit(id==3?s.receiver.root:s.still.root,game.fieldOps);
-                if(!game.fieldOps)continue;
-            }
+            if(id>=3&&!game.fieldOps)continue;
             var desk=s.cabinet;
             float catchup=dt<=0?1:dt*3.25f;
             desk.open=Mathf.MoveTowards(desk.open,game.DrawerOpen(id)?1:0,catchup);
@@ -86,6 +89,7 @@ public static partial class Outposts
             if(id==2)PitPose(s,game,dt);
             if(id==3)RelayPose(s,game,dt);
             if(id==4)CulturePose(s,game,dt);
+            if(id==5)ChannelPose(s,game,dt);
         }
     }
 }

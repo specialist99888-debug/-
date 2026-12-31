@@ -54,7 +54,7 @@ public sealed partial class Shift
         }
         string key=record?.pass??(method=="join"&&cachedCode==code&&pass!=null?pass:Guid.NewGuid().ToString("N"));
         InitContract();
-        game.fieldOps=false;
+        game.fieldOps=false;Outposts.SyncField(game);
         alias=ResinNet.CleanName(alias);
         pass=key;
         flightId=record?.id;
@@ -99,7 +99,7 @@ public sealed partial class Shift
         }catch(Exception){game=null;OpenDirectory(true,"Запись не открылась. Остальные рейсы доступны.");}
     }
     void WorldRestored(){
-        UpdateDetail(true,0);Outposts.SyncCage(game);Physics.SyncTransforms();
+        UpdateDetail(true,0);Outposts.SyncCage(game);Outposts.SyncField(game);Physics.SyncTransforms();
     }
     void Reconnect(){
         string code=returnAddress;
