@@ -16,6 +16,8 @@ public sealed partial class Shift
             var m=game.mill;
             return m.Exhausted?"Брус на поддонах":m.power?"Шум привлекает Щелкуна":m.cooldown>1?"Срабатывание защиты":"Ручной ход или мотор";
         }
+        if(post==4&&game.fieldOps&&game.stations[4]==2&&!game.culture.claimed)
+            return game.culture.Ready?"Выберите награду":game.culture.running?"Давление   "+Mathf.RoundToInt(game.culture.gauge):"Пульт под кардиограммой";
         if(post==3&&game.fieldOps&&game.stations[3]==2&&!game.band.claimed)
             return game.band.Live?"Позывной «"+game.CallSign+"»   "+Clock(game.band.left):
                 game.DrawerOpen(3)?"Передатчик наверху":"Лента в будке связи";
@@ -33,6 +35,10 @@ public sealed partial class Shift
         if(post==2)return game.pit.core?"Ищите зелёные стрелки":game.stations[2]==0?"[6]   Замкните три контакта":game.stations[2]==1?"У вагонетки направо":"За сердечник отключат свет";
         if(post==3&&game.fieldOps&&game.stations[3]==2&&!game.band.claimed)
             return game.band.Live?"[9]   Поиск маяка   /   "+game.RelayPay+" кр.":game.DrawerOpen(3)?"Радиокейс   "+game.RelayPay+" кр.":previous;
+        if(post==4&&game.fieldOps&&game.stations[4]==2){
+            if(game.culture.cells>0)return "Разряды периметра   ×"+game.culture.cells;
+            if(!game.culture.claimed)return "Капсула   "+game.CulturePay+" кр.   /   Питание";
+        }
         return previous;
     }
     bool DockHint(Fx at,ref string hint,ref string extra){
@@ -122,7 +128,7 @@ public sealed partial class Shift
             }
             return true;
         }
-        if(RelayHint(at,ref hint,ref extra))return true;
+        if(RelayHint(at,ref hint,ref extra)||CultureHint(at,ref hint,ref extra))return true;
         if(DockHint(at,ref hint,ref extra)||MineHint(at,ref hint,ref extra))return true;
         var m=game.mill;
         if(at==Fx.MillBrake){

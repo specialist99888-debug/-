@@ -8,9 +8,9 @@ using Op=Contract.ActionId;
 // fire at any time. No client chooses a location, a reward, or a target.
 public sealed partial class Contract
 {
-    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake, Fuses, Lift, Geode, Core, Release, Trunk, Winch, Relay, Post }
+    public enum Fixture:byte { None, Drawer, MillPin, MillDriver, MillBrake, Fuses, Lift, Geode, Core, Release, Trunk, Winch, Relay, Post, Still, Bypass }
     public static bool HasWorkshop(int site)=>(uint)site<=2;
-    public static readonly V[] DeskAt={new(1.97f,0,1.58f),new(3.683f,.27f,-11),new(-2.39f,0,-2.36f),new(-10.41f,0,-1.92f)};
+    public static readonly V[] DeskAt={new(1.97f,0,1.58f),new(3.683f,.27f,-11),new(-2.39f,0,-2.36f),new(-10.41f,0,-1.92f),new(4.036f,.051f,16.04f)};
     public byte instructions,drawers,emptiedDrawers;
     readonly float[] drawerDelay=new float[6];
     public bool DrawerOpen(int s)=>(drawers&(1<<s))!=0;
@@ -21,7 +21,8 @@ public sealed partial class Contract
         "У пилы щёлкает? Глуши мотор и иди тихо.",
         "Батарея под часами. Фото на причале.",
         "Без тока идите на юг. Лестница за засовом.",
-        "Наверху сверьте ритм. Громкий сигнал врёт."
+        "Наверху сверьте ритм. Громкий сигнал врёт.",
+        "Клапан слева замедляет поток на 8 секунд."
     };
     public V ServiceDesk(int s)=>District.Sites[s]+DeskAt[s];
     public bool Front(Crew p,V place,float reach=2.74f,float height=1.28f,float lip=.53f){
@@ -35,11 +36,12 @@ public sealed partial class Contract
     public Fixture FixtureAt(Crew p){
         if(p==null||p.Dead||Airborne||gathering||state!=Result.Live||p.panel!=PanelKind.None)return Fixture.None;
         int site=District.Site(p.p);
-        if(!HasWorkshop(site)&&!(fieldOps&&site==3))return Fixture.None;
+        if(!HasWorkshop(site)&&!(fieldOps&&(site==3||site==4)))return Fixture.None;
         if(Front(p,ServiceDesk(site),2.51f,.98f,DrawerOpen(site)?Mathf.Clamp(ServiceDesk(site).z-p.p.z-.01f,.57f,1.02f):.57f))return Fixture.Drawer;
         if(site==1)return ShoreFixture(p);
         if(site==2)return MineFixture(p);
         if(site==3)return RelayFixture(p);
+        if(site==4)return LabFixture(p);
         if(site==0){
             if(Front(p,MillStop,2.25f,1.32f,.27f))return Fixture.MillBrake;
             var a=District.Sites[0]+Outposts.Station(0,0);
@@ -51,7 +53,7 @@ public sealed partial class Contract
     }
     public bool TakesAlt(Crew p){
         var at=FixtureAt(p);
-        return at==Fixture.MillDriver||at==Fixture.MillPin||at==Fixture.Fuses||at==Fixture.Core||at==Fixture.Lift||at==Fixture.Trunk||at==Fixture.Winch||at==Fixture.Relay;
+        return at==Fixture.MillDriver||at==Fixture.MillPin||at==Fixture.Fuses||at==Fixture.Core||at==Fixture.Lift||at==Fixture.Trunk||at==Fixture.Winch||at==Fixture.Relay||at==Fixture.Still;
     }
     bool UseFixture(int id,Crew p,Op op){
         if(op!=Op.Use&&op!=Op.AltUse&&op!=Op.Brake)return false;
@@ -82,6 +84,7 @@ public sealed partial class Contract
         if(s==1)UseVillage(id,p,at,op);
         if(s==2)UsePit(id,p,at,op);
         if(s==3)UseRelay(id,p,at,op);
+        if(s==4)UseLab(id,p,at,op);
         return true;
     }
     void AwardSite(int site){
@@ -94,15 +97,15 @@ public sealed partial class Contract
         if(pit.Busy||pit.Guard||pit.lockout>0)PitTick(dt);
         if(state!=Result.Live){
             mill.power=tide.running=false;
-            if(FieldRunning){band.left=band.jam=band.fix=band.lockout=band.repeat=0;fieldDirty=true;}
+            if(FieldRunning){culture.running=false;culture.trip=culture.returnTime=culture.relief=culture.lockout=0;band.left=band.jam=band.fix=band.lockout=band.repeat=0;fieldDirty=true;}
             return;
         }
         for(int i=0;i<drawerDelay.Length;i++)drawerDelay[i]=Mathf.Max(0,drawerDelay[i]-dt);
-        MillTick(dt);VillageTick(dt);RelayTick(dt);
+        MillTick(dt);VillageTick(dt);RelayTick(dt);CultureTick(dt);
     }
     void ClearWorks(){
         drawers=emptiedDrawers=0;Array.Clear(drawerDelay,0,drawerDelay.Length);
-        mill=new Mill();pit=new Pit();tide=new Tide();band=new CallSheet();fieldDirty=true;
+        mill=new Mill();pit=new Pit();tide=new Tide();band=new CallSheet();culture=new Culture();fieldDirty=true;
         Outposts.SyncCage(this);
     }
     void WriteWorks(BinaryWriter w){

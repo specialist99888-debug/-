@@ -72,7 +72,10 @@ public static partial class Outposts
             var s=sites[id];
             if(s==null||!s.root||s.cabinet==null||!s.root.gameObject.activeInHierarchy||
                 (District.Sites[id]-viewpoint).sqrMagnitude>95*95)continue;
-            if(id==3){Lit(s.receiver.root,game.fieldOps);if(!game.fieldOps)continue;}
+            if(id>=3){
+                Lit(id==3?s.receiver.root:s.still.root,game.fieldOps);
+                if(!game.fieldOps)continue;
+            }
             var desk=s.cabinet;
             float catchup=dt<=0?1:dt*3.25f;
             desk.open=Mathf.MoveTowards(desk.open,game.DrawerOpen(id)?1:0,catchup);
@@ -82,6 +85,7 @@ public static partial class Outposts
             if(id==1)PierPose(s,game,dt);
             if(id==2)PitPose(s,game,dt);
             if(id==3)RelayPose(s,game,dt);
+            if(id==4)CulturePose(s,game,dt);
         }
     }
 }

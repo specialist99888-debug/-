@@ -105,7 +105,11 @@ public sealed partial class Contract
                 int post=FacingPost(p);
                 if(post>=0)return RelayPost(post)+new Vector3(0,.961f,-.51f);
             }
-            if(site>=0&&(site<3||site==3&&fieldOps)){
+            if(site==4&&fieldOps){
+                if(p.Near(Still,2.7f)&&Facing(p,Still))return Still+new Vector3(p.action==Gesture.Turn?-.4f:.431f,1.126f,-.576f);
+                if(p.Near(Bypass,2.7f)&&Facing(p,Bypass))return Bypass+new Vector3(0,1.232f,-.557f);
+            }
+            if(site>=0&&(site<3||site<=4&&fieldOps)){
                 Vector3 pad=District.Sites[site]+Outposts.Station(site,0);
                 if(p.action==Gesture.Repair&&p.Near(pad,3.55f)){
                     if(site==0)return pad+new Vector3(-.073f,1.256f,-.771f);

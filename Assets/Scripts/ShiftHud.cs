@@ -106,7 +106,11 @@ public sealed partial class Shift
             Meter(mx-100,90,200,4,1-game.breach/1.94f,Coral);
         }else BearAlert(mx);
         if(game.news>0){
-            RectFill(mx-372,111,744,47,Ink,5);Label(mx-368,111,736,47,game.bulletin,17,Gold,1);
+            bool working=game.FixtureAt(me)!=Contract.Fixture.None||game.Portage(local)||Contract.AtShed(me)||
+                         me.task>=game.hits.Length&&me.task<game.FirstAid;
+            float y=working?165:111,w=Mathf.Min(744,W-702);
+            RectFill(mx-w*.5f,y,w,47,Ink,5);
+            Label(mx-w*.5f+6,y,w-12,47,game.bulletin,17,Gold,1);
         }
         string hint="",extra="";
         bool rifle=me.tool==2||me.tool==3;
@@ -210,8 +214,9 @@ public sealed partial class Shift
                 string gate="G   "+(game.open[side]?"Закрыть":"Открыть")+" ворота    "+game.gates[side]+"/3";
                 EdgePrompt(gate,Gold,191);
             }
-            bool relayHud=drawField!=null&&!depart&&game.fieldOps&&(post==3||game.OnRescueBand(me))&&RelayHud();
-            if(!relayHud&&(me.tool==Contract.Finder||me.phase>0))DetectorHud();
+            bool instruments=drawField!=null&&!depart&&game.fieldOps&&
+                ((post==3||game.OnRescueBand(me))&&RelayHud()||post==4&&CultureHud());
+            if(!instruments&&(me.tool==Contract.Finder||me.phase>0))DetectorHud();
         }
         if(carrying&&!game.InReceiving&&quiet){
             float bx=W-387;

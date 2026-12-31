@@ -19,18 +19,19 @@ public sealed partial class Contract
             return 0;
         }
     }
-    public string SurgeCost=>backup>0?"14 с резерва":"12% топлива";
+    public string SurgeCost=>culture.cells>0?"Автономно   ×"+culture.cells:backup>0?"14 с резерва":"12% топлива";
     public string SurgeLock(){
         if(surge>0)return "Перезарядка   "+Mathf.CeilToInt(surge)+" с";
-        if(!powered)return "Восстановите питание";
-        if(backup>0?backup<SurgeBackup:fuel<SurgeFuel)return "Нужно "+SurgeCost;
+        if(culture.cells==0&&!powered)return "Восстановите питание";
+        if(culture.cells==0&&(backup>0?backup<SurgeBackup:fuel<SurgeFuel))return "Нужно "+SurgeCost;
         if(hunting&&Flat(bear)<=SurgeRadius)return "";
         foreach(var h in horrors)if(h.Active&&Flat(h.pos)<SurgeRadius)return "";
         return "Нет цели в радиусе 29 м";
     }
     void PulseFence(){
         if(SurgeLock()!="")return;
-        if(backup>0)backup-=SurgeBackup;else fuel-=SurgeFuel;
+        if(culture.cells>0){culture.cells--;fieldDirty=true;}
+        else if(backup>0)backup-=SurgeBackup;else fuel-=SurgeFuel;
         surge=SurgeDelay;
         bool exposed=false;
         if(hunting&&Flat(bear)<=SurgeRadius){
