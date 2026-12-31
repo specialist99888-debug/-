@@ -121,6 +121,7 @@ public sealed partial class Contract
         ballot[i]=Vote.None;readyForNight&=~(1<<i);ruckus[i]=0;DropCase(i,false);
         if(crew[i]!=null)ClearPanel(crew[i],true);
         if(courier==i)courier=-1;
+        ForgetExplorer(i);
         crew[i]=null;SyncBody(i);
         ClearControl(i);
         if(gathering&&!LoadedCampaign){

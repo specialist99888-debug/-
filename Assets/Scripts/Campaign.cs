@@ -71,6 +71,7 @@ public sealed partial class Contract
         w.Write(0x314D4653);fm.Write(w);w.Write(fm.immunity);w.Write(fm.interest);
         w.Write(SealMagic);WriteSeals(w);
         w.Write(OperationsMagic);WriteOperations(w);
+        w.Write(HuntMagic);WriteHuntMemory(w);
         w.Write(JournalMagic);
         return buffer.ToArray();
     }
@@ -127,6 +128,7 @@ public sealed partial class Contract
         }
         if(trailer==SealMagic){ReadSeals(r);trailer=r.ReadInt32();}
         if(trailer==OperationsMagic){ReadOperations(r);trailer=r.ReadInt32();}
+        if(trailer==HuntMagic){ReadHuntMemory(r);trailer=r.ReadInt32();}
         if(trailer!=JournalMagic||r.BaseStream.Position!=bytes.Length||wayOut>=4||flankingGate>=4||seenId>=Limit)throw new InvalidDataException();
         map.SyncHarvest(hits);map.PhysicsNear(crew,BearVisible?bear:(V?)null);Outposts.SyncCage(this);
         for(int i=0;i<Limit;i++)SyncBody(i);

@@ -80,6 +80,7 @@ public sealed partial class Contract
             TryEncounter(player,nearest,crew[player],true);
             if(!nearest.Active)return;
         }
+        if(nearest.mode is Hunt.Brace or Hunt.Dash)return;
         nearest.focus=player;
         nearest.attention=Mathf.Max(nearest.attention,7);
         nearest.noiseTarget=source;nearest.investigate=4.4f;nearest.mark=source;nearest.marked=true;nearest.lost=0;

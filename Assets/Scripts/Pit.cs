@@ -156,9 +156,7 @@ public sealed partial class Contract
             bool busy=TooCloseToWall(pos,.81f);
             foreach(var p in crew)if(p!=null&&(p.p-pos).sqrMagnitude<5.4f*5.4f)busy=true;
             if(busy)continue;
-            a.species=Species.Rattle;a.pos=pos;a.focus=id;a.age=a.fear=a.revenge=a.investigate=a.blocked=a.impact=a.quiet=0;
-            a.yaw=Heading(crew[id].p-pos);a.attention=9;a.hp=88;a.visits++;
-            a.Set(Hunt.Surface,2.4f);
+            a.species=Species.Rattle;a.Appear(id,pos,crew[id].p,2.4f);a.attention=9;
             Tell(id,"","pitSnap");return;
         }
     }

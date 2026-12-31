@@ -185,20 +185,20 @@ public sealed partial class Contract
     // Once the wind-up starts, the strike stays committed to its bearing.
     int PickVictim(Horror h)
     {
-        int result=h.focus;
-        if(h.investigate>0||h.revenge>0||h.mode!=Hunt.Chase&&h.mode!=Hunt.Listen&&h.mode!=Hunt.Surface)return result;
+        int result=ValidFocus(h)?h.focus:-1;
+        if(result>=0&&(h.investigate>0||h.revenge>0)||h.mode!=Hunt.Chase&&h.mode!=Hunt.Listen&&h.mode!=Hunt.Surface)return result;
         float best=35;
         for(int i=0;i<Limit;i++){
             Crew candidate=crew[i];
             if(candidate==null||candidate.Dead||Refuge(candidate.p))continue;
             float d=Flat(candidate.p-h.pos);
             if(d>32)continue;
-            if(h.species==Species.Rattle&&!Noisy(candidate))continue;
+            if(h.species==Species.Rattle&&(!Noisy(candidate)||i!=h.focus&&d>(candidate.sprint?24:13)))continue;
             if(h.species==Species.Drowned&&!ExposedToWater(candidate))continue;
             if(h.species==Species.Moth&&!UnderLamp(candidate))continue;
             if(i==h.focus)d-=3;
             if(d>=best)continue;
-            if(i!=h.focus&&h.species!=Species.Rattle&&!Visible(AtEyes(candidate),h.Body))continue;
+            if(i!=h.focus&&h.species!=Species.Rattle&&!ClearReach(AtEyes(candidate),h.Body))continue;
             result=i;best=d;
         }
         return result;
@@ -263,31 +263,76 @@ public sealed partial class Contract
         return false;
     }
 
+    bool ValidFocus(Horror h)=>(uint)h.focus<Limit&&crew[h.focus]!=null&&!crew[h.focus].Dead;
+
+    // The slot determines where another encounter may start. Once a creature
+    // appears it lives in the world, even if its first witness goes offline.
+    void LoseContact(Horror h){
+        h.focus=-1;h.revenge=h.attention=h.replan=0;h.route?.Clear();
+    }
+    void ForgetExplorer(int slot){
+        foreach(var h in horrors)if(h.focus==slot)LoseContact(h);
+        for(int i=0;i<tracks.Length;i++)if(tracks[i].owner==slot)tracks[i]=default;
+        if(seenId==slot){seenId=-1;velocity=V.zero;previousSight=-2;}
+        if(prey==slot){
+            spotted=false;decisionTime=lookCooldown=feint=0;
+            // Keep the last known point. Neither a new connection in that
+            // seat nor a distant replacement is an observed target.
+            if(windup>0){windup=0;rest=Mathf.Max(rest,.84f);}
+        }
+    }
+    void FinishDash(Horror h,float dt){
+        int hit=InPath(h);
+        if(hit>=0){h.focus=hit;Harm(hit,crew[hit],h);}
+        else if(h.left<=0||!Advance(h,h.Facing,dt*14,true))h.Set(Hunt.Recover,2.7f);
+    }
+    void LostContact(Horror h,float dt){
+        if(h.mode==Hunt.Brace){
+            if(h.left<=0){
+                if(h.species is Species.Rattle or Species.Mimic)h.Set(Hunt.Dash,.65f);
+                else h.Set(Hunt.Recover,1.8f);
+            }
+            return;
+        }
+        if(h.mode==Hunt.Dash){FinishDash(h,dt);return;}
+        if(h.mode is Hunt.Blind or Hunt.Recover or Hunt.Surface){
+            if(h.left>0)return;
+            if(h.mode==Hunt.Blind){h.Set(Hunt.Retreat,2.2f);return;}
+            h.Set(Hunt.Listen);
+        }
+        if(Investigate(h,float.PositiveInfinity,dt))return;
+        h.lost+=dt;
+        if(h.lost>2.65f||h.age>46){h.Set(Hunt.Retreat,2.1f);return;}
+        h.Set(Hunt.Listen);
+        if(h.marked&&h.species!=Species.Mimic&&Flat(h.pos-h.mark)>1.12f&&SeekCreature(h,h.mark,2.7f*dt))
+            h.Set(Hunt.Chase);
+    }
     void TickHorror(int id,float dt)
     {
         Horror h=horrors[id];
         Crew p=crew[id];
         h.revenge=Mathf.Max(0,h.revenge-dt);h.replan=Mathf.Max(0,h.replan-dt);
         h.left-=dt;h.impact=Mathf.Max(0,h.impact-dt);
-        if(state!=Result.Live||p==null){if(h.mode!=Hunt.Dormant)Hide(h);return;}
-        if(h.mode==Hunt.Dormant){if(h.left<=0&&!p.Dead)TryEncounter(id,h,p);return;}
+        if(state!=Result.Live){if(h.mode!=Hunt.Dormant)Hide(h);return;}
+        if(h.mode==Hunt.Dormant){if(h.left<=0&&p!=null&&!p.Dead)TryEncounter(id,h,p);return;}
         if(h.mode==Hunt.Collapse){if(h.left<=0)Hide(h);return;}
-        int choice=PickVictim(h);
-        if((uint)choice>=Limit){Hide(h);return;}
-        if(choice!=h.focus){h.route?.Clear();h.marked=false;h.lost=h.replan=0;}
-        id=h.focus=choice;
-        p=crew[id];
-        if(p==null||p.Dead){Hide(h);return;}
-        V delta=p.p-h.pos;
-        float dist=Flat(delta);
-        if(dist>58){Hide(h);return;}
-        V dir=FlatDir(delta);
         h.age+=dt;
         if(h.mode==Hunt.Retreat){
             if(h.left<=0){Hide(h);return;}
-            if(h.species!=Species.Drowned)Advance(h,-dir,dt*7.9f);
+            V away=ValidFocus(h)?FlatDir(h.pos-crew[h.focus].p):h.marked?FlatDir(h.pos-h.mark):-h.Facing;
+            if(h.species!=Species.Drowned)Advance(h,away,dt*7.9f);
             return;
         }
+        if(h.focus!=-1&&!ValidFocus(h))LoseContact(h);
+        int choice=PickVictim(h);
+        if(choice<0){LostContact(h,dt);return;}
+        if(choice!=h.focus){h.route?.Clear();h.marked=false;h.lost=h.replan=h.quiet=0;}
+        id=h.focus=choice;
+        p=crew[id];
+        V delta=p.p-h.pos;
+        float dist=Flat(delta);
+        if(dist>58){LoseContact(h);LostContact(h,dt);return;}
+        V dir=FlatDir(delta);
         if(Refuge(p.p)||Refuge(h.pos)||h.age>46||h.blocked>2.5f){
             h.Set(Hunt.Retreat,2.1f);return;
         }
@@ -300,23 +345,24 @@ public sealed partial class Contract
         if(Repelled(h,p,dt))return;
         if(h.species==Species.Mimic&&h.mode!=Hunt.Brace&&h.mode!=Hunt.Dash){
             // A false distress call. The stationary "worker" waits for a rescuer.
-            h.yaw=Heading(dir);
+            bool canSee=ClearReach(AtEyes(p),h.Body);
+            bool hears=Noisy(p)&&dist<(p.sprint?24:13);
+            if(canSee||hears){
+                h.marked=true;h.mark=p.p;
+                h.yaw=Mathf.MoveTowardsAngle(h.yaw,Heading(dir),dt*143);
+                h.yaw=Mathf.DeltaAngle(0,h.yaw);
+            }
             if(p.Lamp&&Looking(p,h,.96f)&&dist<(p.lens?39:23)){
                 h.fear+=dt;
                 if(h.fear>=1.15f){h.Set(Hunt.Retreat,3.2f);return;}
             } else h.fear=Mathf.Max(0,h.fear-dt*1.4f);
-            if(h.revenge<=0&&dist>7.7f){
+            if(h.revenge<=0&&(dist>7.7f||!canSee&&!hears)){
                 if(h.age>15)h.Set(Hunt.Retreat,3.2f);
                 else h.Set(Hunt.Listen);
                 return;
             }
         }
-        if(h.mode==Hunt.Dash){
-            int hit=InPath(h);
-            if(hit>=0)Harm(hit,crew[hit],h);
-            else if(h.left<=0||!Advance(h,h.Facing,dt*14,true))h.Set(Hunt.Recover,2.7f);
-            return;
-        }
+        if(h.mode==Hunt.Dash){FinishDash(h,dt);return;}
         if(h.mode==Hunt.Brace){
             if(h.left>0)return;
             if(h.species==Species.Rattle||h.species==Species.Mimic){h.Set(Hunt.Dash,.65f);return;}
