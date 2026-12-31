@@ -98,9 +98,14 @@ public sealed partial class Contract
     public const float BatteryHeight=.873f,BatteryScale=1.72f;
     public Vector3? WorkContact(Crew p){
         int w=p.task;
-        if(w<0&&p.actionTime>0&&p.action is Gesture.Turn or Gesture.Repair or Gesture.Pull or Gesture.Search){
+        if(w<0&&p.actionTime>0&&p.action is Gesture.Turn or Gesture.Repair or Gesture.Pull or Gesture.Search or Gesture.Press){
             int site=District.Site(p.p);
-            if(site>=0&&site<3){
+            if(site==3&&fieldOps){
+                if(p.Near(RelayDesk,2.77f))return RelayDesk+new Vector3(p.action==Gesture.Turn?-.57f:.57f,1.083f,-.535f);
+                int post=FacingPost(p);
+                if(post>=0)return RelayPost(post)+new Vector3(0,.961f,-.51f);
+            }
+            if(site>=0&&(site<3||site==3&&fieldOps)){
                 Vector3 pad=District.Sites[site]+Outposts.Station(site,0);
                 if(p.action==Gesture.Repair&&p.Near(pad,3.55f)){
                     if(site==0)return pad+new Vector3(-.073f,1.256f,-.771f);

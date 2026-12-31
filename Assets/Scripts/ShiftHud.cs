@@ -210,7 +210,8 @@ public sealed partial class Shift
                 string gate="G   "+(game.open[side]?"Закрыть":"Открыть")+" ворота    "+game.gates[side]+"/3";
                 EdgePrompt(gate,Gold,191);
             }
-            if(me.tool==Contract.Finder||me.phase>0)DetectorHud();
+            bool relayHud=drawField!=null&&!depart&&game.fieldOps&&(post==3||game.OnRescueBand(me))&&RelayHud();
+            if(!relayHud&&(me.tool==Contract.Finder||me.phase>0))DetectorHud();
         }
         if(carrying&&!game.InReceiving&&quiet){
             float bx=W-387;

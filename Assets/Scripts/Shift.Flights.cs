@@ -54,6 +54,7 @@ public sealed partial class Shift
         }
         string key=record?.pass??(method=="join"&&cachedCode==code&&pass!=null?pass:Guid.NewGuid().ToString("N"));
         InitContract();
+        game.fieldOps=false;
         alias=ResinNet.CleanName(alias);
         pass=key;
         flightId=record?.id;

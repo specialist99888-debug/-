@@ -35,7 +35,7 @@ public sealed partial class Contract
     void ActivateDevice(int id,Crew p){
         if(p.cool>0||p.reload>0||p.task>=0||p.actionTime>0||!CanUse(p,p.tool))return;
         if(p.tool==Finder){
-            if(!Scan(id,p))return;
+            if(!(OnRescueBand(p)?SweepRelay(id,p):Scan(id,p)))return;
             p.cool=PulseCycle;
         }else if(p.tool==Launcher){
             if(p.rockets<=0){Tell(id,"Ракеты закончились   /   Магазин, вылазка");return;}

@@ -110,7 +110,7 @@ public sealed partial class Contract
         return h.species==Species.Watcher?Species.Rattle:Species.Watcher;
     }
 
-    void TryEncounter(int id,Horror h,Crew p,bool machinery=false)
+    void TryEncounter(int id,Horror h,Crew p,bool machinery=false,bool mimic=false)
     {
         h.left=2;
         // A quiet hand feed should not start a fight just because someone
@@ -125,7 +125,7 @@ public sealed partial class Contract
             if(i!=id&&other.Active&&p.Near(other.pos,48))nearby++;
         }
         if(nearby>=(night&&peak>=3?2:1)){h.left=12+id;return;}
-        h.species=machinery&&!Bog(p.p)?Species.Rattle:SpeciesFor(p,h);
+        h.species=mimic?Species.Mimic:machinery&&!Bog(p.p)?Species.Rattle:SpeciesFor(p,h);
         bool water=h.species==Species.Drowned;
         for(int k=0;k<20;k++){
             // Prefer a blind spot or the far side of a trunk. The amphibian can

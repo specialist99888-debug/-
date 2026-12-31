@@ -63,7 +63,7 @@ public sealed partial class Shift {
     ServerRadio broadcast;
     readonly Guid[] tickets=new Guid[N];
     readonly double[] lastInput=new double[N];
-    double nextPicture,nextInfo,nextWrite,worldAt,infoAt,nextSet,nextLids;
+    double nextPicture,nextInfo,nextWrite,worldAt,infoAt,nextSet,nextLids,nextField;
     bool resuming,endedWorld,inWorld;
     int present,ticks,exiting;
     void OpenWorld(){
@@ -149,7 +149,7 @@ public sealed partial class Shift {
             }
             tickets[slot]=key;present|=flag;exiting&=~flag;lastInput[slot]=now;
             if(game.crew[slot]==null)game.Arrive(slot,name,key);else game.crew[slot].name=name;
-            WorldGeometry();nextLids=nextSet=nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
+            WorldGeometry();nextField=nextLids=nextSet=nextInfo=nextPicture=0;nextWrite=Math.Min(nextWrite,now+1);
             break;
         case 3:
             if((present&flag)==0)return;
@@ -216,6 +216,10 @@ public sealed partial class Shift {
             if(game.live&&(game.lidsDirty||now>=nextLids)){
                 workerPipe.Send(2,present,game.LidFrame());
                 nextLids=now+1.5;
+            }
+            if(game.live&&(game.fieldDirty||now>=nextField)){
+                workerPipe.Send(2,present,game.FieldFrame());
+                nextField=now+(game.FieldRunning?.125:2);
             }
             if(game.live&&now>=nextWrite){
                 SendSave(present);

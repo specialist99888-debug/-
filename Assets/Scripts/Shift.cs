@@ -232,7 +232,8 @@ public sealed partial class Shift : MonoBehaviour
         try{
             using var r=new BinaryReader(new MemoryStream(payload));
             var type=r.ReadByte();
-            if(type==5){
+            if(type==6)game.ReadFieldFrame(r);
+            else if(type==5){
                 if(payload.Length!=12)throw new InvalidDataException();
                 game.ReadSeals(r);
             }else if(type==4){
@@ -476,7 +477,7 @@ public sealed partial class Shift : MonoBehaviour
                 setPress<0?0:Mathf.Clamp01((Time.unscaledTime-setPress)/.32f));
             hands.Focus(game.WorkContact(me));
             hands.Pose(t,me.speed,me.tool,me.task>=0?Contract.WorkBeat(me.progress,me.tool):me.tool>=Contract.Finder?Contract.DeviceMotion(me):me.tool==2||me.tool==3?GunTiming.Recoil(me.ShotAge,me.tool):0,false,me,game.Hands(local));
-            if(me.tool==Contract.Finder)hands.Tune(game.Strength(me));
+            if(me.tool==Contract.Finder)hands.Tune(game.FinderLevel(me));
             hands.Battery(me.charge*.01f);
             bool busy=me.actionTime>0||me.task>=0||me.reload>0||me.cool>0||me.ThroughScope||game.Carrying(local);
             float lowerTool=!busy&&me.tool!=2&&me.tool!=3&&game.FixtureAt(me)!=Contract.Fixture.None?.34f:0;

@@ -41,6 +41,7 @@ public sealed partial class PineAudio : IDisposable
     bool fieldUpdated, stalking;
     public bool Startles=true;
     float sniffDelay,pulseDelay,dialDelay;
+    int lastRescueBeat=-1;
     int lastDial,lastFuses,lastPressure;
     Contract.PanelKind previousPanel;
     int nextVoice;
@@ -154,7 +155,7 @@ public sealed partial class PineAudio : IDisposable
         "arcWood" or "arcPick" => 15, "chop" or "pick" => 27, _ => 40
     };
 
-    void Emit(string id, V? origin=null, float gain=1,float balance=0)
+    void Emit(string id, V? origin=null, float gain=1,float balance=0,float fixedPitch=0)
     {
         if (id=="knock") id="snap";
         if (Silent || !group || string.IsNullOrEmpty(id) || gain<=0) return;
@@ -178,7 +179,7 @@ public sealed partial class PineAudio : IDisposable
         bool shot=id is "shotgun" or "rifle";
         blastLevel[slot]=shot?level:0;
         a.panStereo=balance;
-        a.pitch=(id=="lure" || id=="dawn" || id=="sale" || id=="win") ? 1 :
+        a.pitch=fixedPitch>0?fixedPitch:(id=="lure" || id=="dawn" || id=="sale" || id=="win") ? 1 :
             shot?Vary(.967f,1.029f):id is "growl" or "bellow" or "tread" or "maul" ? Vary(.836f,.963f) : Vary(.924f,1.066f);
         a.spatialBlend=origin.HasValue ? 1 : 0;
         if (origin.HasValue) {
@@ -319,8 +320,18 @@ public sealed partial class PineAudio : IDisposable
     void Instruments(float dt){
         pulseDelay-=dt;dialDelay-=dt;
         var p=listener;
-        if(!p.Dead&&p.panel==Contract.PanelKind.None&&p.tool==Contract.Finder&&world.LiveField&&!p.device&&p.charge>0){
-            float strength=world.Strength(p);
+        int code=world.HeardCode(p,out V aerial);
+        if(world.BeatIndex!=lastRescueBeat){
+            lastRescueBeat=world.BeatIndex;
+            int slot=lastRescueBeat%7;
+            if(code!=0&&slot<5&&world.BeatPhase<.59f){
+                bool dash=Contract.LongBeat(code,slot);
+                float amplitude=world.band.Live?.65f:.25f+.54f*world.SignalLevel(world.band.dial)*.01f;
+                Emit("pip",aerial,amplitude,0,dash?.65f:1.32f);
+            }
+        }
+        if(code==0&&!p.Dead&&p.panel==Contract.PanelKind.None&&p.tool==Contract.Finder&&(world.LiveField||world.OnRescueBand(p))&&!p.device&&p.charge>0){
+            float strength=world.FinderLevel(p);
             if(pulseDelay<=0&&strength>.07f){
                 Emit("pip",null,.43f+.41f*strength);
                 pulseDelay=Mathf.Lerp(1.74f,.235f,strength);
@@ -343,7 +354,7 @@ public sealed partial class PineAudio : IDisposable
         if (Silent)return;
         if (world!=game) {
             Array.Clear(tracking,0,N); Array.Clear(stride,0,N);
-            ResetCreatures();stalking=false;breath=roarDelay=sniffDelay=pulseDelay=pressure=urgency=0;
+            lastRescueBeat=-1;ResetCreatures();stalking=false;breath=roarDelay=sniffDelay=pulseDelay=pressure=urgency=0;
             previousPanel=Contract.PanelKind.None;
         }
         world=game;

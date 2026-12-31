@@ -39,7 +39,8 @@ public sealed partial class Contract
     public int Combination(int digit)=>1+(RouteRoll(173+digit)>>4)%5;
     public string PhotoCode=>Combination(0).ToString()+Combination(1);
     public string PhotoHint=>HouseNames[MarkedHouse]+"    Код "+PhotoCode;
-    public string Clue(int s)=>s==1&&DrawerOpen(s)?PhotoHint:Tips[s];
+    public string Clue(int s)=>s==1&&DrawerOpen(s)?PhotoHint:
+        s==3&&DrawerOpen(s)?"Позывной «"+CallSign+"»   /   "+Cadence(CallCode):Tips[s];
     public int CaseReward=>395+(RouteRoll(172)>>4)%6*31;
     public int SalvagePay=>735+(RouteRoll(87)>>4)%4*55;
     public bool PierOn=>Perk(1)&&!tide.winch;
