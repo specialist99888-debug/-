@@ -159,6 +159,10 @@ public sealed partial class Shift
             hint=parcel.lead<0?"Красный ящик   /   "+parcel.Price+" кр.":"Помочь нести   /   "+game.crew[parcel.lead].name;
             extra=parcel.lead<0?"Удерживайте E     Вдвоём быстрее":"Встаньте рядом и удерживайте E";
         }
+        else if(game.TrophyAt(me) is Contract.Animal trophy){
+            hint="E   "+Contract.TrophyLabel(trophy)+"    /    "+Contract.TrophyPrice(trophy)+" кр.";
+            extra=me.cargo>=me.Capacity?"Освободите одно место":"Ярость Хозяина   "+game.Rage+" / 100";
+        }
         else if(Contract.AtBench(me))hint="E     Верстак";
         else if(Contract.AtDesk(me))hint="E     Контора   /   Страховка";
         else if(game.AtSwitch(me)){

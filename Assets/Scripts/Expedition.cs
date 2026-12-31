@@ -163,7 +163,7 @@ public sealed partial class Contract
         if(p.cycling){BearNoise(id,p.tool==3?15:11);FireRound(p,id);return;}
     }
     void AxeBite(int id,Crew p){
-        if(ShootHorror(p,id)||!hunting)return;
+        if(ShootHorror(p,id)||ChopAnimal(id,p)||!hunting)return;
         V ray=Heart-AtEyes(p);
         float dist=ray.magnitude, depth=V.Dot(p.Aim,ray);
         if(depth<0||dist>6.6f||!Visible(AtEyes(p),Heart)||V.Cross(ray,p.Aim).magnitude>2.84f)return;

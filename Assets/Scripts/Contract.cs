@@ -184,6 +184,7 @@ public sealed partial class Contract
             return;
         }
         if(UseFixture(id,p,op))return;
+        if(op==ActionId.Use&&GatherTrophy(id,p))return;
         if(op==ActionId.RestAtCamp){RestAtCamp(id);return;}
         if(op>=ActionId.PanelOpen){
             if(op==ActionId.PanelOpen)OpenPanel(id,p);
@@ -344,6 +345,7 @@ public sealed partial class Contract
             if(score<best){nearest=i;best=score;}
         }
         if(nearest<0){state=Result.Wiped;Tell(-1,"","loss");return;}
+        StepWildlife(dt);
         StepHorrors(dt);
         StepHunt(nearest,dt);
         FreightTick(dt);MoveBales(dt);

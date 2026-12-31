@@ -103,6 +103,7 @@ public sealed partial class Contract
         float bossLoss=0;
         bool plate=false,hitAny=false;
         Array.Clear(trauma,0,trauma.Length);
+        Array.Clear(wildDamage,0,wildDamage.Length);
         for(int i=0;i<volley.impacts.Length;i++){
             // Centre pellet plus eight independently occluded rays through the choke.
             float a=phase+i*2.399963f;
@@ -122,9 +123,11 @@ public sealed partial class Contract
                     hit=new Hit(Contact.Blood,strike,(strike-centre).normalized);
                 }
             }
+            int wild=WildContact(eye,dir,ref depth,ref hit,out bool vulnerable);
+            if(wild>=0)focus=-1;
             if(hunting&&V.Distance(Heart,eye)<=(shell?31:155)&&Sphere(eye,dir,Heart,2.84f,depth,out float impact)
                 &&Visible(eye,Heart)){
-                focus=-1;
+                focus=wild=-1;
                 float offset=V.Cross(Heart-eye,dir).magnitude;
                 bool fragile=WeakSpot&&offset<=1.82f;
                 if(fragile){
@@ -135,6 +138,10 @@ public sealed partial class Contract
                 V point=eye+dir*impact;
                 hit=new Hit(fragile?Contact.Blood:Contact.Armour,point,(point-Heart).normalized);
             }
+            if(wild>=0){
+                hitAny=true;
+                wildDamage[wild]+=shell?Mathf.Lerp(89,14,Mathf.InverseLerp(6,31,depth))/9:vulnerable?154:82;
+            }
             if(focus>=0){
                 hitAny=true;
                 trauma[focus]+=shell?Mathf.Lerp(85,15,Mathf.InverseLerp(6,31,depth))/9:head?151:79;
@@ -142,6 +149,8 @@ public sealed partial class Contract
             volley.impacts[i]=hit;
         }
         Shot?.Invoke(volley);
+        Scatter(eye,shell?41:59);
+        for(int k=0;k<wildDamage.Length;k++)if(wildDamage[k]>0)HarmAnimal(id,k,wildDamage[k]);
         for(int k=0;k<Limit;k++)if(trauma[k]>0)Wound(p,id,horrors[k],trauma[k]);
         if(bossLoss>0)BreakHeart(id,bossLoss);
         else if(plate)Tell(id,WeakSpot?"Броня":"Рикошет","");
