@@ -1,0 +1,205 @@
+using V=UnityEngine.Vector3;
+using Q=UnityEngine.Quaternion;
+using UnityEngine;
+using static ShiftArt;
+
+public sealed partial class BearArt
+{
+    // One articulated chain from pelvis to sole on each side. The knee is
+    // tucked into the upper pelt, the ankle is visible above the rear pad.
+    const float Thigh=1.678f,Shin=1.668f,HipWidth=1.113f,Sole=.604f;
+    readonly Transform[] shanks=new Transform[2],feet=new Transform[2];
+    readonly V[] planted=new V[2];
+    readonly bool[] support=new bool[2];
+    readonly Q[] plantFacing=new Q[2];
+    readonly V[] braking=new V[2],previousSole=new V[2];
+    readonly Q[] brakingFacing=new Q[2];
+    readonly float[] lastLift=new float[2],brakeLift=new float[2];
+    bool settle,starting;
+    float idle;
+    V lastRoot,heading,pathDir;
+    bool anchored;
+    float gait,weight;
+    static V Y=>V.up;
+    static V Z=>V.forward;
+
+    // Small clumps continue the large angular tufts on the shoulder. Keep
+    // the same random draws in the upper thigh to preserve the rest of his fur.
+    Transform Haunch(int i)
+    {
+        float s=i*2-1;
+        var g=new Geo();
+        V c=new V(.104f*s,-.627f,-.21f),r=new V(1.195f,1.486f,1.254f);
+        g.Ball(c,r,Shadow,13,9);
+        g.Ball(new V(.211f*s,-1.067f,.024f),new V(1.047f,1.187f,1.057f),Hide,12,8);
+        Ruff(g,c,r,.096f,.96f,16);
+        Ruff(g,c,r,-.284f,.781f,15);
+        g.Rod(-Y*.49f,-Y*Thigh,1.098f,.866f,Shadow,11);
+        g.Ball(-Y*Thigh+Z*.012f,new V(.901f,.861f,.938f),Hide,12,8);
+        for(int j=0;j<7;j++){
+            float z=.876f-.241f*j;
+            V start=new V((.49f+.226f*Mathf.Sin(3.14f*j/7))*s,-1.094f,z);
+            var end=start+new V(s*(.313f+.117f*Mathf.Cos(j)),-.907f-.221f*Mathf.Cos(2*j),-.258f);
+            Lock(g,start,end,new V(s*.123f,.083f,-.315f),new V(.274f*s,-.017f,.078f),j%3==0?Mane:Hide,Shadow);
+        }
+        var thigh=g.Make(root,"Бедро");
+        thigh.localPosition=new V(HipWidth*s,3.54f,-.52f);
+
+        g=new Geo();
+        V knee=-Y*.181f,heel=-Y*Shin;
+        g.Rod(knee,heel,.889f,.799f,Shadow,11);
+        g.Ball(-Y*.705f-Z*.186f,new V(.976f,.979f,.886f),Hide,12,8);
+        for(int j=0;j<15;j++){
+            float a=j*6.2831853f/15;
+            var n=new V(Mathf.Cos(a),0,Mathf.Sin(a));
+            V baseLock=-Y*(.184f+.13f*Mathf.Sin(3*a))+n*.804f;
+            V end=baseLock-Y*(.961f+.239f*Mathf.Sin(j*11.917f))+n*(.143f+.101f*Mathf.Cos(4*a))-Z*.105f;
+            Lock(g,baseLock,end,new V(-n.z,-.119f,n.x)*.305f,n*.243f,j%5==1?Mane:Hide,j%2==0?Shadow:Pitch);
+        }
+        g.Ball(heel+Y*.196f,new V(.845f,.793f,.815f),Pitch,12,8);
+        var shank=shanks[i]=g.Make(thigh,"Голень");
+        shank.localPosition=-Y*Thigh;
+
+        g=new Geo();
+        // Five knuckles on a wide plantigrade paw, with the outside toe
+        // pulled back. A flatter heel carries the weight after the landing.
+        g.Ball(Z*.051f+Y*.05f,new V(.974f,.631f,1.147f),Pitch,14,9);
+        g.Ball(Z*.102f-Y*.303f,new V(.934f,.297f,1.153f),Shadow,13,8);
+        for(int j=0;j<5;j++){
+            int q=j-2;
+            float outer=q*q*.053f;
+            float x=q*.384f*s;
+            V toe=new V(x,-.151f,.951f-outer);
+            g.Ball(toe,new V(.289f-.083f*outer,.406f,.551f),j==4?Pitch:Hide,9,6,Q.Euler(0,q*4*s,0));
+            V nail=toe+new V(q*s*.024f,-.033f,.341f);
+            V hook=nail+new V(q*s*.012f,-.088f,.209f);
+            V tip=hook+new V(.02f*s,-.238f,.176f-outer*.37f);
+            g.Rod(nail,hook,.139f,.099f,"58444d",7);
+            g.Rod(hook,tip,.097f,.007f,j==3?"92766b":"816762",7);
+            g.Tri(hook+Y*.082f- V.right*.046f,hook+Y*.082f+V.right*.045f,tip+Z*.008f,"ad8c7b");
+        }
+        feet[i]=g.Make(shank,"Задняя лапа");
+        feet[i].localPosition=-Y*Shin;
+        return thigh;
+    }
+    static V Hinge(V from,V to,V front){
+        V ray=to-from;
+        float d=Mathf.Clamp(ray.magnitude,.87f,Thigh+Shin-.012f);
+        V along=ray.normalized;
+        float reach=(Thigh*Thigh+d*d-Shin*Shin)/(.00001f+2*d);
+        V bend=V.ProjectOnPlane(front,along).normalized;
+        return from+along*reach+bend*Mathf.Sqrt(Mathf.Max(0,Thigh*Thigh-reach*reach));
+    }
+    public V HindSole(int i)=>feet[i].TransformPoint(-Y*Sole);
+    public bool OnHindPaw(int i)=>support[i];
+
+    void Gait(float dt){
+        V offset=root.position-lastRoot;offset.y=0;
+        float step=offset.magnitude;
+        float turning=heading==V.zero?0:V.Angle(root.forward,heading);
+        if(!anchored||step>2.65f||turning>49){
+            anchored=true;support[0]=support[1]=false;
+            pathDir=root.forward;step=turning=weight=0;gait=.25f;
+            plantFacing[0]=plantFacing[1]=brakingFacing[0]=brakingFacing[1]=root.rotation;
+            idle=.55f;settle=true;
+        }
+        heading=root.forward;lastRoot=root.position;
+        // A planted foot stays fixed in world coordinates. Phase follows
+        // travel, including backing up against a light and turning in place.
+        if(step>.00045f){
+            V dir=offset/step;
+            pathDir=V.Dot(pathDir,dir)<-.6f?dir:V.Lerp(pathDir,dir,Mathf.Min(1,step*2.7f+dt*6)).normalized;
+        }
+        bool moving=step>.00045f||turning>.13f;
+        if(moving&&idle>=.5f)gait=.25f;
+        idle=moving?0:idle+dt;
+        starting=!settle&&idle>.044f;
+        settle=idle>.044f;
+        if(moving||settle){
+            float along=moving?step/(step+turning*.0467f):0;
+            weight=Mathf.MoveTowards(weight,along,dt*6.66f);
+        }
+        float length=Mathf.Lerp(4.197f,5.57f,bound);
+        if(moving)gait=Mathf.Repeat(gait+(step+turning*.0467f)/length,1);
+        stride=gait*6.2831853f;
+    }
+    void BraceFeet(bool ground){
+        // Keep contact even while he twists for a swipe. Tilting the toes
+        // with the thigh would otherwise send the claws through the road.
+        bool flat=!ground||Mathf.Abs(root.position.y-District.Height(root.position.x,root.position.z))>.66f;
+        V dir=root.InverseTransformDirection(pathDir);
+        dir.x=Mathf.Clamp(dir.x,-.231f,.231f);
+        dir.y=0;
+        float span=Mathf.Lerp(1.049f,1.3925f,bound)*weight;
+        for(int i=0;i<2;i++){
+            float s=i*2-1;
+            var thigh=legs[i];var calf=shanks[i];var pad=feet[i];
+            float phase=Mathf.Repeat(gait+i*.5f,1);
+            bool land=phase<.5f;
+            float swing=land?0:(phase-.5f)*2;
+            V clampSpace=thigh.localRotation*(-Y*Shin);
+            V basePoint=new V(1.346f*s,Sole,-.412f-.512f*bound);
+            V centre=root.TransformPoint(basePoint);
+            V point=centre;
+            Q facing=root.rotation;
+            float liftScale=.487f+bound*.15f;
+            float lift;
+            if(settle){
+                // Freeze each stop at the pose from the last moving frame.
+                // Land the airborne foot first, then recover the support leg.
+                if(starting){
+                    braking[i]=previousSole[i];
+                    brakingFacing[i]=support[i]?plantFacing[i]:root.rotation;
+                    brakeLift[i]=lastLift[i];
+                }
+                float stop=idle-(phase<.5f?.254f:.044f);
+                float t=Mathf.Clamp01(stop/.21f);
+                land=t<=0||t>=1;
+                float mix=Mathf.SmoothStep(0,1,t);
+                point=V.Lerp(braking[i],centre,mix);
+                facing=Q.Slerp(brakingFacing[i],root.rotation,mix);
+                float stepHeight=Mathf.Min(.174f,Contract.Flat(braking[i]-centre)*.23f);
+                lift=brakeLift[i]*(1-mix)+Mathf.Sin(Mathf.PI*t)*stepHeight;
+            }else if(land){
+                if(support[i]){
+                    point=planted[i];facing=plantFacing[i];
+                }else point+=root.TransformDirection(dir)*((1-4*phase)*span);
+                lift=0;
+            }else{
+                // Predict the touchdown instead of dragging the ankle at
+                // the speed of the torso throughout the swing.
+                point+=root.TransformDirection(dir)*((3-2*swing)*span);
+                float progress=Mathf.SmoothStep(0,1,swing);
+                point=V.Lerp(planted[i],point,progress);
+                facing=Q.Slerp(plantFacing[i],facing,progress);
+                lift=Mathf.Sin(Mathf.PI*swing)*liftScale;
+            }
+            if(land){planted[i]=point;plantFacing[i]=facing;}
+            support[i]=land;lastLift[i]=lift;
+            float groundHeight=flat?root.position.y:District.Height(point.x,point.z);
+            point.y=Mathf.Clamp(groundHeight,root.position.y-.59f,root.position.y+.61f)+lift;
+            V up=Y;
+            if(!flat){
+                float dx=District.Height(point.x-.684f,point.z)-District.Height(point.x+.684f,point.z);
+                float dz=District.Height(point.x,point.z-.684f)-District.Height(point.x,point.z+.684f);
+                up=V.RotateTowards(Y,new V(dx,1.368f,dz).normalized,.366f,0);
+            }
+            Q pivot=Q.Euler(0,9*s,0);
+            Q rotation=Q.FromToRotation(Y,up)*facing*pivot*Q.Euler(19*lift,0,0);
+            V ankle=root.InverseTransformPoint(point+rotation*Y*Sole);
+            V hip=thigh.localPosition;
+            hip.z+=Mathf.Clamp(clampSpace.z*.18f,-.161f,.161f);
+            V reach=ankle-hip;reach.y=0;
+            if(reach.sqrMagnitude>4f)hip+=reach-V.ClampMagnitude(reach,2);
+            float footSpan=Contract.Flat(ankle-hip);
+            float space=Mathf.Sqrt((Thigh+Shin-.021f)*(Thigh+Shin-.021f)-footSpan*footSpan);
+            hip.y=Mathf.Min(hip.y,ankle.y+space);
+            thigh.localPosition=hip;
+            V knee=Hinge(hip,ankle,new V(.113f*s,0,1));
+            thigh.localRotation=Q.FromToRotation(-Y,knee-hip)*pivot;
+            calf.rotation=root.rotation*Q.FromToRotation(-Y,ankle-knee)*pivot;
+            pad.rotation=rotation;
+            previousSole[i]=point;
+        }
+    }
+}

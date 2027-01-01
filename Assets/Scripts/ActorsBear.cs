@@ -24,7 +24,7 @@ public sealed partial class BearArt
         for(int i=0;i<2;i++)
         {
             float s=i*2-1;
-            legs[i]=Haunch(s);
+            legs[i]=Haunch(i);
             shoulders[i]=UpperArm(s);
             forearms[i]=Claws(shoulders[i],s);
         }
@@ -226,27 +226,6 @@ public sealed partial class BearArt
         g.Quad(l,k,h,p,Teeth);
     }
 
-    Transform Haunch(float s)
-    {
-        var g=new Geo();
-        V c=new V(.11f*s,-.736f,-.129f),r=new V(1.055f,1.42f,1.122f);
-        g.Ball(c,r,Shadow,12,8);
-        Ruff(g,c,r,.096f,.96f,16);
-        Ruff(g,c,r,-.284f,.781f,15);
-        V hock=new V(.239f*s,-2.97f,.11f);
-        g.Rod(hock,c,.632f,.83f,Hide,9);
-        g.Ball(hock,new V(.78f,.612f,1.102f),Pitch);
-        for(int i=0;i<4;i++)
-        {
-            V toe=hock+new V(i*.342f-.52f,-.142f,.674f);
-            g.Ball(toe,new V(.241f,.369f,.545f),Shadow,7,5);
-            g.Rod(toe+V.forward*.313f,toe+new V(.057f*s,-.22f,.789f),.132f,0,"6f5960",5);
-        }
-        var t=g.Make(root,"Haunch");
-        t.localPosition=new V(1.029f*s,3.54f,-.52f);
-        return t;
-    }
-
     Transform UpperArm(float s)
     {
         var g=new Geo();
@@ -373,13 +352,13 @@ public sealed partial class BearArt
         }
     }
 
-    public void Pose(float time,float pace,bool exposed,bool strike,bool rushing=false,Contract hunt=null,bool startles=true)
+    public void Pose(float time,float pace,bool exposed,bool strike,bool rushing=false,Contract hunt=null,bool startles=true,float frameDelta=-1)
     {
-        if(falling){falling=false;ash.Clear();}
+        if(falling){falling=false;anchored=false;ash.Clear();}
         float speed=Mathf.Clamp01(pace);
-        float dt=Time.deltaTime;
+        float dt=frameDelta>=0?frameDelta:Time.deltaTime;
         bound=Mathf.MoveTowards(bound,rushing?1:0,dt*(rushing?3.5f:5.7f));
-        stride+=dt*(1.64f+speed*(2.7f+bound*6.28f));
+        Gait(Mathf.Clamp(dt,0,.082f));
         lunge=Mathf.MoveTowards(lunge,strike?1:0,dt*(strike?5.4f:2.22f));
         shock=Mathf.MoveTowards(shock,exposed?1:0,dt*4.5f);
         float walk=Mathf.Sin(stride)*speed;
@@ -413,7 +392,7 @@ public sealed partial class BearArt
                 Q.Euler(-22-17*reach,-5*s,-6*s),bound);
             forearms[i].localRotation=Q.Slerp(forearms[i].localRotation,
                 Q.Euler(-77-11*lift+7*reach,-5*s,0),bound);
-            legs[i].localPosition=new V(1.029f*s,3.54f+.124f*Mathf.Max(0,s*walk)-.21f*bound,-.52f-.48f*bound);
+            legs[i].localPosition=new V(HipWidth*s,3.54f+.124f*Mathf.Max(0,s*walk)-.21f*bound,-.52f-.48f*bound);
             legs[i].localRotation=Q.Euler(Mathf.Lerp(s*walk*23,10+32*push,bound),s*9,0);
         }
         Telegraph(hunt);
@@ -424,6 +403,7 @@ public sealed partial class BearArt
             else if(grove.brake>0)Struggle(time,grove.brake);
             else React(hunt,time,startles);
         }
+        BraceFeet(hunt!=null&&hunt.BearVisible);
     }
 
     void React(Contract c,float time,bool startles){

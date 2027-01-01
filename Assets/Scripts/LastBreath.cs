@@ -199,9 +199,9 @@ public sealed partial class BearArt
         ash.Guard(area);
     }
     bool falling;
-    readonly Transform[] fallJoints=new Transform[9];
-    readonly V[] fallStart=new V[9];
-    readonly Q[] turnStart=new Q[9];
+    readonly Transform[] fallJoints=new Transform[13];
+    readonly V[] fallStart=new V[13];
+    readonly Q[] turnStart=new Q[13];
     public void Fall(float t){
         ShowMarks(Contract.Threat.None);SapPlates(0);
         float S(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
@@ -210,7 +210,7 @@ public sealed partial class BearArt
             falling=true;
             fallJoints[0]=chest;fallJoints[1]=head;fallJoints[2]=jaw;
             for(int i=0;i<2;i++){
-                fallJoints[i+3]=shoulders[i];fallJoints[i+5]=forearms[i];fallJoints[i+7]=legs[i];
+                fallJoints[i+3]=shoulders[i];fallJoints[i+5]=forearms[i];fallJoints[i+7]=legs[i];fallJoints[i+9]=shanks[i];fallJoints[i+11]=feet[i];
             }
             for(int i=0;i<fallJoints.Length;i++){
                 fallStart[i]=fallJoints[i].localPosition;turnStart[i]=fallJoints[i].localRotation;
@@ -238,8 +238,10 @@ public sealed partial class BearArt
             float brace=S(.39f+.1f*s,.91f+.1f*s);
             shoulders[i].localRotation=Q.Euler(-9-31*brace+22*crush,-s*11,s*(8+9*roar+49*crush));
             forearms[i].localRotation=Q.Euler(-8-23*bend+28*crush,-s*17,s*(21*crush+7*twitch));
-            legs[i].localPosition=new V(1.029f*s,3.54f-1.92f*bend-.44f*crush,-.52f+.53f*crush);
-            legs[i].localRotation=Q.Euler(68*bend+9*crush,s*9,s*11*crush);
+            legs[i].localPosition=new V(HipWidth*s,3.54f-1.92f*bend-.44f*crush,-.52f+.53f*crush);
+            legs[i].localRotation=Q.Slerp(turnStart[i+7],Q.Euler(62*bend+17*crush,s*9,s*9*crush),bend);
+            shanks[i].localRotation=Q.Slerp(turnStart[i+9],Q.Euler(19+6*crush,0,0),bend);
+            feet[i].localRotation=Q.Slerp(turnStart[i+11],Q.Euler(-22,0,-13*s),bend);
         }
         if(t<.182f){
             float blend=S(0,.182f);

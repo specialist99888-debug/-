@@ -185,7 +185,29 @@ public static class GrovePlate
             Frame(root,V.up*3.796f+V.forward*(j==0?2.104f:5.887f),
                 j==0?14.36f:17.965f,i==0?21:i==1?-29:i==2?48:23,24+i*3,i,j+1);
         }
-        Save("warden");track.Hide();bear.root.gameObject.SetActive(false);
+        Save("warden");track.Hide();
+        Begin(536,456,2,2);
+        for(int i=0;i<4;i++){
+            bear.Pose(.465f,0,false,false);
+            Frame(bear.root,V.up*2.345f,5.118f,i==0?0:i==1?66:i==2?164:279,6,i%2,i/2);
+        }
+        Save("haunches");
+        Begin(396,316,4,2);
+        for(int pass=0;pass<2;pass++){
+            float pace=pass==0?6.2f:18.75f;
+            float dt=(pass==0?4.197f:5.57f)/(pace*32);
+            bear.root.position=V.forward*(pass==0?20:70);
+            bear.Pose(1,0,false,false,false,null,false,dt);
+            for(int j=1;j<=96;j++){
+                bear.root.position+=V.forward*(pace*dt);
+                bear.Pose(1+j*dt,pass==0?.775f:1,false,false,pass==1,null,false,dt);
+                if(j>=72&&j%8==0){
+                    var aim=bear.root.position+V.up*(pass==0?4.42f:3.58f)+V.forward*(pass==0?.423f:1.04f);
+                    Frame(bear.root,aim,pass==0?10.39f:9.78f,68,6,j/8-9,pass);
+                }
+            }
+        }
+        Save("stride");bear.root.gameObject.SetActive(false);
     }
     public static string Run(){
         if(!Application.isBatchMode||Application.isPlaying||SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
