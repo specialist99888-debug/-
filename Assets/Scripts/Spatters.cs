@@ -71,7 +71,7 @@ public sealed partial class Shift
         s.mark.localScale=V.one*size*.14f;s.mark.gameObject.SetActive(true);
     }
     int foamIndex;
-    void SprayBlood(V origin,V impulse,int count,float scale=1,bool foam=false){
+    void SprayDroplets(V origin,V impulse,int count,float scale=1,bool foam=false){
         if(!eye||(eye.transform.position-origin).sqrMagnitude>95*95)return;
         for(int i=0;i<count;i++){
             ref Drop d=ref drops[foam?80+foamIndex++%32:dropIndex++%80];
@@ -91,8 +91,8 @@ public sealed partial class Shift
         bool heavy=kind==5;
         spot.y=FloorHeight(spot,out _,out bool wet);
         sound.At(heavy?"crash":wet?"splash":kind==0?"wood":kind==3?"rustle":"mud",spot,heavy?1.26f:1.55f);
-        SprayBlood(spot+up*.155f,forward*1.88f,heavy?38:14,heavy?1.6f:.73f);
-        if(wet)SprayBlood(spot+up*.047f,up*1.92f,27,1,true);
+        SprayDroplets(spot+up*.155f,forward*1.88f,heavy?38:14,heavy?1.6f:.73f);
+        if(wet)SprayDroplets(spot+up*.047f,up*1.92f,27,1,true);
         PoolBlood(spot,heavy?1.72f:kind==3?.37f:.63f);
         if(heavy){
             PoolBlood(spot+side*1.82f,.9f);
@@ -127,7 +127,7 @@ public sealed partial class Shift
             if((t<last||last<0)&&t<.34f){
                 V chest=pos+up*chestAt[kind]+dir*(i==N?1.66f:.14f);
                 sound.At(lastSound[kind],chest,kind==4?1.43f:.82f);
-                SprayBlood(chest,-dir*2.44f,i==N?45:24,i==N?1.55f:.94f);
+                SprayDroplets(chest,-dir*2.44f,i==N?45:24,i==N?1.55f:.94f);
             }
             if(t>=landAt[kind]&&last<landAt[kind]&&t<landAt[kind]+.34f)FinalImpact(kind,pos,dir);
         }

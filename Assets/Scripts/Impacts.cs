@@ -26,7 +26,7 @@ public sealed partial class Shift
             splinters[i]=g.Make(fx,timber?"Щепа":"Кристалл");
             splinters[i].gameObject.SetActive(false);
         }
-        InitBlood(fx);
+        InitBlood(fx);PrepareTracks(fx);
         InitFireFX(fx);
     }
     void BreakOff(Contract.Crew worker,ResinField.Deposit deposit)
@@ -67,7 +67,7 @@ public sealed partial class Shift
     void UpdateImpacts(float dt,bool title)
     {
         Sawdust(dt,title);
-        UpdateBlood(dt,title);
+        UpdateBlood(dt,title);ReadPaws(dt,title);
         UpdateFireFX(dt,title);
         if(!title)for(int i=0;i<N;i++){
             var p=game.crew[i];

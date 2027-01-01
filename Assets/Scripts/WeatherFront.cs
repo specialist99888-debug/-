@@ -13,8 +13,8 @@ public sealed partial class Shift
     float weatherClock;
     int rippleIndex;
     readonly Vector4[] circles=new Vector4[10];
-    readonly bool[] leftWake=new bool[N+1];
-    readonly V[] lastWake=new V[N+1];
+    readonly bool[] leftWake=new bool[N];
+    readonly V[] lastWake=new V[N];
 
     // Seed, velocity and volume are baked once. The shader wraps the volume
     // around the viewpoint, but each drop falls in world space under a roof test.
@@ -68,7 +68,7 @@ public sealed partial class Shift
         leftWake[index]=!leftWake[index];
         V across=V.Cross(V.up,travel.normalized)*(leftWake[index]?1:-1);
         lastWake[index]=p;
-        SplashRing(p+across*(index==N?.94f:.166f),size*Mathf.Lerp(.76f,1.083f,depth));
+        SplashRing(p+across*.166f,size*Mathf.Lerp(.76f,1.083f,depth));
     }
     void WeatherFront(bool title,float rain,float dt){
         if(!shower)return;
@@ -87,7 +87,6 @@ public sealed partial class Shift
         if(!title&&water){
             for(int i=0;i<N;i++)if(game.crew[i]!=null&&!game.crew[i].Dead)
                 Ripples(i==local?bodies[local].transform.position:workers[i].root.position,i,.87f,.741f);
-            if(game.BearVisible)Ripples(beast.root.position,N,2.1f,2.2f);
         }
         Shader.SetGlobalVectorArray("_Ripples",circles);
     }

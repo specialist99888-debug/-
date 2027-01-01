@@ -179,13 +179,13 @@ public sealed partial class Shift
         var point=h.point;var n=h.normal;var kind=h.surface;
         if(kind==Contact.Air||!me.Near(point,165))return;
         if(kind==Contact.Blood){
-            SprayBlood(point,n*1.35f+dir*.6f,play?12:3,play?.94f:.71f);
+            SprayDroplets(point,n*1.35f+dir*.6f,play?12:3,play?.94f:.71f);
             if(play)sound.At("wet",point,1.31f);
             return;
         }
         if(kind==Contact.Water){
             SplashRing(point,play?1.12f:.52f);
-            SprayBlood(point,n*3,play?13:3,.87f,true);if(play)sound.At("splash",point,.83f);
+            SprayDroplets(point,n*3,play?13:3,.87f,true);if(play)sound.At("splash",point,.83f);
             return;
         }
         bool hard=kind==Contact.Steel||kind==Contact.Armour||kind==Contact.Stone;

@@ -140,7 +140,7 @@ public sealed partial class Shift : MonoBehaviour
         if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
         if(overlay!=null&&overlay.canvas)Destroy(overlay.canvas.gameObject);
         field?.ReleaseForest();ReleasePicture();FreeFauna();FreeTraps();if(briar!=null)RemoveRig(briar.root);
-        particles.Release();
+        particles.Release();tracks?.Release();if(clodMesh)Destroy(clodMesh);
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
         if(!Application.isBatchMode){Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
