@@ -55,7 +55,7 @@ public static class GrovePlate
             depth[k]=z;image[k]=paint;
         }
     }
-    static void Frame(Transform rig,V look,float size,float yaw,float pitch,int col,int row,bool cast=true){
+    static void Frame(Transform rig,V look,float size,float yaw,float pitch,int col,int row,bool cast=true,bool floor=false){
         Q turn=Q.Euler(pitch,yaw+180,0);
         V forward=turn*V.forward,up=turn*V.up,right=turn*V.right;
         V Project(V world){
@@ -64,7 +64,17 @@ public static class GrovePlate
         }
         for(int y=0;y<h;y++){
             var clr=Color32.Lerp(new Color32(44,55,61,255),new Color32(118,127,116,255),y/(float)h);
-            for(int x=0;x<w;x++){int id=x+y*w;depth[id]=1e6f;image[id]=clr;}
+            V line=look+(up*(h*.5f-y)-right*(w*.5f))*(size/h);
+            line-=forward*(line.y/forward.y);
+            float fade=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.487f,.677f,y/(float)h));
+            if(floor)clr=Color32.Lerp(new Color32(38,57,79,255),new Color32(181,161,127,255),Mathf.SmoothStep(0,1,y/(float)h));
+            for(int x=0;x<w;x++){
+                int id=x+y*w;depth[id]=1e6f;image[id]=clr;
+                if(!floor||fade<=0)continue;
+                V q=line+right*(size*x/h);
+                float edge=Mathf.Min(Mathf.Abs(q.x-2*Mathf.Round(q.x*.5f)),Mathf.Abs(q.z-2*Mathf.Round(q.z*.5f)));
+                if(edge<.026f)image[id]=Color32.Lerp(clr,new Color32(235,197,143,255),fade*.39f);
+            }
         }
         foreach(var f in rig.GetComponentsInChildren<MeshFilter>(false)){
             Mesh m=f.sharedMesh;
@@ -208,6 +218,42 @@ public static class GrovePlate
             }
         }
         Save("stride");bear.root.gameObject.SetActive(false);
+    }
+    // Run in small standalone chunks. A fixed substep replays the same
+    // animation before every chunk so that the track has no visible cuts.
+    public static string Stride(int start,int count){
+        if(!Application.isBatchMode||Application.isPlaying||SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null
+           ||start<0||count>90||count<1||start+count>330)throw new InvalidOperationException("Bad proof request");
+        var preview=UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+        GameObject go=new GameObject("Stride proof");
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,preview);
+        try{
+            var b=new BearArt(go.transform);
+            folder+="/Stride";
+            Begin(800,528,1);
+            const float dt=1f/60;
+            for(int n=0;n<2*(start+count);n++){
+                float t=n*dt;
+                float Ramp(float a,float z)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,z,t));
+                float walk=Ramp(1.13f,2),run=Ramp(5.47f,6.53f),stop=Ramp(8.54f,9.43f);
+                float speed=walk*(6.22f+run*10.48f)*(1-stop);
+                b.root.position+=V.forward*(speed*dt);
+                b.Pose(t,speed/8,false,false,t>5.85f&&t<9,null,false,dt);
+                b.SapPlates(2);
+                if(n%2!=1||n/2<start)continue;
+                float low=Ramp(5.75f,6.37f)*(1-Ramp(8.77f,9.4f));
+                V aim=b.root.position+V.up*(4.354f-low*.737f)+V.forward*(.331f+low*.96f);
+                float yaw=8+69*Ramp(.07f,4.1f)-105*Ramp(5.06f,10.45f);
+                Frame(b.root,aim,10.777f-low*.889f,yaw,9+4*Ramp(2,5)-5*Ramp(7,10),0,0,true,true);
+                Save((n/2).ToString("D4"));
+            }
+            return $"PASS {start}..{start+count-1}";
+        }finally{
+            var mesh=new HashSet<Mesh>();
+            foreach(var filter in go.GetComponentsInChildren<MeshFilter>(true))if(filter.sharedMesh)mesh.Add(filter.sharedMesh);
+            foreach(var item in mesh)UnityEngine.Object.DestroyImmediate(item);
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(preview);
+        }
     }
     public static string Run(){
         if(!Application.isBatchMode||Application.isPlaying||SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
