@@ -115,7 +115,7 @@ type packet struct {
 type joinRequest struct {
 	Op, Name, Code, Pass, Save string
 	V                          int
-	Open                       bool
+	Open, Grove                bool
 	Map, Notes, Tips           int
 }
 type card struct {
@@ -125,7 +125,7 @@ type card struct {
 type party struct {
 	h                                                    *edge
 	code, id                                             string
-	open, ready, running, done, closed                   bool
+	open, ready, running, done, closed, grove            bool
 	leader                                               int
 	players                                              [seats]*peer
 	visitors                                             [seats]string
@@ -173,11 +173,11 @@ func (p *peer) queue(b packet) {
 }
 func (p *peer) reply(fields map[string]any) { b, _ := json.Marshal(fields); p.queue(packet{true, b}) }
 func (p *peer) problem(reason string)       { p.reply(map[string]any{"op": "error", "why": reason}) }
-func (p *peer) listing() {
+func (p *peer) listing(grove bool) {
 	list := make([]card, 0, len(p.h.rooms))
 	for _, r := range p.h.rooms {
 		// Closed parties never enter the response, even when full or starting up.
-		if !r.open || r.done || !r.ready || r.leader < 0 || r.players[r.leader] == nil || r.players[r.leader].leaving {
+		if r.grove != grove || !r.open || r.done || !r.ready || r.leader < 0 || r.players[r.leader] == nil || r.players[r.leader].leaving {
 			continue
 		}
 		v := r.view
@@ -247,7 +247,7 @@ func (p *peer) serve(w http.ResponseWriter, r *http.Request) {
 			} else if p.party == nil {
 				switch req.Op {
 				case "list":
-					p.listing()
+					p.listing(req.Grove)
 				case "join", "create", "resume", "quick":
 					p.join(req)
 				default:
@@ -438,6 +438,7 @@ func (a *party) remember(data []byte, finished bool) {
 type archive struct {
 	ID, Code string
 	Open     bool
+	Grove    bool
 	Visitors [seats]string
 	Data     []byte
 }
@@ -461,7 +462,7 @@ func (h *edge) unseal(req joinRequest) (archive, bool) {
 	return a, false
 }
 func (a *party) seal(data []byte) []byte {
-	body, _ := json.Marshal(archive{a.id, a.code, a.open, a.visitors, data})
+	body, _ := json.Marshal(archive{ID: a.id, Code: a.code, Open: a.open, Grove: a.grove, Visitors: a.visitors, Data: data})
 	iv := randomBytes(a.h.aead.NonceSize())
 	return a.h.aead.Seal(iv, iv, body, []byte("PineCampaign12"))
 }
@@ -507,7 +508,7 @@ func (p *peer) join(req joinRequest) {
 		}
 	} else if req.Op == "quick" {
 		for _, row := range h.rooms {
-			if !row.open || !row.ready || row.done || row.size() == 0 || row.size() >= seats {
+			if row.grove != req.Grove || !row.open || !row.ready || row.done || row.size() == 0 || row.size() >= seats {
 				continue
 			}
 			if a == nil || (!row.running && a.running) || (row.running == a.running && row.size() > a.size()) {
@@ -518,6 +519,13 @@ func (p *peer) join(req joinRequest) {
 			p.problem("empty")
 			return
 		}
+	}
+	// Keep classic rooms playable. Legacy clients cannot draw roots, animals,
+	// cables or the new post. A new host may upgrade a saved old flight, but
+	// an older client cannot silently downgrade the work of the entire crew.
+	if !req.Grove && (save.Grove || a != nil && a.grove) {
+		p.problem("version")
+		return
 	}
 	if a == nil {
 		if h.count.Load() >= int32(h.limit) {
@@ -530,7 +538,7 @@ func (p *peer) join(req joinRequest) {
 		}
 		now := time.Now()
 		ctx, cancel := context.WithCancel(context.Background())
-		a = &party{h: h, code: save.Code, id: save.ID, open: req.Open, leader: -1, created: now, lastResponse: now, visitors: save.Visitors, stop: cancel, send: make(chan []byte, 256)}
+		a = &party{h: h, code: save.Code, id: save.ID, open: req.Open, grove: req.Grove, leader: -1, created: now, lastResponse: now, visitors: save.Visitors, stop: cancel, send: make(chan []byte, 256)}
 		if a.id == "" {
 			a.id = hex.EncodeToString(randomBytes(16))
 		} else {
@@ -546,6 +554,9 @@ func (p *peer) join(req joinRequest) {
 		if save.Data != nil {
 			header[0] = 1
 			header = append(header, save.Data...)
+		}
+		if !a.grove {
+			header[0] |= 2
 		}
 		a.post(1, 0, header)
 	}
@@ -667,7 +678,7 @@ func main() {
 	handlers.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":4}", revision, int(time.Since(launched).Seconds()), h.count.Load())
+		fmt.Fprintf(w, "{\"version\":%d,\"uptime\":%d,\"workers\":%d,\"build\":5}", revision, int(time.Since(launched).Seconds()), h.count.Load())
 	})
 	handlers.HandleFunc("GET /play", func(w http.ResponseWriter, r *http.Request) {
 		(&peer{h: h, slot: -1, out: make(chan packet, 96), pulse: make(chan struct{}, 1)}).serve(w, r)
