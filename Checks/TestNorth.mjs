@@ -14,8 +14,52 @@ async function until(test,label,ms=12000){
  do{if(test())return;await delay(15)}while(now()<deadline);
  throw new Error("Timeout: "+label);
 }
+const forestry=!online||process.argv.includes('--forest');
+// Full reliable events in addition to movement deltas. Only observe the
+// server; no camera, device, game client or synthetic checkpoint is needed.
+function fieldEvent(seat,b){
+ assert(b.length<=2049);
+ if(b[1]===6){assert.equal(b[2],3);seat.ops=true;return}
+ if(b[1]===8){
+  assert.equal(b.length,15);
+  for(const off of [3,7,11])assert(Number.isFinite(b.readFloatLE(off)));
+  seat.effects++;return
+ }
+ if(b[1]!==7)return;
+ assert.equal(b[2],4,'woodland edition');
+ assert(b[3]<=100,'rage');assert(b[6]<=2,'instinct');
+ let p=7+8+(b[6]===0?0:24)+12+6*5;
+ // Public tests run a new contract and never use the rack.
+ assert.deepEqual([...b.subarray(p,p+3)],[1,1,1]);p+=3;
+ for(let i=0;i<9;i++)assert.equal(b[p++],0);
+ let count=0,species=0;
+ const animals=[];
+ for(let i=0;i<18;i++){
+  const kind=b[p++];if(!kind)continue;
+  assert(kind<=4);count++;species|=1<<kind;
+  assert(b[p]<=7);
+  assert(Math.abs(b.readInt16LE(p+2))<=30000);
+  assert(Math.abs(b.readInt16LE(p+4))<=30000);
+  assert(Number.isFinite(b.readFloatLE(p+11)));
+  animals.push({index:i,kind,serial:b[p+1],x:b.readInt16LE(p+2),z:b.readInt16LE(p+4),health:b[p+15]});
+  p+=16;
+ }
+ assert.equal(p+18+4,b.length,'tape and stare');
+ assert.equal(b[p+3],0,'no unsolicited hunt at camp');
+ seat.forest++;seat.animals=animals;
+ if(count>=3){
+  seat.maxCount=Math.max(seat.maxCount,count);
+  seat.species|=species;
+  seat.shared.push(b);
+  if(seat.shared.length>36)seat.shared.shift();
+ }
+}
+function sameHerd(team){
+ return team[0].shared.some(snapshot=>team.every(q=>q.ops&&q.shared.some(b=>snapshot.equals(b))));
+}
 class Seat{
  constructor(i,pass=randomBytes(16).toString('hex')){
+  this.forest=this.species=this.maxCount=this.effects=0;this.ops=false;this.shared=[];
   this.name='Бригада '+(i+1);this.pass=pass;this.seq=0;this.bytes=0;this.frames=0;this.saved=0;this.stamps=[];this.delays=[];this.pulses=new Map();people.push(this)
  }
  async connect(){
@@ -45,6 +89,7 @@ class Seat{
    return;
   }
   let b=Buffer.from(d);this.bytes+=b.length;
+  if(forestry&&b[0]===2)fieldEvent(this,b);
   if(b[0]===10){let stamp=b.readUInt32LE(1);this.delays.push(now()-this.pulses.get(stamp));this.pulses.delete(stamp)}
   if(b[0]===5){this.saved++;this.savedTime=b.readInt32LE(6);this.save=b.subarray(11).toString('base64')}
   if(b[0]===3)this.voice=true;
@@ -67,7 +112,8 @@ class Seat{
  info(){
   const median=v=>[...v].sort((a,b)=>a-b)[Math.floor(v.length/2)];
   const gaps=this.stamps.slice(1).map((t,j)=>t-this.stamps[j]);
-  console.log("slot",this.room?.slot,"frames",this.frames,"save count",this.saved,"time",this.time.toFixed(2),"net",Math.round(median(this.delays))+"ms","frame",Math.round(median(gaps))+"ms","bytes",this.bytes)
+  const ms=v=>v.length?Math.round(median(v))+"ms":"pending";
+  console.log("slot",this.room?.slot,"frames",this.frames,"save count",this.saved,"time",this.time.toFixed(2),"net",ms(this.delays),"frame",ms(gaps),"bytes",this.bytes)
  }
 }
 async function test(){
@@ -97,11 +143,19 @@ async function test(){
   for(let p of team)p.input(0,i<25?1:0);
   await delay(33)
  }
+ if(forestry){
+  await until(()=>team.every(q=>q.species===30&&q.maxCount>=9)&&sameHerd(team),'six seats looking at one herd');
+  console.log('PASS six matching forest frames, four species, 3 traps,',first.maxCount,'animals');
+ }
  await first.leave();await until(()=>team[1].room.leader===1,'leader succession');
  let back=new Seat(0,first.pass);await back.connect();back.cmd('join',{code});
  await until(()=>back.room?.slot===0&&back.time>=first.time,'reconnect');
  console.log('Host migration, live movement and reconnect PASS');
  team[0]=back;
+ if(forestry){
+  await until(()=>back.frames>=4&&back.maxCount>=9&&sameHerd(team),'reconnected client receives the same forest');
+  console.log('PASS reconnect shares the same herd and supplies');
+ }
  const latest=team[5];for(let p of team){await p.leave();p.info();assert.ok(p.save)}
  const baseline=latest.savedTime;
  await delay(35);
@@ -110,7 +164,21 @@ async function test(){
  await until(()=>again.gather&&again.room.ready,'cold resume',70000);
  assert(again.room.code===code&&again.room.slot===5&&again.room.leader===5);
  assert.equal(again.room.id,latest.room.id);assert.equal(Math.floor(again.time),baseline);
+ if(forestry){
+  // Compare before time starts. A newly generated herd can have the same size.
+  await until(()=>again.ops&&again.animals?.length>=9,'frozen woodland on resume');
+  for(const old of latest.animals){
+   const same=again.animals.find(a=>a.index===old.index);
+   assert(same&&same.serial===old.serial&&same.kind===old.kind&&same.health===old.health,'same individual returned');
+   assert(Math.hypot(old.x-same.x,old.z-same.z)<25*4,'animal did not relocate');
+  }
+  console.log('PASS saved animal identities, health and positions restored before countdown');
+ }
  again.cmd('start');await until(()=>!again.gather&&again.time>baseline+.8,'resumed time');
+ if(forestry){
+  await until(()=>again.ops&&again.maxCount>=latest.maxCount&&again.species===30,'saved forest after cold restart');
+  console.log('PASS restored forest,',again.maxCount,'animals after restart');
+ }
  await again.leave();again.info();
  console.log("PASS New Unity process restored campaign and crew progress");
 }
