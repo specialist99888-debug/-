@@ -163,7 +163,10 @@ public static class GrovePlate
         for(int i=0;i<4;i++){
             Frame(art.root,Contract.Ranger+V.up*1.93f,4.914f,90+i*90+11,i==2?-3:8,i%2,i/2);
         }
-        Save("station");art.root.gameObject.SetActive(false);
+        Save("station");
+        Begin(756,556,1);
+        Frame(art.root,Contract.Recorder,1.12f,-90,-10,0,0,false);
+        Save("recorder");art.root.gameObject.SetActive(false);
     }
     static void GateWire(Transform root){
         var art=new SnareArt(root);

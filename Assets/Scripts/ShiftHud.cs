@@ -89,7 +89,7 @@ public sealed partial class Shift
             float range=Contract.Flat(me.p-parcel.centre);
             if(me.Calling&&range>3.1f&&range<140)
                 TagAt(parcel.centre+up*1.4f,"ГРУЗ   "+Mathf.RoundToInt(range)+" м",Gold,164,true);
-            if(camp&&!depart&&game.time<54&&drawField!=null)FreightPlaque(parcel.Sector,parcel.Price);
+            if(camp&&!depart&&game.time<54&&drawField!=null&&!TapeVisible())FreightPlaque(parcel.Sector,parcel.Price);
         }
         if(quiet&&post>=0&&game.stations[post]<2&&game.NearbyJob(me)<0){
             var spot=game.ConsolePos(post);
@@ -241,7 +241,7 @@ public sealed partial class Shift
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел");
             EdgePrompt(status,me.Stock==0?Coral:Gold,H-194);
         }
-        if(quiet)RangerLabels(mx,my,inCombat);
+        if(quiet){RangerLabels(mx,my,inCombat);if(!carrying&&TapeVisible())TapeReadout();}
         if(me.Dressing)hint="";
         if(hint!=""&&quiet&&drawField!=null)Prompt(hint,extra,mx,my);
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}

@@ -7,7 +7,7 @@ public static partial class Structures
 {
     // One electrically independent corner of the perimeter. The pressure
     // needle, bell and stock are physical readouts of the authoritative grove.
-    public sealed class RangerArt
+    public sealed partial class RangerArt
     {
         public readonly Transform root,needle,bell,alarm,crank;
         public readonly Transform[] shelf=new Transform[3];
@@ -21,6 +21,7 @@ public static partial class Structures
             var centre=V(0,2.073f,.164f);
             Dial(g,centre);
             Tools(g);
+            RecorderPanel(g);
             root=Place(g,parent,"Пост егеря",Contract.Ranger,90);
             Solid(root,V(0,.485f,-.044f),V(3.964f,.968f,1.064f));
             Solid(root,V(0,1.719f,.436f),V(3.97f,1.551f,.151f));
@@ -32,6 +33,7 @@ public static partial class Structures
             g.Box(V(0,-.044f,.003f),V(.057f,.132f,.016f),Red);
             g.Rod(-Z*.031f,Z*.013f,.046f,.046f,Rubber,12);
             g.Rod(-Z*.041f,Z*.011f,.027f,.027f,Brass);
+            BuildRecorder();
             needle=Place(g,root,"Ярость",centre-Z*.112f);
             g=new Geo();
             g.Rod(Y*.017f,-Y*.096f,.071f,.161f,Brass,14);
@@ -174,8 +176,8 @@ public static partial class Structures
             Label(g,p+V(.263f,-.052f,-.081f),X,"100",.057f,Red);
         }
         static void Tools(Geo g){
-            // A topographic field card with push-pins on the left. Spare
-            // coils, oversize screws and a work glove on the opposite pegboard.
+            // A topographic field card with push-pins on the left. A lever below
+            // the field recorder operates the stock mechanism.
             B(g,-1.191f,2.049f,.294f,1.19f,.836f,.106f,Dark);
             B(g,-1.191f,2.051f,.229f,1.102f,.753f,.046f,"d2b07c");
             for(int j=-2;j<=2;j++){
@@ -190,18 +192,6 @@ public static partial class Structures
                 last=a;
             }
             for(int i=-1;i<=1;i++)Pine(g,V(-1.44f+i*.091f,1.805f,.147f),X,.113f,Teal);
-            for(int j=0;j<3;j++){
-                float x=.807f+j*.336f;
-                B(g,x,2.383f,.276f,.07f,.087f,.234f,Iron);
-                g.Rod(V(x,2.422f,.169f),V(x,2.023f,.17f),.032f,.032f,SteelColour,6);
-                if(j<2){
-                    g.Rod(V(x,2.11f,.17f),V(x,1.866f,.17f),.06f,.055f,j==0?Red:Gold,7);
-                    B(g,x,1.956f,.165f,.117f,.049f,.122f,Dark);
-                }else{
-                    g.Rod(V(x,2.295f,.168f),V(x,1.906f,.168f),.082f,.064f,Ink,6);
-                    for(int i=0;i<6;i++)g.Rod(V(x,2.237f-i*.058f,.168f),V(x,2.274f-i*.058f,.168f),.081f,.073f,RimColour);
-                }
-            }
             B(g,1.79f,1.025f,-.551f,.221f,.275f,.147f,Iron);
             g.Rod(V(1.794f,1.056f,-.543f),V(1.794f,1.056f,-.632f),.089f,.09f,Gold,10);
         }
@@ -211,6 +201,7 @@ public static partial class Structures
             if(root.gameObject.activeSelf!=enabled)root.gameObject.SetActive(enabled);
 #if !PINE_WORKER
             if(!enabled)return;
+            ShowRecorder(c,time);
             var grove=c?.woods;
             float age=24-(grove?.alarm??0);
             float pulse=age<2.8f?Mathf.Sin(age*13.8f)*(1-age/2.8f):0;

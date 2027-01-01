@@ -52,7 +52,7 @@ public sealed partial class Contract
         V a=p.Aim,eye=AtEyes(p);
         if(a.x<=.18f)return false;
         V hit=eye+a*((Recorder.x-eye.x)/a.x);
-        return Mathf.Abs(hit.z-Recorder.z)<.614f&&Mathf.Abs(hit.y-Recorder.y)<.445f;
+        return Mathf.Abs(hit.z-Recorder.z)<.614f&&Mathf.Abs(hit.y-Recorder.y)<.395f;
     }
     public string RecorderBlock(){
         if(!ForestEnabled||state!=Result.Live||Airborne||gathering)return "Пост закрыт";
@@ -92,7 +92,7 @@ public sealed partial class Contract
             Tell(id,"Вы отозвали голос","");return;
         }
         if(a.Signed(id)&&PollTime-a.ballot<.62f)return;
-        PlayHands(p,Gesture.Turn);
+        PlayHands(p,Gesture.Press);
         AtWood(ForestCue.Press,Recorder);woodsDirty=true;ClearRest();
         // Solo takes two deliberate presses. A crew needs separate votes
         // at the actual switch and cannot start by simply losing a member.

@@ -99,6 +99,7 @@ public sealed partial class Contract
     public Vector3? WorkContact(Crew p){
         int w=p.task;
         if(w<0&&p.actionTime>0&&p.action is Gesture.Turn or Gesture.Repair or Gesture.Pull or Gesture.Search or Gesture.Press){
+            if(p.action==Gesture.Press&&AtRecorder(p))return Recorder+new Vector3(-.122f,-.208f,-.384f);
             if(AtRanger(p))return p.action==Gesture.Turn?Ranger+new Vector3(-.698f,1.08f,-1.794f):
                 RackPoint(TrapChoice(p))+new Vector3(.431f,.151f,0);
             int site=District.Site(p.p);

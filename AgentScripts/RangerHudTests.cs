@@ -67,11 +67,32 @@ public static class RangerHudTests
                 t.Wait(.79f);
                 Verify("Вернуть","Колесо");
             }
+            c.time=40;
+            t.Move(0,new V(4.09f,0,Contract.Recorder.z),90,-12);
+            Verify("Голосовать за вызов","Запишите рёв");
+            t.Send(0,Op.RecordTape);Verify("Отозвать голос","Голоса  1 / 4");
+            t.Check(c.Hands(0).kind==Contract.Gesture.Press&&c.WorkContact(p).HasValue&&
+                V.Distance(c.WorkContact(p).Value,Contract.Recorder)<.51f,"finger reaches switch");
+            var deck=c.FieldTape;
+            deck.Close();deck.live=true;deck.day=1;c.warning=7.6f;
+            Verify("К защите дизеля","Колокол вызвал");
+            c.warning=0;c.dayVisit=31;c.bossHP=c.bossMax=4800;c.bear=V.forward*38;
+            Verify("Подманите","ЗАПИСЬ");
+            c.bear=V.forward*14;deck.track=2.7f;deck.lost=2.6f;
+            Verify("К посту","ЗАПИСЬ");
+            deck.lost=0;c.threat=Contract.Threat.Howl;c.brace=1.5f;
+            Verify("В укрытие","ЗАПИСЬ");
+            c.threat=Contract.Threat.None;c.brace=0;deck.roar=true;deck.track=15.8f;
+            Verify("Рёв записан","ЗАПИСЬ");
+            deck.live=false;deck.value=600;deck.track=16;c.dayVisit=0;
+            Verify("Забрать запись","Заберите радиокейс");
+            deck.Reset();c.bossHP=c.bossMax=0;
             t.Move(0,District.Ground(V.forward*17),0,29);
             p.tool=3;p.longGun=true;p.mag=0;p.rounds=4;
             Verify("УСТАНОВИТЬ","Перезарядить");
             Set("settingTrap",true);
-            Verify("Поставить","Отмена");
+            Verify("Дождитесь конца действия","Отмена");
+            t.Wait(.8f);Verify("Поставить","Отмена");
             var blue=(TrapArt[])Read("blueprint");
             t.Check(blue[2].root.gameObject.activeSelf,"preview live");
             t.Send(0,Op.SetTrap);t.Draw();

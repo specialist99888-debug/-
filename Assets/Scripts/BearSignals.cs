@@ -10,7 +10,7 @@ public sealed partial class Shift
         bool handsFull=game.Carrying(local);
         bool ready=me.flashes>0&&me.blind<=0&&game.courier!=local;
         if(game.Warning){
-            label=game.prey==local?"ВАШ СЛЕД   /   Погасите фонарь и укройтесь":"СЛЕД   /   "+(game.crew[game.prey]?.name??"Бригада");
+            label=game.Recording?"НА ЖИВЦА   /   К защите дизеля":game.prey==local?"ВАШ СЛЕД   /   Погасите фонарь и укройтесь":"СЛЕД   /   "+(game.crew[game.prey]?.name??"Бригада");
             progress=1-game.warning/Contract.TrailWarning;ink=Gold;
         }else if(game.hunting&&me.Near(game.bear,38)){
             float range=Contract.Flat(me.p-game.waveOrigin);
@@ -28,7 +28,8 @@ public sealed partial class Shift
                 return;
             }else if(game.ChargingUp&&me.Near(game.bear,25)){
                 ready&=game.FlashOnTarget(me)&&game.CanBlind;
-                label=game.threat==Contract.Threat.Howl?
+                label=game.Recording&&!game.FieldTape.roar&&game.threat==Contract.Threat.Howl?
+                   "РЁВ   /   За укрытие, дайте записать":game.threat==Contract.Threat.Howl?
                    (game.InSearchlight&&ready?"РЁВ   /   X   Спасти прожектор":ready?"РЁВ   /   X   Вспышка или укрытие":"РЁВ   /   За укрытие"):
                    (handsFull?"ТОПОТ   /   G   Освободите руки":"ТОПОТ   /   Прыгните перед волной");
                 progress=1-game.brace/game.AttackDuration;

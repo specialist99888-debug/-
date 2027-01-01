@@ -47,6 +47,11 @@ public sealed partial class Shift
             Submit(Input.GetKeyDown(KeyCode.Space)?Op.Jump:Input.GetKeyDown(KeyCode.F)?Op.Lamp:Op.None);return true;
         }
         if(me.ThroughScope)return false;
+        if(game.AtRecorder(me)){
+            if(e){Submit(Op.RecordTape);return true;}
+            if(g||r){Submit();return true;}
+            return false;
+        }
         K shelf=ShelfSelection();
         if(shelf!=K.Empty){
             if(wheel!=0){
@@ -128,9 +133,14 @@ public sealed partial class Shift
         if(settingTrap&&pocket!=K.Empty){
             string reason=game.Stakeout(local,out _,out _,yaw,pitch);
             hint=reason==""?"E   Поставить   /   "+Contract.TrapName(pocket):reason;
+            if(me.actionTime>0||me.cool>0||me.reload>0||me.cycling){
+                hint="Дождитесь конца действия";
+                extra="Затем E   Поставить    /    G   Отмена";return true;
+            }
             extra=reason==""?"Повернитесь для выбора направления    G   Отмена":"Переместитесь или повернитесь    G   Отмена";
             return true;
         }
+        if(game.AtRecorder(me)){TapeHint(ref hint,ref extra);return true;}
         K shelf=ShelfSelection();
         if(shelf!=K.Empty){
             int stock=game.woods.kits[(int)shelf];
@@ -151,6 +161,7 @@ public sealed partial class Shift
     void RangerLabels(float mx,float my,bool combat){
         if(!game.ForestEnabled||game.state!=End.Live||game.Airborne||me.Dead||me.ThroughScope||game.Tunes(local))return;
         if(game.AtRanger(me)&&TrapFocus){
+            bool tape=game.AtRecorder(me);
             K part=ShelfSelection();
             float x=mx-253,y=108;
             if(drawField==null)return;
@@ -159,8 +170,9 @@ public sealed partial class Shift
             if(game.Rage>0)drawField.ink.Bar(x+17,y+34,2.11f*game.Rage,4,game.Rage>=55?poppy:ember,2);
             Label(x+14,y+3,238,32,"ЯРОСТЬ   "+game.Rage+" / 100",18,game.Rage>=55?Coral:Gold,0,true);
             Label(x+235,y+4,252,31,"Доски  "+game.boards+"     Детали  "+game.steel,16,Snow,2);
-            Label(x+12,y+36,482,32,Contract.TrapUse(part),17,Teal,1);
-            V q=eye.WorldToViewportPoint(Contract.RackPoint(part)+new V(.463f,.181f,0));
+            string use=tape?"НА ЖИВЦА    /    Охраняйте дизель во время записи":Contract.TrapUse(part);
+            Label(x+12,y+36,482,32,use,17,Teal,1);
+            V q=eye.WorldToViewportPoint(tape?Contract.Recorder:Contract.RackPoint(part)+new V(.463f,.181f,0));
             if(q.z>.1f&&q.x>.08f&&q.x<.92f&&q.y>.17f&&q.y<.85f){
                 float sx=q.x*W,sy=(1-q.y)*H;
                 for(int s=-1;s<=1;s+=2){
