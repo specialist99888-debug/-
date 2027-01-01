@@ -3,7 +3,7 @@ param([string]$GamePath="",[switch]$Graphics,[switch]$VerifyOnly)
 if($VerifyOnly -and $Graphics){throw 'Choose binary verification or a graphics launch'}
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
-if(!$GamePath){$GamePath="$root/Builds/Windows-0.11.0/PINE & PANIC.exe"}
+if(!$GamePath){$GamePath="$root/Builds/Windows-0.12.0/PINE & PANIC.exe"}
 $exe=(Resolve-Path -LiteralPath $GamePath).Path
 & "$PSScriptRoot/CheckSilentBuild.ps1" -GamePath $exe -Retail | Out-Null
 $data=Join-Path (Split-Path -Parent $exe) 'PINE & PANIC_Data'
@@ -40,7 +40,7 @@ if($VerifyOnly){
     "PASS  Release binaries, libraries, network, briefing, absence of the test driver. No player was launched."
     return
 }
-$log=Join-Path $root "Logs/Smoke0110-$((Get-Date).ToString('HHmmssfff')).log"
+$log=Join-Path $root "Logs/Smoke0120-$((Get-Date).ToString('HHmmssfff')).log"
 $render=if($Graphics){''}else{'-nographics'}
 $game=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList "-batchmode -noaudio $render -job-worker-count 2 -logFile `"$log`"" -PassThru
 try {

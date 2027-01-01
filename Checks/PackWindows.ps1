@@ -1,11 +1,11 @@
 # Run from PowerShell 7 after a Windows build.
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
-$folder=Join-Path $root 'Builds/Windows-0.11.0'
+$folder=Join-Path $root 'Builds/Windows-0.12.0'
 $guide=([System.IO.File]::ReadAllText("$root/README.md") -split '## Для разработки')[0]
 $guide=$guide -replace '(?s)\*\*\[Скачать игру.*?(?=## Запуск)',''
 $guide=$guide -replace '\[([^\]]+)\]\(https[^)]+\)','$1'
-$guide=$guide.Replace('Builds/Windows-0.11.0/PINE & PANIC.exe','PINE & PANIC.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
+$guide=$guide.Replace('Builds/Windows-0.12.0/PINE & PANIC.exe','PINE & PANIC.exe').Replace('**','').Replace('## ','').Replace('# ','').Replace([string][char]96,'')
 $guide | Set-Content -LiteralPath "$folder/Как играть.txt" -Encoding utf8BOM
 Copy-Item -LiteralPath "$root/Docs/AudioCredits.md" -Destination "$folder/AudioCredits.md"
 $licenseDir=Join-Path $folder 'Licenses'
@@ -22,7 +22,7 @@ foreach($helper in 'ResinMic.exe','Briefing.mp4'){
     if((Get-FileHash $binary).Hash -ne (Get-FileHash "$root/Assets/StreamingAssets/$helper").Hash){throw "Missing or changed $helper"}
 }
 $items=@("AudioCredits.md","Licenses","PINE & PANIC.exe","UnityPlayer.dll","AMDUnityPlugin.dll","NVUnityPlugin.dll","nvngx_dlss.dll","UnityCrashHandler64.exe","PINE & PANIC_Data","D3D12","MonoBleedingEdge","Как играть.txt")
-$archive=Join-Path $root 'Builds/PINE-and-PANIC-Windows-0.11.0.zip'
+$archive=Join-Path $root 'Builds/PINE-and-PANIC-Windows-0.12.0.zip'
 $files=@(foreach($name in $items){
     $path=Join-Path $folder $name
     if(!(Test-Path -LiteralPath $path)){throw "missing $name"}

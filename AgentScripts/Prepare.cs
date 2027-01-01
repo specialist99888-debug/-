@@ -23,7 +23,7 @@ public static class Prepare
         PlayerSettings.productName="PINE & PANIC";
         PlayerSettings.companyName="Pine District";
         EditorUserBuildSettings.standaloneBuildSubtarget=StandaloneBuildSubtarget.Player;
-        PlayerSettings.bundleVersion="0.11.0";
+        PlayerSettings.bundleVersion="0.12.0";
         // Keep the STP compute shaders in Windows builds. The camera gets
         // a runtime copy with the user's own choice in Shift.InitPicture.
         var pc=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
