@@ -166,8 +166,11 @@ public static class MonsterTests
             int count=actors.childCount;
             game.ShowHorrors(actors,worker.p,2);
             Check(count==5&&actors.childCount==count,"rig reuse across sessions");
-            game.crew[0]=null;Tick(2);
-            Check(Wire(game).Take(Contract.Limit).All(v=>v==0),"disconnect clears slot");
+            game.Remove(0);Tick(2);
+            Check(game.Fallen(0,out _,out float fallTime,out _,out _)&&fallTime>.05f&&
+                !game.ShootHorror(worker,0),"disconnect preserves collapse without a second bounty");
+            Tick(Mathf.CeilToInt(Contract.FallDuration/.05f)+2);
+            Check(Wire(game).Take(Contract.Limit).All(v=>v==0),"unowned slot clears after collapse");
             return $"PASS {checks} checks. Five habitats, creature rigs, snapshot roundtrips, counterplay, damage, cover and salvage.";
         }
     }
