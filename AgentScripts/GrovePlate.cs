@@ -89,7 +89,7 @@ public static class GrovePlate
                 int a=indices[i],b=indices[i+1],c=indices[i+2];
                 V normal=V.Cross(world[b]-world[a],world[c]-world[a]).normalized;
                 if(cast)Tri(shadows[a],shadows[b],shadows[c],default,true);
-                if(V.Dot(normal,forward)>0)continue;
+                if(V.Dot(normal,forward)>0)normal=-normal;
                 Color32 k=coloured?cols[a]:new Color32(150,145,141,0);
                 float dot=V.Dot(normal,key);
                 float value=k.a==255?1.32f:.742f+.129f*normal.y+Mathf.Max(0,dot)*.323f+(dot>0?.094f:0);
@@ -131,6 +131,30 @@ public static class GrovePlate
         }
         Save("woodland");
     }
+    static void Traps(Transform root){
+        Begin(372,366,4,3);
+        int row=0;
+        foreach(var kind in new[]{Contract.Tackle.Brake,Contract.Tackle.Beacon,Contract.Tackle.Drum}){
+            bool line=kind==Contract.Tackle.Brake;
+            var model=new TrapArt(root,kind,line);
+            for(int col=0;col<4;col++){
+                model.PlaceAt(V.zero,0,0,col==3?.6f:0,1.31f,true,false);
+                float size=line?1.98f:kind==Contract.Tackle.Beacon?1.41f:1.034f;
+                Frame(model.root,V.up*(kind==Contract.Tackle.Beacon?.51f:.34f),size,201+col*90,col%2==0?18:9,col,row);
+            }
+            model.Show(false);row++;
+        }
+        Save("mechanisms");
+    }
+    static void Station(Transform root){
+        var art=new Structures.RangerArt(root);
+        art.Update(null,.1f);
+        Begin(638,486,2,2);
+        for(int i=0;i<4;i++){
+            Frame(art.root,Contract.Ranger+V.up*1.93f,4.914f,90+i*90+11,i==2?-3:8,i%2,i/2);
+        }
+        Save("station");art.root.gameObject.SetActive(false);
+    }
     public static string Run(){
         if(!Application.isBatchMode||Application.isPlaying||SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
             throw new InvalidOperationException("Run in hidden nographics editor");
@@ -139,7 +163,7 @@ public static class GrovePlate
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,preview);
         try{
             verts=faces=0;
-            Animals(go.transform);
+            Animals(go.transform);Traps(go.transform);Station(go.transform);
             return "PASS "+verts+" submitted vertices, "+faces+" triangles. "+folder;
         }finally{
             var mesh=new HashSet<Mesh>();

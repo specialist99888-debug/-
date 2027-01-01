@@ -10,7 +10,7 @@ public sealed partial class Contract
     // south haul lane. Local -Z is the front of the rack, toward the lane.
     public static readonly V Ranger=new(6.047f,0,-6.688f);
     public const float LineHalf=1.78f,LineDepth=1.91f,TripRange=7.6f,ChimeRange=36;
-    public const float DeviceGap=3.45f;
+    public const float DeviceGap=3.45f,ThrowStart=.236f,Touchdown=.68f;
     public static string TrapName(K kind)=>kind switch{
         K.Brake=>"Трос",K.Beacon=>"Фотоловушка",K.Drum=>"Трещотка",_=>"Пусто"};
     public static string TrapUse(K kind)=>kind switch{
@@ -59,7 +59,7 @@ public sealed partial class Contract
         if(!ForestEnabled||p==null||p.Dead||state!=Result.Live)return null;
         Device best=null;float score=.69f;
         foreach(var d in woods.devices){
-            if(!d.Placed||d.active>0)continue;
+            if(!d.Placed||d.active>0||d.warm>ArmDelay(d.kind)-Touchdown)continue;
             V target=d.point+V.up*.481f;
             V ray=target-AtEyes(p);
             if(ray.sqrMagnitude>3.37f*3.37f||Mathf.Abs(p.p.y-d.point.y)>1.28f)continue;
@@ -78,14 +78,14 @@ public sealed partial class Contract
         foreach(var p in crew)if(p!=null&&DistanceXZ(p.p,at)<.645f*.645f)return false;
         return true;
     }
-    public string Stakeout(int id,out V spot,out float bearing){
+    public string Stakeout(int id,out V spot,out float bearing,float? look=null,float? down=null){
         spot=default;bearing=0;
         var kind=Pocket(id);
         if(kind==K.Empty)return "Сначала возьмите ловушку на посту";
         var p=crew[id];
         if(p==null)return "Нет игрока";
-        bearing=Mathf.DeltaAngle(0,p.yaw);
-        float reach=Mathf.Lerp(2.84f,1.59f,Mathf.InverseLerp(14,61,p.pitch));
+        bearing=Mathf.DeltaAngle(0,look??p.yaw);
+        float reach=Mathf.Lerp(2.84f,1.59f,Mathf.InverseLerp(14,61,down??p.pitch));
         spot=District.Ground(p.p+Arc(bearing)*reach);
         if(!TrapHands(id))return "Освободите руки";
         if(SquareRange(spot)<14.91f)return "Вынесите за ограду";
@@ -133,7 +133,7 @@ public sealed partial class Contract
             if(!AtRanger(p))return;
             if(op==Op.ReturnTrap){
                 if(pocket==K.Empty)return;
-                ReturnTrap(id);PlayHands(p,Gesture.Give);AtWood(ForestCue.Fold,RackPoint(pocket));
+                ReturnTrap(id);PlayHands(p,Gesture.Search);AtWood(ForestCue.Fold,RackPoint(pocket));
                 Tell(id,"На стойке   /   "+TrapName(pocket),"");return;
             }
             bool make=op>=Op.MakeBrake;
@@ -159,8 +159,9 @@ public sealed partial class Contract
             if(reason!=""){Tell(id,reason);return;}
             foreach(var d in woods.devices)if(!d.Placed){
                 d.kind=pocket;d.point=point;d.bearing=angle;d.active=0;d.warm=ArmDelay(pocket);
-                woods.pocket[id]=K.Empty;woodsDirty=true;PlayHands(p,Gesture.Press);
-                AtWood(ForestCue.Stake,point);Tell(id,TrapName(pocket)+"    /    Взводится","");return;
+                d.origin=p.p+Arc(angle)*.735f+V.up*.577f;
+                woods.pocket[id]=K.Empty;woodsDirty=true;PlayHands(p,Gesture.Boards);
+                Tell(id,TrapName(pocket)+"    /    Взводится","");return;
             }
             return;
         }
@@ -240,6 +241,8 @@ public sealed partial class Contract
         foreach(var d in g.devices){
             if(!d.Placed)continue;
             if(d.warm>0){
+                float land=ArmDelay(d.kind)-Touchdown;
+                if(d.warm>land&&d.warm-dt<=land)AtWood(ForestCue.Stake,d.point);
                 d.warm=Mathf.Max(0,d.warm-dt);
                 if(d.warm>0)continue;
                 AtWood(ForestCue.Turn,d.point);woodsDirty=true;

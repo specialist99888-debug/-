@@ -38,7 +38,7 @@ public static class RangerTests
                 t.Check(sim.woods.brake==c.woods.brake&&sim.woods.alarm==c.woods.alarm&&sim.woods.baited==c.woods.baited,"timers");
                 for(int i=0;i<Contract.DeviceSlots;i++){
                     var a=c.woods.devices[i];var b=sim.woods.devices[i];
-                    t.Check(a.kind==b.kind&&(!a.Placed||a.point==b.point&&a.bearing==b.bearing&&a.warm==b.warm&&a.active==b.active),"device "+i);
+                    t.Check(a.kind==b.kind&&(!a.Placed||a.point==b.point&&a.bearing==b.bearing&&a.warm==b.warm&&a.active==b.active&&(a.warm==0||a.origin==b.origin)),"device "+i);
                 }
             }
         }
@@ -49,6 +49,8 @@ public static class RangerTests
             t.Check(issue==""&&target.z>18.6f&&bearing==0,"stakeout "+issue);
             t.Send(0,Op.SetTrap);var d=c.woods.devices[0];
             t.Check(d.kind==kind&&d.warm>1&&d.point==target&&c.Pocket(0)==K.Empty,"install");
+            t.Check(c.Hands(0).kind==Contract.Gesture.Stake&&d.origin.y>p.p.y&&d.origin.z>p.p.z&&c.FindDevice(p)==null,"folded in both hands");
+            t.Check((District.Ground(d.point)-d.point).sqrMagnitude<.0004f,"legs on ground");
             if(arm){
                 t.Wait(2.6f);t.Check(d.Ready&&c.FindDevice(p)==d,"armed within reach");
             }

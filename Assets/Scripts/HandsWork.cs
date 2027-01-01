@@ -169,6 +169,21 @@ public sealed partial class HandArt
                 curl=other=.23f+.51f*grip;pinch=.25f+.44f*grip;
                 break;
             }
+            case Job.Stake:{
+                // Both palms cradle the folded feet. Let go before the tool
+                // leaves the body, then spread the thumbs on the follow-through.
+                float age=t*Contract.GestureDuration(Job.Boards);
+                float lift=Smooth(0,Contract.ThrowStart,age);
+                float cast=Smooth(.08f,.323f,age);
+                float open=Smooth(.203f,.303f,age);
+                float back=Smooth(.351f,.675f,age);
+                V cradle=new V(.196f+.054f*open,-.433f+.242f*lift-.076f*cast,.451f+.382f*cast);
+                lp=V.Lerp(new V(-cradle.x,cradle.y,cradle.z),lp,back);
+                rp=V.Lerp(cradle,rp,back);
+                l=Q.Euler(-33+35*cast,21-22*open,-109+47*open);
+                r=Q.Euler(-33+35*cast,-21+22*open,109-47*open);
+                curl=other=.682f-.558f*open;pinch=.648f-.431f*open;break;
+            }
             case Job.Wheel:{
                 float angle=-18+186*Smooth(.17f,.82f,t);
                 V centre=new V(0,-.078f,.73f);

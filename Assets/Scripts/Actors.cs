@@ -372,6 +372,13 @@ public sealed partial class WorkerArt
             BindArm(1,gripPoint,q);
             return;
         }
+        if(action.kind==Contract.Gesture.Stake){
+            float fling=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.45f,phase));
+            V push=new V(0,-.069f+.257f*reach-.091f*fling,.369f+.291f*reach);
+            V split=V.right*(.178f+.131f*fling);
+            BindArm(0,push-split,Q.Euler(-26+43*fling,8,-75));
+            BindArm(1,push+split,Q.Euler(-26+43*fling,-8,75));return;
+        }
         if(action.kind==Contract.Gesture.Turn){
             Reach(arms[0],new V(-.256f,.04f,.238f));
             Reach(arms[1],mid+new V(.025f,.09f*phase,0));return;

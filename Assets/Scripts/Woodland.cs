@@ -35,7 +35,7 @@ public sealed partial class Contract
     public sealed class Device
     {
         public Tackle kind;
-        public V point;
+        public V point,origin;
         public float bearing,warm,active;
         public bool Placed=>kind!=Tackle.Empty;
         public bool Ready=>Placed&&warm<=0&&active<=0;
@@ -87,7 +87,7 @@ public sealed partial class Contract
         if(!(p.sqrMagnitude<=3500000))throw new InvalidDataException("Координаты леса");return p;
     }
     static void WriteWood(BinaryWriter w,Grove g,bool save){
-        w.Write((byte)1);w.Write((byte)g.rage);w.Write((ushort)g.losses);
+        w.Write((byte)2);w.Write((byte)g.rage);w.Write((ushort)g.losses);
         w.Write((byte)g.move);w.Write(g.tell);w.Write(g.after);
         if(g.move!=Instinct.None){Write(w,g.north);Write(w,g.target);}
         w.Write(g.brake);w.Write(g.alarm);w.Write(g.baited);
@@ -96,6 +96,7 @@ public sealed partial class Contract
         foreach(var d in g.devices){
             w.Write((byte)d.kind);if(!d.Placed)continue;
             Write(w,d.point);w.Write(d.bearing);w.Write(d.warm);w.Write(d.active);
+            if(d.warm>0)Write(w,d.origin);
         }
         foreach(var a in g.den){
             w.Write((byte)a.kind);if(a.kind==Breed.None)continue;
@@ -120,7 +121,8 @@ public sealed partial class Contract
         foreach(float t in g.attention)w.Write(t);
     }
     static void ReadWood(BinaryReader r,Grove g,bool save){
-        if(r.ReadByte()!=1)throw new InvalidDataException("Запись леса");
+        int edition=r.ReadByte();
+        if(edition<1||edition>2)throw new InvalidDataException("Запись леса");
         g.ready=true;g.rage=r.ReadByte();g.losses=r.ReadUInt16();g.move=(Instinct)r.ReadByte();
         g.tell=ForestNumber(r,4);g.after=ForestNumber(r,4);
         if(g.rage>100||g.move>Instinct.Roots||g.move==Instinct.None&&(g.tell>0||g.after>0))
@@ -137,6 +139,7 @@ public sealed partial class Contract
             d.kind=(Tackle)r.ReadByte();d.warm=d.active=0;if(!d.Placed)continue;
             if(d.kind>Tackle.Drum)throw new InvalidDataException("Ловушка");
             d.point=TrailPoint(r);d.bearing=ForestNumber(r,361,-361);d.warm=ForestNumber(r,6);d.active=ForestNumber(r,18);
+            d.origin=edition>=2&&d.warm>0?TrailPoint(r):d.point;
         }
         foreach(var a in g.den){
             a.kind=(Breed)r.ReadByte();if(a.kind==Breed.None)continue;

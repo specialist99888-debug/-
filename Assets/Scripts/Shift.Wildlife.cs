@@ -12,17 +12,11 @@ public sealed partial class Shift
             var a=active?game.woods.den[i]:null;
             if(a==null||!a.Draw||(a.p-eyePoint).sqrMagnitude>125*125){model?.Show(false);continue;}
             if(model==null||model.kind!=a.kind){
-                if(model!=null)RemoveAnimal(model);
+                if(model!=null)RemoveRig(model.root);
                 model=fauna[i]=new WildArt(transform,a.kind,i);
             }
             model.Pose(a,stamp,dt,client);
         }
     }
-    static void RemoveAnimal(WildArt rig){
-        if(!rig.root)return;
-        rig.Show(false);
-        foreach(var f in rig.root.GetComponentsInChildren<MeshFilter>(true))Destroy(f.sharedMesh);
-        Destroy(rig.root.gameObject);
-    }
-    void FreeFauna(){foreach(var model in fauna)if(model!=null)RemoveAnimal(model);}
+    void FreeFauna(){foreach(var model in fauna)if(model!=null)RemoveRig(model.root);}
 }

@@ -139,7 +139,7 @@ public sealed partial class Shift : MonoBehaviour
         if(Confirming)RevertDisplay();
         if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
         if(overlay!=null&&overlay.canvas)Destroy(overlay.canvas.gameObject);
-        field?.ReleaseForest();ReleasePicture();FreeFauna();
+        field?.ReleaseForest();ReleasePicture();FreeFauna();FreeTraps();
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
@@ -149,6 +149,7 @@ public sealed partial class Shift : MonoBehaviour
     }
     void Show(ScreenMode next)
     {
+        StowPreview();
         if(next!=mode)setPress=-1;
         if(pictureOpen&&next!=mode)ClosePicture(false);
         typing=0;routePress=allText=false;
@@ -269,7 +270,7 @@ public sealed partial class Shift : MonoBehaviour
         float x=active?Axis(KeyCode.D,KeyCode.A):0,z=active?Axis(KeyCode.W,KeyCode.S):0;
         bool run=active&&Input.GetKey(KeyCode.LeftShift);
         bool held=active&&(me.Dead?Input.GetKey(KeyCode.R):Input.GetKey(KeyCode.E)||Input.GetMouseButton(0));
-        bool aim=active&&Input.GetMouseButton(1);
+        bool aim=active&&!settingTrap&&Input.GetMouseButton(1);
         if(client){
             if(op!=Op.None||select!=-1||Time.unscaledTime>=sendAt||travel.Changed(x,z,run,aim,held)){
                 sendAt=Time.unscaledTime+.0195f;
@@ -305,6 +306,7 @@ public sealed partial class Shift : MonoBehaviour
         if(voiceMenu){if(Input.GetKeyDown(KeyCode.Escape))voiceMenu=false;if(running&&!game.gathering)Submit();return;}
         if(running&&mode==ScreenMode.Tablet&&game.live){TabletInput();return;}
         if(running&&locked&&game.live&&me.panel!=Contract.PanelKind.None){PanelControls();return;}
+        if(locked&&settingTrap&&Input.GetKeyDown(KeyCode.Escape)){StowPreview();Submit();return;}
         if(Input.GetKeyDown(KeyCode.Escape)){
             switch(mode){
                 case ScreenMode.Play:SoloSave();net?.Command("save");Show(ScreenMode.Pause);break;
@@ -338,7 +340,8 @@ public sealed partial class Shift : MonoBehaviour
             Feedback("Сначала купите в магазине    "+ResinField.Gear[select],"click");select=-1;
         }
         float wheel=Input.mouseScrollDelta.y;
-        if(SetInputs(select,wheel))return;
+        if(settingTrap){if(GearInputs(select,wheel))return;}
+        else if(SetInputs(select,wheel)||GearInputs(select,wheel))return;
         if(wheel!=0&&game.mill.power&&!game.Carrying(local)&&game.FixtureAt(me)==Contract.Fixture.MillDriver){
             Submit(wheel>0?Op.Use:Op.AltUse);return;
         }
@@ -493,6 +496,8 @@ public sealed partial class Shift : MonoBehaviour
                 V sight=plan-eye.transform.position;
                 if(sight.z>0&&V.Dot(sight.normalized,eye.transform.forward)>.81f)lowerTool=.69f;
             }
+            if(!busy&&(settingTrap||game.AtRanger(me)))lowerTool=.82f;
+            if(me.actionTime>0&&me.action==Contract.Gesture.Boards)holster=0;
             holster=Mathf.MoveTowards(holster,game.OnDeck(me)&&!game.Portage(local)&&!game.Tunes(local)?1:lowerTool,dt*4);
             hands.root.localPosition=V.down*(holster*.37f);
             hands.root.localRotation=Quaternion.Euler(33*holster,0,0);
@@ -540,6 +545,7 @@ public sealed partial class Shift : MonoBehaviour
         }
         ShowSet(title,t,dt);
         ShowWildlife(title,t,dt);
+        ShowTraps(title,t);
         UpdateDetail(title,dt);
         UpdateImpacts(dt,title);
         field.Render(eye.transform.position,title?null:game.hits,dt);

@@ -63,7 +63,11 @@ public sealed partial class Shift
     void Notes(){
         float x=(W-1120)*.5f,y=(H-766)*.5f;
         Shade(x,y,1120,766);x+=40;
-        Label(x,y+24,1000,59,"РАДИОЖУРНАЛ   /   17",39,Snow,0,true);
+        Label(x,y+24,511,59,"РАДИОЖУРНАЛ   /   17",39,Snow,0,true);
+        if(game.ForestEnabled){
+            Label(x+526,y+22,508,32,"ЯРОСТЬ ХОЗЯИНА   "+game.Rage+" / 100",20,game.Rage>=55?Coral:Gold,0,true);
+            Label(x+526,y+53,508,27,"Убитые звери злят его. Сутки без охоты снимают 12 очков.",15,Dim);
+        }
         Label(x,y+90,495,30,"ЗАПИСИ ПРОШЛОЙ СМЕНЫ",17,Gold);
         int row=0;
         for(int i=0;i<16;i++)if(game.ReadNote(i)){

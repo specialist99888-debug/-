@@ -9,6 +9,7 @@ public sealed partial class Shift
     readonly ChestArt[] evidence=new ChestArt[Trails.Points.Length],vault=new ChestArt[6];
     readonly Transform[] shedDoors=new Transform[6];
     readonly Transform[] projects=new Transform[8];
+    Structures.RangerArt ranger;
     Transform brokenMotor,bank,arc,logFeed,cutBoards;
     const string darkMetal="282532",paint="d28226",copper="b66136",wood="825338",tin="71646a",bulb="!ffbd4d";
     static V Pt(float x,float y,float z)=>new(x,y,z);
@@ -26,6 +27,7 @@ public sealed partial class Shift
             g.Box(pt+new V(x,0,-.045f),new V(.147f,.169f,.022f),paint,Q.Euler(0,0,-29));
     }
     void BuildDetail(Transform scene){
+        ranger=new Structures.RangerArt(scene);
         for(int i=0;i<4;i++){
             var gate=Piece(Contract.Sides[i],scene);gate.position=Contract.Gate(i);gate.rotation=Q.Euler(0,90*i,0);
             var fixedParts=new Geo();
@@ -155,6 +157,7 @@ public sealed partial class Shift
         for(int site=0;site<6;site++)Archive(scene,site);
     }
     void UpdateDetail(bool title,float dt){
+        ranger.Update(title?null:game,Time.time);
         for(int i=0;i<4;i++){
             int hp=title?0:game.gates[i];
             Active(gatesRig[i],hp>0&&!game.open[i]);

@@ -6,7 +6,7 @@ public sealed partial class Contract
     public enum Gesture:byte {
         Idle, Press, Pull, Turn, Wheel, Lift, Carry, Install, Feed, Boards, Unlock, Search,
         Wrap, Help, Give, Fuel, Repair, Beacon, Flare, Freight, Broadcast,
-        CellSwap, PlantMark, Sample
+        CellSwap, PlantMark, Sample, Stake
     }
     public readonly struct HandPose {
         public readonly Gesture kind;
@@ -64,7 +64,7 @@ public sealed partial class Contract
             // parcel are separate long-running jobs handled above.
             var instant=p.action switch{
                 Gesture.Install=>Gesture.CellSwap,Gesture.Carry=>Gesture.PlantMark,
-                Gesture.Lift=>Gesture.Sample,_=>p.action
+                Gesture.Lift=>Gesture.Sample,Gesture.Boards=>Gesture.Stake,_=>p.action
             };
             return new HandPose(instant,1-p.actionTime/GestureDuration(p.action));
         }
@@ -99,6 +99,8 @@ public sealed partial class Contract
     public Vector3? WorkContact(Crew p){
         int w=p.task;
         if(w<0&&p.actionTime>0&&p.action is Gesture.Turn or Gesture.Repair or Gesture.Pull or Gesture.Search or Gesture.Press){
+            if(AtRanger(p))return p.action==Gesture.Turn?Ranger+new Vector3(-.698f,1.08f,-1.794f):
+                RackPoint(TrapChoice(p))+new Vector3(.431f,.151f,0);
             int site=District.Site(p.p);
             if(site==3&&fieldOps){
                 if(p.Near(RelayDesk,2.77f))return RelayDesk+new Vector3(p.action==Gesture.Turn?-.57f:.57f,1.083f,-.535f);

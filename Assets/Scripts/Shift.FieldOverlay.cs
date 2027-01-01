@@ -159,7 +159,7 @@ public sealed partial class Shift
         float right=W-24;
         bool hot=me.tool==2||me.tool==3;
         string tool=hands?carrying?"Ящик 17":game.courier==local?"Батарея":game.HeldBale(local) is {} bale?Contract.PackageName(bale.kind):gesture.kind switch{
-            Contract.Gesture.Repair=>"Ключ",Contract.Gesture.Wrap=>"Перевязка",Contract.Gesture.Turn=>"Регулятор",
+            Contract.Gesture.Stake=>"Установка",Contract.Gesture.Repair=>"Ключ",Contract.Gesture.Wrap=>"Перевязка",Contract.Gesture.Turn=>"Регулятор",
             Contract.Gesture.Sample=>"Проба",Contract.Gesture.PlantMark=>"Маяк",Contract.Gesture.CellSwap=>"Аккумулятор",
             Contract.Gesture.Beacon=>"Рация",Contract.Gesture.Help=>"Помощь",Contract.Gesture.Search=>"Осмотр",_=>"Работа"
         }:ResinField.Gear[me.tool];

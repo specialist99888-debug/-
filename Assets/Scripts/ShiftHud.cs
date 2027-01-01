@@ -108,7 +108,7 @@ public sealed partial class Shift
         if(game.news>0){
             bool working=game.FixtureAt(me)!=Contract.Fixture.None||game.Portage(local)||Contract.AtShed(me)||
                          me.task>=game.hits.Length&&me.task<game.FirstAid;
-            float y=working?165:111,w=Mathf.Min(744,W-702);
+            float y=game.AtRanger(me)?193:working?165:111,w=Mathf.Min(744,W-702);
             RectFill(mx-w*.5f,y,w,47,Ink,5);
             Label(mx-w*.5f+6,y,w-12,47,game.bulletin,17,Gold,1);
         }
@@ -119,6 +119,7 @@ public sealed partial class Shift
         int who=game.Rescue(me),item=game.Find(me),job=game.NearbyJob(me);
         int bagIndex=game.FindPack(me);
         if(me.Dead){if(quiet)RescuePanel(mx,my);}
+        else if(settingTrap&&RangerHint(ref hint,ref extra)){}
         else if(SetHint(ref hint,ref extra)){}
         else if(PortHint(ref hint,ref extra)){}
         else if(carrying){
@@ -150,6 +151,7 @@ public sealed partial class Shift
             hint="Рюкзак   /   "+bag.owner+"     "+bag.Value+" кр.";
             extra="Удерживайте E    /    Взять "+take+" из "+bag.Count+"    /    "+Clock(bag.seconds);
         }
+        else if(RangerHint(ref hint,ref extra)){}
         else if(FixtureHint(ref hint,ref extra)){}
         else if(game.NearCache(me))hint="E     Забрать груз из тайника";
         else if(game.PanelAt(me)==Contract.PanelKind.Pressure)hint="E     Подключиться к капсуле";
@@ -229,7 +231,7 @@ public sealed partial class Shift
             Label(bx+13,161,339,26,extra,15,Snow);
             hint="";
         }
-        if(quiet&&inCombat&&me.task<0&&!carrying&&!me.Dead&&hint!=""){
+        if(quiet&&inCombat&&!settingTrap&&!game.AtRanger(me)&&me.task<0&&!carrying&&!me.Dead&&hint!=""){
             EdgePrompt(hint,Gold,234);hint="";
         }
         if(!me.Dead&&quiet&&rifle&&!carrying&&!game.Tunes(local)&&me.task<0&&(me.reload>0||me.Loaded==0)){
@@ -239,6 +241,7 @@ public sealed partial class Shift
                 "Зарядка   "+me.tube+" / 6"+(me.tube<=me.reloadStart?"":me.reloadStart==0?"     ЛКМ   Дослать":"     ЛКМ   Выстрел");
             EdgePrompt(status,me.Stock==0?Coral:Gold,H-194);
         }
+        if(quiet)RangerLabels(mx,my,inCombat);
         if(me.Dressing)hint="";
         if(hint!=""&&quiet&&drawField!=null)Prompt(hint,extra,mx,my);
         if(notice>0){RectFill(mx-221,H-248,442,41,Ink,6);Label(mx-218,H-248,436,41,toast,19,dangerToast?Coral:Teal,1);}
