@@ -41,7 +41,7 @@ public sealed partial class Contract
         using var r=new BinaryReader(new MemoryStream(data));
         float x=r.ReadSByte(),z=r.ReadSByte(),yaw=r.ReadInt16()*.01f,pitch=r.ReadInt16()*.01f;
         bool run=r.ReadBoolean();int select=r.ReadSByte();var op=(ActionId)r.ReadByte();
-        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.WakeTrap)return;
+        if(Math.Abs(pitch)>88||Math.Abs(x)>1||Math.Abs(z)>1||select< -1||select>=ToolCount||op>ActionId.RecordTape)return;
         bool held=r.ReadBoolean(),aim=r.ReadBoolean();
         var p=crew[id];
         if(data.Length==MovementWire.Bytes){

@@ -14,7 +14,7 @@ public sealed partial class Contract
         Padding, FlareGun, Flares, Baton, Coils, PowerBank, MinerLight, Receiver, Transponder, Trapper, Plate, Bit, Sterile, Converter, SignalKit, Warranty,
         UseBank, Plant, PanelOpen, PanelLeft, PanelRight, PanelConfirm, Fuse1, Fuse2, Fuse3, PanelExit, RestAtCamp, Launch, Region0, Region1, Region2, Region3, Region4, AltUse, Brake,
         TakeFM, PowerFM, VolumeFM, SeekFM, UpFM, DownFM, OfferFM, PlaceFM, ThrowFM,
-        FetchBrake, FetchBeacon, FetchDrum, MakeBrake, MakeBeacon, MakeDrum, ReturnTrap, SetTrap, TakeTrap, WakeTrap }
+        FetchBrake, FetchBeacon, FetchDrum, MakeBrake, MakeBeacon, MakeDrum, ReturnTrap, SetTrap, TakeTrap, WakeTrap, RecordTape }
     public static readonly int[] Costs={0,0,0,0,0,0,0,0,150,310,45,45,180,120,55,50,175};
     public static readonly string[] Items={"","","","","","","","","Дробовик   /   12 патронов","Винтовка   /   15 патронов","Патроны   /   12 и 8","Вспышки   +3","Прожектор   /   4 кВт","Рюкзак   +5 ячеек","Полный бак","Аптечка   +60 здоровья","Модуль питания   /   8 кВт"};
     public class Crew
@@ -351,6 +351,7 @@ public sealed partial class Contract
         StepRanger(dt,nearest);
         StepHorrors(dt);
         StepHunt(nearest,dt);
+        RecorderStep(dt);
         FreightTick(dt);MoveBales(dt);
     }
 }

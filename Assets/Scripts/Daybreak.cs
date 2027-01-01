@@ -12,7 +12,7 @@ public sealed partial class Contract
         get{int n=0;for(int i=0;i<Limit;i++)if(RestReady(i))n++;return n;}
     }
     public bool SafeToRest=>state==Result.Live&&!Airborne&&!gathering&&time>=30&&time<Dusk-60&&
-        !Warning&&!BearVisible&&courier<0&&freight.lead<0;
+        !Warning&&!BearVisible&&!FieldTape.Busy&&courier<0&&freight.lead<0;
     public bool CanRest(Crew p)=>SafeToRest&&p!=null&&!p.Dead&&InCamp(p)&&
         p.panel==PanelKind.None&&HeldBale(System.Array.IndexOf(crew,p))==null&&p.task<0&&p.reload<=0&&p.panic<=0;
     void ClearRest(){restWindow=0;readyForNight=0;}

@@ -221,7 +221,7 @@ public sealed partial class Contract
     // inside a building and no striking the motor through the back wall.
     bool Siege(ref V destination,float dt)
     {
-        if(!night||time<Dusk+2||raidDelay>0||Flat(destination)>18||Flat(bear)>46||windup>0||
+        if(!Recording&&(!night||time<Dusk+2)||raidDelay>0||Flat(destination)>18||Flat(bear)>46||windup>0||
             !spotted&&breach<=0&&SquareRange(destination)>11.88f&&trailLost<6||
             spotted&&breach<=0&&(!InCamp(crew[prey])||Flat(destination-bear)<9.2f&&CanStrike(crew[prey]))){
             assault=-1;breach=0;flankingGate=-1;return false;

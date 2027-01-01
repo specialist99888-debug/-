@@ -128,6 +128,7 @@ public sealed partial class Contract
     }
     void RangerAction(int id,Crew p,Op op){
         if(!TrapHands(id))return;
+        if(op==Op.RecordTape){RecordAction(id,p);return;}
         var pocket=Pocket(id);
         if(op>=Op.FetchBrake&&op<=Op.MakeDrum||op==Op.ReturnTrap){
             if(!AtRanger(p))return;

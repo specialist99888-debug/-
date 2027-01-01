@@ -139,6 +139,10 @@ public sealed partial class Contract
         if(waveRadius>=WaveEnd)waveRadius=0;
     }
     void Howl(){
+        if(Recording&&HeardAtPost&&powered&&!broken&&HearingGuard()&&!FieldTape.roar){
+            FieldTape.roar=true;woodsDirty=true;AtWood(ForestCue.Needle,Recorder);
+            News("Рёв на плёнке   /   Удерживайте Хозяина у поста","click");
+        }
         // Roaring straight into an active beam trips the shared photocell.
         // Manual perimeter discharge and player-held flares remain available.
         if(InSearchlight){

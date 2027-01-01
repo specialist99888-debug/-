@@ -36,9 +36,10 @@ public sealed partial class Contract
         // Joining workers enlarge the pool, but a second visit never heals him.
         bossHP=Mathf.Min(ceiling,bossHP+Mathf.Max(0,ceiling-bossMax)+(preparedDay!=day?180:0));
         bossMax=ceiling;preparedDay=day;
-        if(scout)dayVisit=37+4*day;
-        lastSeen=crew[prey].p;
-        bear=FindEntry(crew[prey],scout);
+        bool bell=scout&&Recording;
+        if(scout)dayVisit=bell?RecordingWindow:37+4*day;
+        lastSeen=bell?Engine:crew[prey].p;
+        bear=FindEntry(bell?new Crew{p=V.zero,yaw=crew[prey].yaw}:crew[prey],scout);
         face=FlatDir(lastSeen-bear);shoulder=(day+visits)%2==1?1:-1;
         CancelCharge();PickUpTrail();onWatch=true;snarl=nextSnarl=0;
         escapeStep=V.zero;
@@ -46,6 +47,7 @@ public sealed partial class Contract
         woods.focus=0;woods.previous=-1;System.Array.Clear(woods.attention,0,Limit);
         specialDelay=(scout?7.4f:9.72f)-Fury*3;specials=escapes=0;lastWasHowl=false;decisionTime=3;
         rest=3;stalk=scout?2.45f:4.4f;nextFlank=24;nextCharge=5.1f;ResetPath();
+        if(bell){rest=1.36f;stalk=0;News("Защищайте дизель   /   Дайте Хозяину взреветь","growl");return;}
         News(scout?"Хозяин на следу   /   Ослепите его или спрячьтесь":"Хозяин вышел на охоту   /   Смола ×2","roar");
     }
     bool Expose(){
@@ -163,7 +165,7 @@ public sealed partial class Contract
             stalk=0;
         }
         rest=withdraw+(sidestep?.27f:.7f);
-        if(dayVisit>0&&(escapes>=2||hard))dayVisit=Mathf.Min(dayVisit,1.3f);
+        if(dayVisit>0&&!Recording&&(escapes>=2||hard))dayVisit=Mathf.Min(dayVisit,1.3f);
         if(hard)Tell(-1,"","roar");
         ResetPath();
     }
@@ -230,6 +232,7 @@ public sealed partial class Contract
             return;
         }
 
+        if(AnswerBell())return;
         if(FollowSpeaker(dt))return;
         bool hindered=beam>0&&ward<=0;
         // A feint or rush already in progress is a commitment. Do not
@@ -246,13 +249,17 @@ public sealed partial class Contract
             windup=1.27f;AtWood(ForestCue.Snort,bear+V.up*2.7f);return;
         }
         if(rest>2.6f){Turn(lastSeen-bear,dt);return;}
-        V destination=enteringCamp?V.zero:lastSeen;
+        V destination=Recording&&!spotted?Engine:enteringCamp?V.zero:lastSeen;
         if(Siege(ref destination,dt)){
             if(breach>0)Turn(destination-bear,dt);
             else if(stun<=0&&withdraw<=0)WalkTo(destination,beam>0&&ward<=0?3.7f:7.8f,dt);
             return;
         }
-        if(!spotted){SearchTrail(dt);return;}
+        if(!spotted){
+            if(Recording&&Flat(bear)>23){Turn(Engine-bear,dt);WalkTo(Engine,8.85f,dt);}
+            else SearchTrail(dt);
+            return;
+        }
         if(WatchDoor(dt))return;
         if(nextFlank<=0&&rest<=0&&!hindered&&distance>7.5f&&distance<29){
             shoulder=-shoulder;stalk=6.9f;nextFlank=24;nextCharge=6-Fury*1.52f;

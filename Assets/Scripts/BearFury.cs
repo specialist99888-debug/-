@@ -49,7 +49,7 @@ public sealed partial class Contract
         g.sinceDawn=0;g.grudge=0;g.remembered=-1;
     }
     void WipeFocus(int slot){
-        ReturnTrap(slot);
+        ReturnTrap(slot);FieldTape.Remove(slot);
         var g=woods;
         if(g.remembered==slot){g.remembered=-1;g.grudge=0;}
         if(g.previous==slot){g.previous=-1;g.merciful=0;}
