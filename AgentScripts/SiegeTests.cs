@@ -131,7 +131,10 @@ public static class SiegeTests
             Start(V.forward*19);
             game.Do(0,Op.GateN);game.Do(0,Op.SnareN);
             Check(game.gates[0]==3&&game.traps[0]&&game.boards==1&&game.steel==1,"reinforced gate and snare");
+            WaitFor(()=>game.bear.z<17.79f,1.3f,"reaches north lane");
+            Check(game.stun==0&&game.traps[0],"wire requires contact");
             WaitFor(()=>game.stun>0,2,"snare intercepts before impact");
+            Check(Mathf.Abs(game.bear.z-Contract.TripWire(0).z)<1.9f,"paw on wire");
             Check(!game.traps[0]&&game.gates[0]==3&&game.breach==0&&game.ward>0,"snare is single use");
             WaitFor(()=>game.breach>0,10,"bear returns after the flash");
             Check(game.assault==0&&game.gates[0]==3&&game.breach>1.5f,"gate wind-up is visible before damage");

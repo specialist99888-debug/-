@@ -155,6 +155,15 @@ public static class GrovePlate
         }
         Save("station");art.root.gameObject.SetActive(false);
     }
+    static void GateWire(Transform root){
+        var art=new SnareArt(root);
+        Begin(578,286,2,2);
+        for(int i=0;i<4;i++){
+            art.Show(i<2,true,.046f);
+            Frame(art.root,V.up*.538f+V.forward*Contract.WireOffset,3.187f,16+i*90,14,i%2,i/2);
+        }
+        Save("gate");art.root.gameObject.SetActive(false);
+    }
     static void Warden(Transform root){
         var bear=new BearArt(root);
         var track=new BriarArt(root);
@@ -186,7 +195,7 @@ public static class GrovePlate
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,preview);
         try{
             verts=faces=0;
-            Animals(go.transform);Traps(go.transform);Station(go.transform);Warden(go.transform);
+            Animals(go.transform);Traps(go.transform);Station(go.transform);GateWire(go.transform);Warden(go.transform);
             return "PASS "+verts+" submitted vertices, "+faces+" triangles. "+folder;
         }finally{
             var mesh=new HashSet<Mesh>();

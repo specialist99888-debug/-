@@ -13,6 +13,8 @@ public sealed partial class Contract
     public float breach,backup;
     public int assault=-1;
     float raidDelay,chargeDelay;
+    public const float WireOffset=1.89f,WinchHalfWidth=2.58f;
+    public static V TripWire(int side)=>Outside(side,WireOffset);
     public static V Gate(int i)=>Quaternion.Euler(0,90*i,0)*V.forward*11.74f;
     public static int GateAt(V p){
         for(int i=0;i<4;i++){
@@ -78,7 +80,7 @@ public sealed partial class Contract
         if(op>=Op.SnareN&&op<=Op.SnareW){
             int side=op-Op.SnareN;
             if(traps[side]||!Pay(1,1))return;
-            traps[side]=true;AtWood(ForestCue.Stake,Gate(side));Tell(-1,Sides[side]+"   /   Растяжка взведена","");return;
+            traps[side]=true;AtWood(ForestCue.Stake,TripWire(side));Tell(-1,Sides[side]+"   /   Растяжка взведена","");return;
         }
         switch(op){
             case Op.Stock: if(!Pay(0,0,85))return;boards+=3;steel++;break;
@@ -143,11 +145,14 @@ public sealed partial class Contract
         if(TripField())return true;
         for(int i=0;i<4;i++){
             if(!traps[i])continue;
-            V gate=Gate(i),offset=bear-gate;
-            if(Flat(offset)>=6.9f||V.Dot(gate,offset)<0)continue;
-            if(Mathf.Abs(V.Dot(V.Cross(V.up,gate.normalized),offset))>4.5f)continue;
+            V axis=Gate(i).normalized,offset=bear-TripWire(i);
+            // A forepaw reaches a little farther than the chest, especially
+            // on all fours. Do not trigger at the previous six-metre radius.
+            float travel=V.Dot(axis,offset);
+            if(travel< -1.742f||travel>(rushing?2.16f:1.821f))continue;
+            if(Mathf.Abs(V.Dot(V.Cross(V.up,axis),offset))>WinchHalfWidth+1.327f)continue;
             traps[i]=false;ward=0;Expose();raidDelay=4;
-            AtWood(ForestCue.Chain,Gate(i));News(Sides[i]+"   /   Сработала растяжка","");return true;
+            AtWood(ForestCue.Chain,TripWire(i));News(Sides[i]+"   /   Сработала растяжка","");return true;
         }
         return false;
     }
@@ -235,7 +240,7 @@ public sealed partial class Contract
         huntingMode=HuntingMode.Siege;
         V strike=side<4?Gate(side):Engine;
         if(side<4){
-            destination=Outside(side,3.35f);
+            destination=traps[side]?TripWire(side):Outside(side,3.35f);
             if(traps[side]){breach=0;return true;}
             if(!Sealed(side)){assault=-1;breach=0;return false;}
             V axis=strike.normalized;

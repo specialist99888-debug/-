@@ -4,7 +4,8 @@ using Q=UnityEngine.Quaternion;
 
 public sealed partial class Shift
 {
-    readonly Transform[] gatesRig=new Transform[4],rubble=new Transform[4],snare=new Transform[4];
+    readonly Transform[] gatesRig=new Transform[4],rubble=new Transform[4];
+    readonly SnareArt[] snare=new SnareArt[4];
     readonly Transform[,] layers=new Transform[4,3];
     readonly ChestArt[] evidence=new ChestArt[Trails.Points.Length],vault=new ChestArt[6];
     readonly Transform[] shedDoors=new Transform[6];
@@ -69,15 +70,9 @@ public sealed partial class Shift
                 debris.Box(a,new V(.58f+.26f*(n%5),.11f,.225f),n%3==0?darkMetal:wood,Q.Euler(0,n*34,3*n%9));
             }
             rubble[i]=debris.Make(gate,"Щепки");
-            var trap=new Geo();
-            for(int j=-1;j<=1;j+=2){
-                Box(trap,j*3.42f,.42f,2,.19f,1.04f,.16f,darkMetal);
-                Box(trap,j*3.42f,.79f,2,.206f,.15f,.2f,"!ec4631");
-                Box(trap,j*3.42f,.31f,2,.31f,.44f,.24f,paint);
-            }
-            for(int n=0;n<3;n++)Box(trap,0,.21f+n*.105f,2,6.81f,.024f,.024f,n==1?"!df4a2d":tin);
-            for(int j=-10;j<=10;j++)trap.Rod(Pt(j*.31f,.063f,2),Pt(j*.31f-.19f,.338f,2.26f),.078f,0,"bc9967",5);
-            snare[i]=trap.Make(gate,"Растяжка");
+#if !PINE_WORKER
+            snare[i]=new SnareArt(gate);
+#endif
         }
         var sparks=new Geo();
         for(int n=0;n<8;n++){
@@ -161,7 +156,8 @@ public sealed partial class Shift
         for(int i=0;i<4;i++){
             int hp=title?0:game.gates[i];
             Active(gatesRig[i],hp>0&&!game.open[i]);
-            Active(rubble[i],!title&&game.ruin[i]);Active(snare[i],!title&&game.traps[i]);
+            Active(rubble[i],!title&&game.ruin[i]);
+            snare[i]?.Show(!title&&game.traps[i],!title&&game.hunting,dt);
             for(int j=0;j<3;j++)Active(layers[i,j],j<hp);
         }
         Active(brokenMotor,!title&&game.broken);
