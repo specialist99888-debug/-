@@ -47,7 +47,7 @@ public sealed partial class BearArt
 
         g=new Geo();
         V knee=-Y*.181f,heel=-Y*Shin;
-        g.Rod(knee,heel,.889f,.799f,Shadow,11);
+        g.Rod(knee,heel,.889f,.684f,Shadow,11);
         g.Ball(-Y*.705f-Z*.186f,new V(.976f,.979f,.886f),Hide,12,8);
         for(int j=0;j<15;j++){
             float a=j*6.2831853f/15;
@@ -56,7 +56,7 @@ public sealed partial class BearArt
             V end=baseLock-Y*(.961f+.239f*Mathf.Sin(j*11.917f))+n*(.143f+.101f*Mathf.Cos(4*a))-Z*.105f;
             Lock(g,baseLock,end,new V(-n.z,-.119f,n.x)*.305f,n*.243f,j%5==1?Mane:Hide,j%2==0?Shadow:Pitch);
         }
-        g.Ball(heel+Y*.196f,new V(.845f,.793f,.815f),Pitch,12,8);
+        g.Ball(heel+Y*.196f,new V(.832f,.716f,.743f),Pitch,12,8);
         var shank=shanks[i]=g.Make(thigh,"Голень");
         shank.localPosition=-Y*Thigh;
 
@@ -92,13 +92,41 @@ public sealed partial class BearArt
     }
     public V HindSole(int i)=>feet[i].TransformPoint(-Y*Sole);
     public bool OnHindPaw(int i)=>support[i];
+    readonly V[] forePlant=new V[2];
+    readonly bool[] bearing=new bool[2];
+    public bool OnForepaw(int i)=>bearing[i]&&bound>=1;
+    public V ForeSole(int i)=>wrists[i].position-Y*.806f;
+
+    // Rushes lower the shoulder girdle. A separate wrist joint lets the
+    // fingers point down onto the trail as the elbow folds back.
+    void FrontStride(bool ground){
+        if(bound<=0){bearing[0]=bearing[1]=false;return;}
+        bool flat=!ground||Mathf.Abs(root.position.y-District.Height(root.position.x,root.position.z))>.66f;
+        for(int i=0;i<2;i++){
+            int side=2*i-1;
+            float phase=Mathf.Repeat(gait+(1-i)*.5f+.09f,1);
+            bool land=phase<.5f||weight<.04f;
+            float u=land?0:(phase-.5f)*2;
+            float drive=land?1-4*phase:Mathf.SmoothStep(-1,1,u);
+            float lift=Mathf.Sin(Mathf.PI*u)*weight;
+            var target=new V(side*(2.036f+.147f*lift),0,2.273f+drive*1.3925f*weight);
+            V world=root.TransformPoint(target);
+            if(land&&bearing[i]&&Contract.Flat(forePlant[i]-world)<.92f)world=forePlant[i];
+            else if(land)forePlant[i]=world;
+            bearing[i]=land;
+            float y=flat?0:Mathf.Clamp(District.Height(world.x,world.z)-root.position.y,-.57f,.57f);
+            world.y=root.position.y+y+.806f+lift*.818f+Mathf.Sin(bound*Mathf.PI)*.43f;
+            PlantPaw(i,root.InverseTransformPoint(world),bound,true);
+            wrists[i].rotation=Q.Slerp(wrists[i].rotation,root.rotation*Q.Euler(-34+lift*21,side*7,-side*lift*9),bound);
+        }
+    }
 
     void Gait(float dt){
         V offset=root.position-lastRoot;offset.y=0;
         float step=offset.magnitude;
         float turning=heading==V.zero?0:V.Angle(root.forward,heading);
         if(!anchored||step>2.65f||turning>49){
-            anchored=true;support[0]=support[1]=false;
+            anchored=true;support[0]=support[1]=bearing[0]=bearing[1]=false;
             pathDir=root.forward;step=turning=weight=0;gait=.25f;
             plantFacing[0]=plantFacing[1]=brakingFacing[0]=brakingFacing[1]=root.rotation;
             idle=.55f;settle=true;

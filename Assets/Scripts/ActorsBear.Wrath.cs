@@ -63,16 +63,16 @@ public sealed partial class BearArt
     static float Progress(float t,float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
     // Keep arm lengths fixed when a paw needs to touch the ground or sweep
     // past the camera. The pole vector points outwards from the shoulder.
-    void PlantPaw(int index,V goal,float weight){
+    void PlantPaw(int index,V goal,float weight,bool sprint=false){
         Transform arm=shoulders[index],fore=forearms[index];
         float s=index*2-1;
-        V hand=new V(s*.21f,-2.17f,.71f);
+        V hand=sprint?wrists[index].localPosition:new V(s*.21f,-2.17f,.71f);
         V to=root.TransformPoint(goal)-arm.position;
         V dir=to.normalized;
         float a=fore.localPosition.magnitude,b=hand.magnitude;
         float d=Mathf.Clamp(to.magnitude,Mathf.Abs(a-b)+.02f,a+b-.016f);
         float forward=(a*a+d*d-b*b)/(2*d);
-        V pole=V.ProjectOnPlane(root.TransformDirection(new V(s*1.35f,.036f,-.64f)),dir).normalized;
+        V pole=V.ProjectOnPlane(root.TransformDirection(sprint?new V(s*1.41f,.15f,-.87f):new V(s*1.35f,.036f,-.64f)),dir).normalized;
         V bend=dir*forward+pole*Mathf.Sqrt(Mathf.Max(0,a*a-forward*forward));
         Q q=Q.FromToRotation(fore.position-arm.position,bend)*arm.rotation;
         Q wrist=Q.FromToRotation(q*fore.localRotation*hand,dir*d-bend)*q*fore.localRotation;

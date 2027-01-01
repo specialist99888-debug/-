@@ -8,7 +8,7 @@ public sealed partial class BearArt
 {
     public Transform root;
     readonly Transform chest, head, jaw, heart;
-    readonly Transform[] shoulders=new Transform[2], forearms=new Transform[2], legs=new Transform[2];
+    readonly Transform[] shoulders=new Transform[2], forearms=new Transform[2], legs=new Transform[2], wrists=new Transform[2];
     readonly System.Random noise=new System.Random(977);
     const string Pitch="^0d0e19", Hide="^191927", Shadow="^12121f", Mane="^242336";
     const string Ember="!f47115", Hot="!ffbd38", Teeth="d2b793";
@@ -26,7 +26,7 @@ public sealed partial class BearArt
             float s=i*2-1;
             legs[i]=Haunch(i);
             shoulders[i]=UpperArm(s);
-            forearms[i]=Claws(shoulders[i],s);
+            forearms[i]=Claws(shoulders[i],i);
         }
         WarningMarks();Mantle();ash=new ResinAsh(root);Pose(0,0,false,false);
     }
@@ -35,7 +35,7 @@ public sealed partial class BearArt
 
     // Veils of torn, overlapping fur. Every strand tapers to a point and folds
     // over a ridge, breaking up the silhouette in front, profile and back views.
-    void Ruff(Geo g,V center,V radius,float latitude,float length,int count,float lift=0)
+    void Ruff(Geo g,V center,V radius,float latitude,float length,int count,float lift=0,bool cuff=false)
     {
         for(int i=0;i<count;i++)
         {
@@ -49,6 +49,13 @@ public sealed partial class BearArt
             V ridge=outwards*length*R(.25f,.54f)+V.up*R(.02f,.14f)*length;
             V tip=start+(outwards*R(.31f,.83f)+tangent*R(-.24f,.24f)
                 +V.up*(R(-1.25f,-.79f)+lift))*length;
+            if(cuff){
+                // Comb the underside towards the wrist. The long tufts on
+                // the outside stay visible when the forearm touches down.
+                tip.y=Mathf.Max(tip.y,-1.786f);
+                tip.z=Mathf.Max(tip.z,-1.015f-.478f*tip.y+.151f*Mathf.Abs(tip.x));
+                ridge.z=Mathf.Max(ridge.z,-.069f);
+            }
             Lock(g,start,tip,width,ridge,noise.Next(5)==0?Mane:Hide,noise.Next(3)==0?Pitch:Shadow);
         }
     }
@@ -243,15 +250,22 @@ public sealed partial class BearArt
         return t;
     }
 
-    Transform Claws(Transform parent,float s)
+    Transform Claws(Transform parent,int i)
     {
+        float s=i*2-1;
         var g=new Geo();
         V elbow=new V(0,-.33f,.027f),radius=new V(.853f,1.021f,.962f);
         V palm=new V(.21f*s,-1.97f,.618f);
         g.Ball(elbow,radius,Hide);
         g.Rod(elbow,palm,.802f,.634f,Shadow,9);
-        Ruff(g,elbow,radius,.06f,.816f,15);
-        Ruff(g,new V(.099f*s,-.877f,.24f),radius*.84f,-.237f,.796f,14);
+        Ruff(g,elbow,radius,.06f,.816f,15,cuff:true);
+        Ruff(g,new V(.099f*s,-.877f,.24f),radius*.84f,-.237f,.796f,14,cuff:true);
+        if(s>0) Scar(g,new V(-.41f,.36f,.776f),new V(.224f,-.37f,1.022f),
+            new V(.42f,-1.26f,1.21f),.097f);
+        var t=g.Make(parent,"Reach");
+        t.localPosition=new V(.981f*s,-2.659f,.22f);
+        wrists[i]=Joint(t,"Запястье",palm);
+        g=new Geo();
         g.Ball(palm,new V(.838f,.832f,.733f),Pitch,10,7);
         for(int j=0;j<4;j++)
         {
@@ -268,16 +282,13 @@ public sealed partial class BearArt
         V thumb=palm+new V(-.63f*s,0,.137f);
         g.Rod(thumb,thumb+new V(-.4f*s,-.322f,.321f),.231f,.203f,Shadow,7);
         g.Rod(thumb+new V(-.4f*s,-.322f,.321f),thumb+new V(-.398f*s,-.92f,.677f),.174f,0,"ac8a7a",6);
-        if(s>0) Scar(g,new V(-.41f,.36f,.776f),new V(.224f,-.37f,1.022f),
-            new V(.42f,-1.26f,1.21f),.097f);
-        var t=g.Make(parent,"Reach");
-        t.localPosition=new V(.981f*s,-2.659f,.22f);
+        g.Make(wrists[i],"Передняя лапа").localPosition=-palm;
         return t;
     }
 
     readonly Transform[] redClaws=new Transform[2];
     Transform throat;
-    public V Paw(int index)=>forearms[index].TransformPoint(.21f*(index*2-1),-2.17f,.71f);
+    public V Paw(int index)=>wrists[index].TransformPoint(0,-.2f,.092f);
     public V Throat=>head.TransformPoint(0,-.52f,1.82f);
     void WarningMarks(){
         var fire=new Geo();
@@ -306,7 +317,8 @@ public sealed partial class BearArt
                 at.Rod(baseLine,ridge,.012f,.074f,Ember,5);
                 at.Rod(ridge,finger-V.forward*.14f,.061f,.012f,Hot,5);
             }
-            redClaws[i]=at.Make(forearms[i],"Когти Хозяина");
+            redClaws[i]=at.Make(wrists[i],"Когти Хозяина");
+            redClaws[i].localPosition=-palm;
         }
     }
     void ShowMarks(Contract.Threat attack){
@@ -379,6 +391,7 @@ public sealed partial class BearArt
         for(int i=0;i<2;i++)
         {
             float s=i*2-1;
+            wrists[i].localRotation=Q.identity;
             float throwArm=lunge*(i==0?1:.49f);
             shoulders[i].localRotation=Q.Euler(-9-s*walk*23-89*throwArm+7*recoil,
                 -s*(12*throwArm+5),s*(3+11*recoil-14*throwArm));
@@ -391,10 +404,11 @@ public sealed partial class BearArt
             shoulders[i].localRotation=Q.Slerp(shoulders[i].localRotation,
                 Q.Euler(-22-17*reach,-5*s,-6*s),bound);
             forearms[i].localRotation=Q.Slerp(forearms[i].localRotation,
-                Q.Euler(-77-11*lift+7*reach,-5*s,0),bound);
+                Q.Euler(-43-9*lift+7*reach,-5*s,0),bound);
             legs[i].localPosition=new V(HipWidth*s,3.54f+.124f*Mathf.Max(0,s*walk)-.21f*bound,-.52f-.48f*bound);
             legs[i].localRotation=Q.Euler(Mathf.Lerp(s*walk*23,10+32*push,bound),s*9,0);
         }
+        FrontStride(hunt!=null&&hunt.BearVisible);
         Telegraph(hunt);
         SapPlates(hunt!=null&&hunt.ForestEnabled&&hunt.hunting?hunt.WrathLevel:0);
         if(hunt!=null&&hunt.hunting&&!exposed&&hunt.threat==Contract.Threat.None){
