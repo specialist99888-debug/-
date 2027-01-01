@@ -155,6 +155,29 @@ public static class GrovePlate
         }
         Save("station");art.root.gameObject.SetActive(false);
     }
+    static void Warden(Transform root){
+        var bear=new BearArt(root);
+        var track=new BriarArt(root);
+        Begin(434,352,4,3);
+        for(int i=0;i<4;i++){
+            bear.Pose(.465f,0,false,false);
+            bear.SapPlates(i);
+            Frame(bear.root,V.up*4.519f,10.832f,i<2?11:i==2?-39:22,8,i,0);
+        }
+        for(int j=0;j<2;j++)for(int i=0;i<4;i++){
+            var skill=j==0?Contract.Instinct.Sweep:Contract.Instinct.Roots;
+            float age=i==0?.58f:i==1?1.193f:i==2?Contract.WindupOf(skill)-.047f:Contract.WindupOf(skill)+(j==0?.106f:.272f);
+            float prep=Mathf.Max(0,Contract.WindupOf(skill)-age);
+            float back=age<Contract.WindupOf(skill)?0:Contract.WindupOf(skill)+Contract.RecoveryOf(skill)-age;
+            bear.Pose(.465f+age,0,false,false);
+            bear.SapPlates(3);
+            bear.StrikePose(skill,prep,back);
+            track.Show(skill,V.zero,V.forward*(j==0?Contract.SweepReach:13f),prep,back);
+            Frame(root,V.up*3.796f+V.forward*(j==0?2.104f:5.887f),
+                j==0?14.36f:17.965f,i==0?21:i==1?-29:i==2?48:23,24+i*3,i,j+1);
+        }
+        Save("warden");track.Hide();bear.root.gameObject.SetActive(false);
+    }
     public static string Run(){
         if(!Application.isBatchMode||Application.isPlaying||SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null)
             throw new InvalidOperationException("Run in hidden nographics editor");
@@ -163,7 +186,7 @@ public static class GrovePlate
         UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go,preview);
         try{
             verts=faces=0;
-            Animals(go.transform);Traps(go.transform);Station(go.transform);
+            Animals(go.transform);Traps(go.transform);Station(go.transform);Warden(go.transform);
             return "PASS "+verts+" submitted vertices, "+faces+" triangles. "+folder;
         }finally{
             var mesh=new HashSet<Mesh>();

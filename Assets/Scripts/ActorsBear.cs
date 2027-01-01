@@ -28,7 +28,7 @@ public sealed partial class BearArt
             shoulders[i]=UpperArm(s);
             forearms[i]=Claws(shoulders[i],s);
         }
-        WarningMarks();ash=new ResinAsh(root);Pose(0,0,false,false);
+        WarningMarks();Mantle();ash=new ResinAsh(root);Pose(0,0,false,false);
     }
 
     float R(float min,float max) => min+(float)noise.NextDouble()*(max-min);
@@ -334,14 +334,13 @@ public sealed partial class BearArt
         bool howling=attack==Contract.Threat.Howl;
         if(throat.gameObject.activeSelf!=howling)throat.gameObject.SetActive(howling);
         bool primed=attack==Contract.Threat.Stamp;
-        if(redClaws[0].gameObject.activeSelf!=primed)
-            foreach(var claws in redClaws)claws.gameObject.SetActive(primed);
+        foreach(var claws in redClaws)if(claws.gameObject.activeSelf!=primed)claws.gameObject.SetActive(primed);
     }
 
     // Animate the two forelimbs together for a ground strike. The physical
     // impact and the frame with paws down share the host's clock.
     void Telegraph(Contract c){
-        ShowMarks(c?.threat??Contract.Threat.None);
+        if(c==null||c.woods.move==Contract.Instinct.None||!c.hunting)ShowMarks(c?.threat??Contract.Threat.None);
         if(c==null||c.threat==Contract.Threat.None)return;
         float age=c.AttackDuration-c.brace;
         float back=c.brace>0?1:Mathf.SmoothStep(0,1,Mathf.Clamp01(c.impactTime/.69f));
@@ -418,7 +417,13 @@ public sealed partial class BearArt
             legs[i].localRotation=Q.Euler(Mathf.Lerp(s*walk*23,10+32*push,bound),s*9,0);
         }
         Telegraph(hunt);
-        if(hunt!=null&&hunt.hunting&&!exposed&&hunt.threat==Contract.Threat.None)React(hunt,time,startles);
+        SapPlates(hunt!=null&&hunt.ForestEnabled&&hunt.hunting?hunt.WrathLevel:0);
+        if(hunt!=null&&hunt.hunting&&!exposed&&hunt.threat==Contract.Threat.None){
+            var grove=hunt.woods;
+            if(grove.move!=Contract.Instinct.None)StrikePose(grove.move,grove.tell,grove.after);
+            else if(grove.brake>0)Struggle(time,grove.brake);
+            else React(hunt,time,startles);
+        }
     }
 
     void React(Contract c,float time,bool startles){

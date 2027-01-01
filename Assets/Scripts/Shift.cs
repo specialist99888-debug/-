@@ -139,7 +139,7 @@ public sealed partial class Shift : MonoBehaviour
         if(Confirming)RevertDisplay();
         if(board!=null&&board.canvas)Destroy(board.canvas.gameObject);
         if(overlay!=null&&overlay.canvas)Destroy(overlay.canvas.gameObject);
-        field?.ReleaseForest();ReleasePicture();FreeFauna();FreeTraps();
+        field?.ReleaseForest();ReleasePicture();FreeFauna();FreeTraps();if(briar!=null)RemoveRig(briar.root);
         particles.Release();
         if(showerMesh)Destroy(showerMesh);if(rainGlass)Destroy(rainGlass);
         if(survey)Destroy(survey);if(scope)Destroy(scope);if(fade)Destroy(fade);
@@ -505,6 +505,7 @@ public sealed partial class Shift : MonoBehaviour
         beast.root.gameObject.SetActive(title||game.BearVisible);
         beast.GuardRoom(!title&&game.BearVisible);
         ShowShockwave(title);
+        ShowBriar(title);
         hands.root.gameObject.SetActive(!title&&mode!=ScreenMode.Tablet&&holster<1&&!me.Dead&&!me.ThroughScope);
         DrawTablet(title,t,dt);LensEffects();
         bool landing=!title&&(game.Airborne||game.state==End.Evacuation||game.state==End.Escaped);

@@ -32,6 +32,32 @@ public static class FuryTests
             Set("nextCharge",28f);Set("specialDelay",0f);Set("decisionTime",2.5f);
             Physics.SyncTransforms();
         }
+        void CheckMotion(bool sweep){
+            var beast=(BearArt)typeof(Shift).GetField("beast",Hidden).GetValue(t.scene);
+            float hp=c.crew[0].hp;
+            float longest=0;
+            V last=default;int side=sweep?1:0;
+            int frames=0;var g=c.woods;
+            float edge=g.tell;
+            while(g.move!=Skill.None&&frames<96){
+                t.Draw();
+                var mark=(BriarArt)typeof(Shift).GetField("briar",Hidden).GetValue(t.scene);
+                t.Check(mark!=null&&mark.root.gameObject.activeSelf,"signal visible");
+                var m=mark.root.GetComponent<MeshFilter>().sharedMesh;
+                if(frames>9&&g.tell>.01f)t.Check(m.vertexCount>100&&m.vertexCount<65535,"meshed trail");
+                if(g.tell>0)t.Check(c.crew[0].hp==hp,"early collision");
+                V paw=beast.Paw(side);
+                if(last!=default)longest=Mathf.Max(longest,(paw-last).magnitude);
+                if(g.after>0&&edge>0)t.Check((paw.y-c.bear.y)<3.483f,"lowered paw "+(paw.y-c.bear.y));
+                t.Check(float.IsFinite(paw.sqrMagnitude),"finite paw");
+                last=paw;edge=g.tell;
+                t.Tick(1);frames++;
+            }
+            t.Draw();
+            var hidden=(BriarArt)typeof(Shift).GetField("briar",Hidden).GetValue(t.scene);
+            t.Check(!hidden.root.gameObject.activeSelf&&hp>c.crew[0].hp,"one real strike and cleanup");
+            t.Check(longest<2.66f,"discontinuous claw "+longest);
+        }
         void Mirror(){
             var remote=t.Replica();
             using var r=new BinaryReader(new MemoryStream(c.ForestFrame()));
@@ -77,6 +103,8 @@ public static class FuryTests
             t.Check(c.crew[0].hp==100&&c.crew[1].hp==100,"sweep through wall");
             Begin(23.4f);t.Tick(1);c.crew[0].pitch=-21;t.Send(0,Op.Flash);t.Wait(1.59f);
             t.Check(c.crew[0].hp==100&&c.stun>0&&c.woods.move==Skill.None,"interrupt before impact");
+            Begin(35);t.Tick(1);CheckMotion(false);
+            Begin(23.4f);t.Tick(1);CheckMotion(true);
             Begin(35,0);float cap=c.WoundLimit,fatigue=c.ExposureTime,ward=c.WardPeriod;
             foreach(var kind in new[]{Contract.Breed.Raven,Contract.Breed.Boar,Contract.Breed.Hind,Contract.Breed.Stag}){
                 int before=c.Rage;

@@ -144,12 +144,24 @@ public sealed class Geo
         mesh.UploadMeshData(true);
         return mesh;
     }
-    public Transform Make(Transform parent,string name)
+    public Transform Make(Transform parent,string name)=>Surface(parent,name,false);
+    // Geometry that changes shape every frame keeps its buffers on both
+    // sides. Static scenery still discards its CPU copy after upload.
+    public Transform Moving(Transform parent,string name)=>Surface(parent,name,true);
+    public void Refill(Mesh mesh){
+        mesh.Clear(false);
+        if(idx.Count!=0){
+            mesh.SetVertices(pos);mesh.SetNormals(norm);mesh.SetColors(col);mesh.SetTriangles(idx,0);
+        }
+        pos.Clear();norm.Clear();col.Clear();idx.Clear();sprigs.Clear();
+    }
+    Transform Surface(Transform parent,string name,bool live)
     {
         var t=new GameObject(name).transform;
         t.SetParent(parent,false);
 #if !PINE_WORKER
-        var mesh=Bake(name);
+        var mesh=live?new Mesh{name=name}:Bake(name);
+        if(live)mesh.MarkDynamic();
         t.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
         if(!shared)shared=new Material(Resources.Load<Shader>("Woodcut"));
         var r=t.gameObject.AddComponent<MeshRenderer>();

@@ -7,7 +7,10 @@ public sealed partial class Contract
     // An angry animal remembers the last noise, not a moving player's
     // coordinates. An attacking paw cannot home in on a different worker.
     public const float SweepReach=8.3f,RootWidth=1.623f;
-    public float TellLength=>woods.move==Instinct.Sweep?1.46f:1.9f;
+    public const float SweepDot=.15f;
+    public static float WindupOf(Instinct skill)=>skill==Instinct.Sweep?1.46f:1.9f;
+    public static float RecoveryOf(Instinct skill)=>skill==Instinct.Sweep?.76f:1.12f;
+    public float TellLength=>WindupOf(woods.move);
     public float WardPeriod=>12.8f+Fury*3.3f;
     public float SapPace(int i)=>woods.resin[i]>0?.54f:1;
     float RushPace=>16.4f+Fury*2.35f;
@@ -112,13 +115,14 @@ public sealed partial class Contract
         V a=woods.north,b=woods.target,unit=FlatDir(b-a),to=p.p-a;
         float z=V.Dot(to,unit);
         if(woods.move==Instinct.Sweep){
-            if(Flat(to)>SweepReach||V.Dot(FlatDir(to),unit)<.15f||Mathf.Abs(to.y)>3.1f)return false;
+            if(Flat(to)>SweepReach||V.Dot(FlatDir(to),unit)<SweepDot||Mathf.Abs(to.y)>3.1f)return false;
         }else{
             if(z<.64f||z>Flat(b-a)+.65f||Mathf.Abs(V.Dot(V.Cross(V.up,unit),to))>RootWidth||
                Mathf.Abs(p.p.y-District.Height(p.p.x,p.p.z))>2.42f)return false;
         }
-        return !AcrossClosedGate(a,p.p)&&ClearReach(a+V.up*1.41f,p.p+V.up*.895f);
+        return StrikeReaches(p.p);
     }
+    public bool StrikeReaches(V foot)=>!AcrossClosedGate(woods.north,foot)&&ClearReach(woods.north+V.up*1.41f,foot+V.up*.895f);
     bool StartInstinct(Crew p,float distance,float beam){
         if(!ForestEnabled||woods.brake>0||!CanStrike(p)||!spotted)return false;
         // Keep the first classic stomp / howl. The second pass reads how
@@ -161,7 +165,7 @@ public sealed partial class Contract
             g.tell=Mathf.Max(0,g.tell-dt);
             if(g.tell>0)return true;
             bool sweep=g.move==Instinct.Sweep;
-            g.after=sweep?.76f:1.12f;rest=g.after+1.13f;woodsDirty=true;
+            g.after=RecoveryOf(g.move);rest=g.after+1.13f;woodsDirty=true;
             AtWood(sweep?ForestCue.Impact:ForestCue.Planks,sweep?bear+face*2:V.Lerp(g.north,g.target,.61f));
             for(int i=0;i<Limit;i++){
                 var p=crew[i];if(!InSwipe(p)||!sweep&&!GroundedDuringWave(i))continue;

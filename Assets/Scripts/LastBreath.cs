@@ -203,7 +203,7 @@ public sealed partial class BearArt
     readonly V[] fallStart=new V[9];
     readonly Q[] turnStart=new Q[9];
     public void Fall(float t){
-        ShowMarks(Contract.Threat.None);
+        ShowMarks(Contract.Threat.None);SapPlates(0);
         float S(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         float bend=S(.18f,.89f),crush=S(.94f,1.97f),hit=S(1.96f,2.12f)*(1-S(2.12f,2.38f));
         if(!falling){
