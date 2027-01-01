@@ -64,6 +64,11 @@ public static class BellTests
             t.Wait(.64f);Mirror();
             c.Remove(1);t.Wait(8.36f);
             t.Check(c.hunting&&c.Recording&&c.TrailHunt,"survives voter loss");
+            // The daytime raid used to discard the gate's recovery window
+            // every frame. This also defeated the arc lamp and tripwires.
+            var delay=typeof(Contract).GetField("raidDelay",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+            delay.SetValue(c,1f);
+            t.Tick(3);t.Check((float)delay.GetValue(c)>.77f,"daytime siege retains cooldown");
             c.broken=true;t.Tick(2);
             t.Check(!c.Recording&&c.FieldTape.value==0&&c.FieldTape.day==c.day,"broken generator");
             Mirror();
@@ -81,6 +86,8 @@ public static class BellTests
             for(int j=0;j<1610&&c.Recording;j++){
                 t.Tick(1);
                 if(c.breach>0)siege=true;
+                if(c.Recording&&c.TrailHunt&&c.FieldTape.roar)
+                    t.Check(c.dayVisit>1||c.FieldTape.value>0,"losing sight does not stop a powered take");
                 if(c.FieldTape.roar)impact=true;
                 if(c.threat==Contract.Threat.Howl&&c.brace>0)seen++;
                 if(j%63==0)Mirror();

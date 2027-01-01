@@ -109,7 +109,10 @@ public sealed partial class Contract
     void ShiftSystems(float dt)
     {
         if(!hunting||stun>0||withdraw>0){assault=-1;breach=0;}
-        if(!night){raidDelay=0;if(open[2]==false&&state==Result.Evacuation)open[2]=true;}
+        // The recorder brings a real siege into daylight. Tripping a snare,
+        // discharging the fence and breaking a plank still buy recovery time.
+        if(!night&&!Recording)raidDelay=0;
+        if(!night&&!open[2]&&state==Result.Evacuation)open[2]=true;
         if(raidDelay>0)raidDelay-=dt;
         if(chargeDelay>0)chargeDelay-=dt;
         if(backup>0)backup=Mathf.Max(0,backup-dt);

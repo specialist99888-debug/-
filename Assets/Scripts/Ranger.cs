@@ -8,7 +8,9 @@ public sealed partial class Contract
 {
     // At right angles to the power bay. The warehouse faces it across the
     // south haul lane. Local -Z is the front of the rack, toward the lane.
-    public static readonly V Ranger=new(6.047f,0,-6.688f);
+    // Leave the full shoulder width between this roof and the diesel.
+    // The eastern gate must feed the same path on clients and the server.
+    public static readonly V Ranger=new(6.047f,0,-8.23f);
     public const float LineHalf=1.78f,LineDepth=1.91f,TripRange=7.6f,ChimeRange=36;
     public const float DeviceGap=3.45f,ThrowStart=.236f,Touchdown=.68f;
     public static string TrapName(K kind)=>kind switch{
