@@ -45,8 +45,7 @@ public sealed partial class PineAudio : IDisposable
     int lastDial,lastFuses,lastPressure;
     Contract.PanelKind previousPanel;
     int nextVoice;
-    V oldBear;
-    float wetness, pressure, bearStep, growl, breath, owl=14, thunder=24, roarDelay, urgency;
+    float wetness, pressure, growl, breath, owl=14, thunder=24, roarDelay, urgency;
     float Vary(float low,float high) => Mathf.Lerp(low,high,(float)random.NextDouble());
 
     public PineAudio(Transform parent)
@@ -129,6 +128,7 @@ public sealed partial class PineAudio : IDisposable
     }
 
     static float Level(string id) => id switch {
+        "pinePaw"=>.712f, "pineScrape"=>.46f, "pineDraw"=>.698f,
         "pineStag" or "pineRaven" or "pineSow"=>.43f,
         "pineHooves" or "pineFlock" or "pineBoar"=>.62f,
         "pineStake" or "pineTurn" or "pineFold" or "pineNeedle" or "pineCrank" or "pinePress"=>.452f,
@@ -152,6 +152,7 @@ public sealed partial class PineAudio : IDisposable
     };
 
     static float Radius(string id) => id switch {
+        "pinePaw"=>62, "pineScrape"=>27, "pineDraw"=>53,
         "pineWrath" or "pineRage"=>118,
         "pineToll" or "pineBough" or "pineImpact" or "pineRush" or "pinePlanks"=>79,
         "pineStag" or "pineFlock" or "pineRaven" or "pineBoar" or "pineSnort" or "pineChain"=>59,
@@ -360,7 +361,7 @@ public sealed partial class PineAudio : IDisposable
         lastDial=p.dial;lastFuses=p.fuses;lastPressure=Mathf.RoundToInt(p.pressure);previousPanel=p.panel;
     }
 
-    public void Field(Contract game,int local,float dt)
+    public void Field(Contract game,int local,float dt,BearArt actor=null)
     {
         if (Silent)return;
         if (world!=game) {
@@ -373,7 +374,7 @@ public sealed partial class PineAudio : IDisposable
         if (!world.live || listener==null) return;
         fieldUpdated=true;
         Workers(local);Instruments(dt);
-        float distance=Predators(dt);
+        float distance=Predators(dt,actor);
         pressure=Mathf.MoveTowards(pressure,Mathf.Max(urgency>0 ? .98f : 0,Mathf.InverseLerp(30,8,distance)),dt*1.7f);
         bool spent=listener.stamina<22;
         breath-=dt;

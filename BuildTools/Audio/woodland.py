@@ -1,9 +1,10 @@
-"""Print the new woodland foley from the five dry Sound reels.
+"""Prepare woodland effects from the six dry Sound reels.
 
 Provide the directory of original, unprocessed recordings. Only mono Vorbis
 files go into Unity. No game client, sound device, internet or microphone.
 """
 import argparse
+import re
 from pathlib import Path
 import numpy as np
 from sever import ffmpeg, write_clip
@@ -78,16 +79,50 @@ def export(directory,output):
     cue('Press',layer(part(post,11.061,12.998,1.19),part(steel,1.766,2.547,.917),1.161,1.274),-21)
     cue('Fold',part(post,14.738,16.891),-22)
     cue('Bough',layer(part(post,18.31,20.981,.68),part(steel,18.491,20.61,.723),.133,.399),-20)
-    for k in names:
-        for i in range(names[k]):
-            x=decode(output/('pine'+k+'_'+str(i)+'.ogg'))
-            if not (np.all(np.isfinite(x)) and .05<np.max(np.abs(x))<.988):
-                raise ValueError(k)
-    print(sum(names.values()),'sounds in',len(names),'independent banks verified')
+    steps(directory,output)
+
+def steps(directory,output):
+    # Attacks are cut close to the actual sole contact. Different material
+    # and weight for a loaded forepaw and a hind leg driving off the ground.
+    reel=decode(directory/'groveStalk12.wav')
+    for bank,level,parts in (
+            ('Paw',-19,((.166,.93,.852),(2.735,3.54,.826),(12.641,13.512,.898))),
+            ('Scrape',-23,((5.282,5.86,1.015),(7.895,8.489,.952),(10.269,10.917,1.047))),
+            ('Draw',-21,((15.225,16.75,.833),))):
+        for i,(start,end,rate) in enumerate(parts):
+            clip=part(reel,start,end,rate)
+            if bank!='Draw':
+                drive=(3.95,2.4,1.89)[i] if bank=='Paw' else (1.1,1.53,1.77)[i]
+                clip=np.tanh(clip*drive)
+            write_clip(output,'pine'+bank+'_'+str(i),clip.reshape(-1,1),RATE,level)
+
+def check(output):
+    source=Path('Assets/Scripts/Woodland.cs').read_text(encoding='utf-8-sig')
+    body=re.search(r'enum ForestCue:byte\s*{([^}]+)}',source).group(1)
+    names={x.strip():1 for x in body.split(',') if x.strip()}
+    names.update(Hooves=2,Raven=2,Paw=3,Scrape=3,Draw=1)
+    onset=0
+    for k,count in names.items():
+        for i in range(count):
+            path=output/('pine'+k+'_'+str(i)+'.ogg')
+            x=np.frombuffer(ffmpeg('-i',path,'-f','f32le','pipe:1'),'<f4')
+            if not (.35*RATE<=len(x)<6*RATE and np.all(np.isfinite(x)) and .05<np.max(np.abs(x))<.988):
+                raise ValueError(path.name)
+            if k in ('Paw','Scrape'):
+                hit=np.argmax(np.abs(x)>.1*np.max(np.abs(x)))/RATE
+                onset=max(hit,onset)
+                if hit>.06: raise ValueError(f'{path.name} late attack {hit:.3f}s')
+    print(sum(names.values()),'sounds in',len(names),'banks verified, longest paw onset %.1f ms'%(1000*onset))
 
 if __name__=='__main__':
     arg=argparse.ArgumentParser()
-    arg.add_argument('source',type=Path)
+    arg.add_argument('source',type=Path,nargs='?')
+    controls=arg.add_mutually_exclusive_group()
+    controls.add_argument('--check',action='store_true')
+    controls.add_argument('--steps',action='store_true')
     arg.add_argument('--dest',type=Path,default=LIB)
     args=arg.parse_args()
-    export(args.source,args.dest)
+    if not args.check:
+        if not args.source: arg.error('missing source directory')
+        (steps if args.steps else export)(args.source,args.dest)
+    check(args.dest)

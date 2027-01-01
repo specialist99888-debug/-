@@ -448,7 +448,7 @@ public sealed partial class Shift : MonoBehaviour
     {
         float t=Time.unscaledTime, night, twilight;
         bool title=!running||game.gathering;
-        if(!title){if(client)ViewStrokes(dt);FieldSounds(dt);}
+        if(!title&&client)ViewStrokes(dt);
         ShowFreight(title,t,dt);ShowBales(title,t,dt);ShowPacks(title,t);
         flare=Mathf.MoveTowards(flare,0,dt*2.85f);
         notice-=dt;
@@ -481,6 +481,7 @@ public sealed partial class Shift : MonoBehaviour
             }
             if(game.bearFall>0)beast.Fall(Contract.BearFallDuration-game.bearFall);
             else beast.Pose(t,game.bearPace,game.WeakSpot,(game.windup>0&&game.windup<.48f)||(game.breach>0&&game.breach<.48f),game.rushing,game,sound.Startles);
+            FieldSounds(dt);
             hands.Receiver(game.Tunes(local)?game.fm:null,t,dt,setPulse,turnVolume,
                 setPress<0?0:Mathf.Clamp01((Time.unscaledTime-setPress)/.32f));
             hands.Focus(game.WorkContact(me));

@@ -41,6 +41,7 @@ public static class AudioTests
             Check(ids.ContainsKey(id),"missing "+id);
         foreach (string id in "huff grudge rush grass wood metal mud water stride roar growl maul bellow sniff notice tread chop pick arcWood arcPick wrench tap sample shotgun rifle shell wet brass dirt".Split(' '))
             Check(ids[id]>=3,"too few variations for "+id);
+        Check(ids["pinePaw"]==3&&ids["pineScrape"]==3&&ids["pineDraw"]==1,"paw contact banks");
         var container=typeof(PineAudio).GetNestedType("Takes",System.Reflection.BindingFlags.NonPublic);
         var bag=Activator.CreateInstance(container,true);
         var takes=(List<AudioClip>)container.GetField("bank").GetValue(bag);

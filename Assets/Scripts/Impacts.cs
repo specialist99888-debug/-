@@ -93,5 +93,5 @@ public sealed partial class Shift
             }
         }
     }
-    void FieldSounds(float dt) => sound.Field(game,local,dt);
+    void FieldSounds(float dt) => sound.Field(game,local,dt,beast);
 }

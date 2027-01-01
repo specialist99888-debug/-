@@ -13,12 +13,14 @@ public sealed partial class PineAudio
     }
     readonly Ears[] ears=new Ears[N];
     float relief,quietBed,trailDelay;
-    bool lastRush,lastBite;
+    bool lastRush,lastBite,heldBreath;
+    float scrapeDelay,pawDelay;
 
     void ResetCreatures(){
         Array.Clear(ears,0,N);
         relief=quietBed=trailDelay=0;
-        lastRush=lastBite=false;
+        lastRush=lastBite=heldBreath=false;
+        scrapeDelay=pawDelay=0;
     }
 
     void InCover(string id,V at,float gain){
@@ -131,34 +133,48 @@ public sealed partial class PineAudio
         return nearest;
     }
 
-    float Predators(float dt){
+    // The local rig knows when each paw actually plants, including
+    // interpolation, turns and the pause at first sight. Never tick a
+    // second unsynchronised walking loop from the network position.
+    void PawSounds(BearArt actor,float distance,float dt){
+        if(actor==null)return;
+        float age=world.StareAge;
+        bool inhale=world.woods.stare>0&&world.spotted&&world.stun<=0&&world.hunting;
+        if(inhale&&!heldBreath&&distance<53&&age<world.LookHold){
+            InCover("pineDraw",actor.Nose,Startles?1f:.74f);
+            growl=Mathf.Max(4.2f,growl);quietBed=Mathf.Max(quietBed,1.21f);roarDelay=1.6f;
+        }
+        heldBreath=inhale;
+        scrapeDelay-=dt;pawDelay-=dt;
+        if(!stalking||world.bearPace<=0||world.stun>0||distance>62||actor.Touches==0)return;
+        if((actor.Touches&3)!=0&&pawDelay<=0){
+            int i=(actor.Touches&1)!=0?0:1;
+            var at=actor.ForeSole(i)+V.up*.24f;
+            InCover("pinePaw",at,(world.rushing?1:.86f)*(.86f+.14f*world.bearPace));
+            pawDelay=.104f;
+        }else if((actor.Touches&12)!=0&&scrapeDelay<=0&&distance<27){
+            int i=(actor.Touches&4)!=0?0:1;
+            InCover("pineScrape",actor.HindSole(i)+V.up*.23f,world.rushing?.84f:.67f);
+            scrapeDelay=world.rushing?.32f:.22f;
+        }
+    }
+
+    float Predators(float dt,BearArt actor=null){
         relief=Mathf.Max(0,relief-dt);quietBed=Mathf.Max(0,quietBed-dt);trailDelay-=dt;
         float nearest=Creatures(dt);
         if(!world.BearVisible||world.bearFall>0){
-            stalking=lastBite=lastRush=false;
+            stalking=lastBite=lastRush=heldBreath=false;
             return nearest;
         }
         float distance=Contract.Flat(world.bear-listener.p);
-        float travel=Contract.Flat(world.bear-oldBear);
         bool attack=world.rushing||world.windup>0;
         if(attack&&!lastRush&&distance<22||world.snarl>0&&!lastBite&&distance<9.5f){
             if(Startles&&relief<=0||roarDelay<=0)Strike("rush",world.Heart,12);
             roarDelay=2.41f;
         }
         lastRush=attack&&distance<22;lastBite=world.snarl>0;
-        if(!stalking){bearStep=1.52f;growl=Vary(9,16);}
-        else if(world.bearPace>0&&travel<8&&world.stun<=0){
-            bearStep-=travel;
-            if(bearStep<=0){
-                if(distance<58){
-                    InCover("tread",world.bear+V.up*.36f,world.rushing?1:.76f);
-                    if(trailDelay<=0&&random.Next(6)==0&&distance>8){
-                        InCover("twig",world.bear+V.up,.72f);trailDelay=8;
-                    }
-                }
-                bearStep=world.rushing?Vary(3.38f,4.07f):Vary(2.92f,3.54f);
-            }
-        }
+        if(!stalking)growl=Vary(9,16);
+        PawSounds(actor,distance,dt);
         sniffDelay-=dt;growl-=dt;
         bool listening=world.huntingMode==Contract.HuntingMode.Listening&&world.hunting;
         if(world.stun<=0&&world.departure<=0&&roarDelay<=0&&!attack){
@@ -168,7 +184,7 @@ public sealed partial class PineAudio
                 InCover("grudge",world.Heart,.64f);growl=Vary(12,19);roarDelay=4.2f;
             }
         }
-        stalking=true;oldBear=world.bear;
+        stalking=true;
         return Mathf.Min(nearest,distance);
     }
 }
