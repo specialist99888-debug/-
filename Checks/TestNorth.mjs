@@ -59,6 +59,7 @@ function sameHerd(team){
 }
 class Seat{
  constructor(i,pass=randomBytes(16).toString('hex')){
+  this.grove=forestry;
   this.forest=this.species=this.maxCount=this.effects=0;this.ops=false;this.shared=[];
   this.name='Бригада '+(i+1);this.pass=pass;this.seq=0;this.bytes=0;this.frames=0;this.saved=0;this.stamps=[];this.delays=[];this.pulses=new Map();people.push(this)
  }
@@ -75,7 +76,7 @@ class Seat{
   const id=Math.floor(now())>>>0;
   let m=Buffer.alloc(7);m[0]=10;m.writeUInt32LE(id,1);m.writeUInt16LE(Math.min(5000,Math.round(this.delays.at(-1)||0)),5);this.s.send(m);this.pulses.set(id,now());
  }
- cmd(op,extra={}){this.s.send(JSON.stringify({v:12,op,name:this.name,pass:this.pass,...extra}))}
+ cmd(op,extra={}){this.s.send(JSON.stringify({v:12,grove:this.grove||undefined,op,name:this.name,pass:this.pass,...extra}))}
  input(action=0,z=0){
   let b=Buffer.alloc(16);b[0]=4;b.writeInt8(z,2);b[8]=255;b[9]=action;b.writeUInt32LE(++this.seq,12);this.s.send(b)
  }
@@ -89,7 +90,8 @@ class Seat{
    return;
   }
   let b=Buffer.from(d);this.bytes+=b.length;
-  if(forestry&&b[0]===2)fieldEvent(this,b);
+  if(this.classic&&b[0]===2)assert(![6,7,8].includes(b[1]),'new-only event in classic room');
+  else if(forestry&&b[0]===2)fieldEvent(this,b);
   if(b[0]===10){let stamp=b.readUInt32LE(1);this.delays.push(now()-this.pulses.get(stamp));this.pulses.delete(stamp)}
   if(b[0]===5){this.saved++;this.savedTime=b.readInt32LE(6);this.save=b.subarray(11).toString('base64')}
   if(b[0]===3)this.voice=true;
@@ -122,6 +124,16 @@ async function test(){
  await until(()=>first.room?.ready&&first.gather,"create world",75000);
  console.log('World ready in',Math.round(now()-t0),'ms',first.room.region);
  const code=first.room.code;assert.match(code,/^[A-Z2-9]{8}$/);
+ if(!online&&forestry){
+  const legacy=new Seat(9);legacy.grove=false;legacy.expected=true;
+  await legacy.connect();legacy.cmd('list');await until(()=>legacy.list,'legacy directory');
+  assert(!legacy.list.rooms.some(r=>r.Code===code));
+  legacy.cmd('quick');await until(()=>legacy.problem,'legacy quick');
+  assert.equal(legacy.problem,'empty');legacy.problem=null;
+  legacy.cmd('join',{code});await until(()=>legacy.problem,'legacy room guard');
+  assert.equal(legacy.problem,'version');legacy.s.close();
+  console.log('PASS older clients cannot enter the new hunt');
+ }
  let team=[first];
  for(let i=1;i<6;i++){
   const p=new Seat(i);await p.connect();team.push(p);
@@ -182,4 +194,30 @@ async function test(){
  await again.leave();again.info();
  console.log("PASS New Unity process restored campaign and crew progress");
 }
-try{await test()}finally{for(let p of people){clearInterval(p.timer);p.s?.close()}}
+async function classic(){
+ // Deliberately omit the new client flag, as in 0.11.0. No user slots.
+ const old=new Seat(0);old.grove=false;old.classic=true;
+ await old.connect();old.cmd('create',{open:true});
+ await until(()=>old.room?.ready&&old.gather,'classic room',75000);
+ const code=old.room.code;
+ const guest=new Seat(1);guest.classic=true;
+ await guest.connect();guest.cmd('list');await until(()=>guest.list,'classic directory');
+ assert(!guest.list.rooms.some(r=>r.Code===code));
+ guest.cmd('join',{code});await until(()=>guest.room?.ready&&guest.gather,'direct invitation');
+ old.cmd('start');await until(()=>!old.gather&&!guest.gather,'classic start');
+ old.input(76);guest.input(76);
+ await until(()=>old.time>=1.2&&guest.time>=1.2,'classic landing',18000);
+ await guest.leave();await old.leave();assert.ok(old.save);
+ console.log('PASS classic compatibility, invite and exit without invisible field events');
+ const upgrade=new Seat(0,old.pass);
+ await upgrade.connect();upgrade.cmd('resume',{save:old.save});
+ await until(()=>upgrade.gather&&upgrade.room?.ready&&upgrade.ops,'upgrade classic checkpoint',75000);
+ assert.equal(upgrade.room.id,old.room.id);assert.equal(Math.floor(upgrade.time),old.savedTime);
+ upgrade.cmd('start');await until(()=>!upgrade.gather&&upgrade.time>old.savedTime+.8&&upgrade.species===30&&upgrade.maxCount>=9,'classic to forest');
+ await upgrade.leave();assert.ok(upgrade.save);
+ const legacy=new Seat(0,old.pass);legacy.expected=true;legacy.grove=false;
+ await legacy.connect();legacy.cmd('resume',{save:upgrade.save});await until(()=>legacy.problem,'cannot downgrade');
+ assert.equal(legacy.problem,'version');legacy.s.close();
+ console.log('PASS classic migration at same timestamp, new wildlife and no accidental downgrade');
+}
+try{await test();if(!online&&forestry)await classic()}finally{for(let p of people){clearInterval(p.timer);p.s?.close()}}

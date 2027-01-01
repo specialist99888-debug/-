@@ -25,7 +25,7 @@ public sealed class NorthSession : IDisposable
     {
         public int v=Revision,map,notes,tips;
         public string op,name,code,pass,save;
-        public bool open;
+        public bool open,grove=true;
     }
     [Serializable] sealed class Reply
     {

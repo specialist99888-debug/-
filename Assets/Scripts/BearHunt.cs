@@ -14,7 +14,7 @@ public sealed partial class Contract
     public const float LookDuration=1.84f;
     public float LookHold=>.69f-.26f*Fury;
     public float StareAge=>LookDuration-woods.stare;
-    public bool Prowling=>hunting&&stun<=0&&windup<=0&&breach<=0&&snarl<=0&&
+    public bool Prowling=>ForestEnabled&&hunting&&stun<=0&&windup<=0&&breach<=0&&snarl<=0&&
         threat==Threat.None&&woods.move==Instinct.None&&woods.brake<=0;
     public V Heart=>bear+V.up*(rushing?3.15f:Prowling?3.43f:4.74f)+face*(rushing?2.16f:Prowling?1.57f:1.14f);
     void EndStare(){if(woods.stare>0){woods.stare=0;woodsDirty=true;}}

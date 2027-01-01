@@ -90,6 +90,7 @@ public sealed partial class Shift {
             game.Shot=shot=>workerPipe.Send(3,present,shot.Pack());
             game.OnRenewed=()=>nextWrite=0;
             game.ForestSound=(cue,at)=>{
+                if(!game.ForestEnabled)return;
                 using var buffer=new MemoryStream(14);using var w=new BinaryWriter(buffer);
                 w.Write((byte)8);w.Write((byte)cue);w.Write(at.x);w.Write(at.y);w.Write(at.z);
                 workerPipe.Send(2,present,buffer.ToArray());
@@ -134,12 +135,15 @@ public sealed partial class Shift {
         switch(kind){
         case 1:
             if(inWorld||msg.Length<7)throw new InvalidDataException();
-            if(msg[2]==1){
+            if((msg[2]&1)!=0){
                 game.ReadJournal(msg.AsSpan(7).ToArray(),tickets);
                 resuming=true;
             }else{
                 game.gathering=true;game.OpenBridge(msg[3],BitConverter.ToUInt16(msg,4));game.instructions=(byte)(msg[6]&63);
             }
+            // No invisible wildlife, traps, interactive panels or geometry
+            // when an older captain opened the room without woodland support.
+            game.fieldOps=(msg[2]&2)==0;
             inWorld=true;WorldGeometry();
             break;
         case 2:
@@ -222,11 +226,11 @@ public sealed partial class Shift {
                 workerPipe.Send(2,present,game.LidFrame());
                 nextLids=now+1.5;
             }
-            if(game.live&&(game.fieldDirty||now>=nextField)){
+            if(game.live&&game.fieldOps&&(game.fieldDirty||now>=nextField)){
                 workerPipe.Send(2,present,game.FieldFrame());
                 nextField=now+(game.FieldRunning?.125:2);
             }
-            if(game.live&&(now>=nextWoods||game.woodsDirty)){
+            if(game.live&&game.ForestEnabled&&(now>=nextWoods||game.woodsDirty)){
                 workerPipe.Send(2,present,game.ForestFrame());
                 nextWoods=now+(game.gathering||game.Airborne?2:game.ForestMotion?.115:.65);
             }
