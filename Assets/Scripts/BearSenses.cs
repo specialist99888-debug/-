@@ -19,7 +19,7 @@ public sealed partial class Contract
     bool enteringCamp;
 
     void PickUpTrail(){
-        spotted=enteringCamp=false;
+        spotted=enteringCamp=false;woods.stare=0;
         huntingMode=HuntingMode.Tracking;
         traceCursor=searchStep=0;seenId=-1;
         senseClock=lastEvidence=trailSample=lookCooldown=alertDelay=searchLeft=0;
@@ -47,6 +47,10 @@ public sealed partial class Contract
         }
     }
 
+    // Trace from just ahead of the spine so the projecting muzzle cannot see
+    // through a fence. Keep the low stance steady between footfalls. Bobbing
+    // with the exact skull would flicker the lock along a log pile or sill.
+    float HuntingEye=>rushing?3.5f:Prowling?4.03f:5.76f;
     bool Sees(Crew p,float dist){
         if(dist>(p.Lamp?71:night?48:62))return false;
         V ray=FlatDir(p.p-bear);
@@ -57,7 +61,7 @@ public sealed partial class Contract
         if(AcrossClosedGate(bear,p.p))return false;
         // Ignore player capsules on this ray. An ally standing one step
         // in front of the resin carrier is not a wall to a six-metre animal.
-        return ClearReach(AtEyes(p),bear+V.up*(rushing?3.5f:5.76f)+face*.75f);
+        return ClearReach(AtEyes(p),bear+V.up*HuntingEye+face*.75f);
     }
 
     void Sense(int nearest,float dt){
@@ -99,8 +103,15 @@ public sealed partial class Contract
                 if(!committed){
                     ResetPath();
                     stalk=0;
-                    if(alertDelay<=0&&Flat(now-bear)<46&&lureTime<=0){
-                        Tell(choice,"","notice");alertDelay=13;
+                    float range=Flat(now-bear);
+                    if(alertDelay<=0&&range<53&&lureTime<=0&&woods.brake<=0){
+                        // Once per clean sighting. A switch between visible
+                        // teammates or a quick peek around a trunk never
+                        // buys a second pause. Light and snares still work.
+                        if(!hadSight&&range>14&&since>1.31f&&ForestEnabled&&!InCamp(crew[choice])){
+                            woods.stare=LookDuration;woodsDirty=true;
+                        }else Tell(choice,"","notice");
+                        alertDelay=13;
                     }
                 }
             }
@@ -108,6 +119,7 @@ public sealed partial class Contract
             lastSeen=now;lastEvidence=senseClock;trailLost=0;
             searchLeft=0;searchStep=0;enteringCamp=false;
         }else{
+            EndStare();
             // A noise can update the search, not grant vision through a wall.
             float freshest=lastEvidence;
             int record=-1;
@@ -138,7 +150,9 @@ public sealed partial class Contract
     }
 
     void SearchTrail(float dt){
-        if(!night&&trailLost>14&&Flat(lastSeen-bear)<28){
+        // A running tape is a continuous signal. Losing visual contact with
+        // the worker still leaves a live beacon at the camp for the hunt.
+        if(!night&&!Recording&&trailLost>14&&Flat(lastSeen-bear)<28){
             dayVisit=Mathf.Min(dayVisit,.12f);return;
         }
         // If a hunt goes cold during a long night, noisy camp machinery

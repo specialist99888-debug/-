@@ -94,30 +94,106 @@ public sealed partial class BearArt
     public bool OnHindPaw(int i)=>support[i];
     readonly V[] forePlant=new V[2];
     readonly bool[] bearing=new bool[2];
-    public bool OnForepaw(int i)=>bearing[i]&&bound>=1;
+    // The wrist stays put in world space while the chest travels over it.
+    // In swing, sweep out and forward, then hit the soil at the very end.
+    readonly V[] foreLast=new V[2];
+    readonly float[] foreLift=new float[2],unload=new float[2];
+    float stopLoad;
+    readonly Q[] foreDir=new Q[2];
+    public bool OnForepaw(int i)=>bearing[i]&&loaded>=1;
     public V ForeSole(int i)=>wrists[i].position-Y*.806f;
-
-    // Rushes lower the shoulder girdle. A separate wrist joint lets the
-    // fingers point down onto the trail as the elbow folds back.
+    bool HasTerrain(bool ground)=>ground&&Mathf.Abs(root.position.y-District.Height(root.position.x,root.position.z))<=.66f;
+    // An acceleration ramp with a constant-speed middle. A sine over
+    // the whole swing would make a paw whip past its partner in a run.
+    static float Carry(float x){
+        const float ramp=.247f;
+        float t=Mathf.Min(x,1-x);
+        float f=t<ramp?t*t/(2*ramp*(1-ramp)):(t-.5f*ramp)/(1-ramp);
+        return x<.5f?f:1-f;
+    }
     void FrontStride(bool ground){
-        if(bound<=0){bearing[0]=bearing[1]=false;return;}
-        bool flat=!ground||Mathf.Abs(root.position.y-District.Height(root.position.x,root.position.z))>.66f;
+        if(loaded<=0){bearing[0]=bearing[1]=false;return;}
+        bool flat=!HasTerrain(ground);
+        float blend=Mathf.SmoothStep(0,1,loaded);
+        float heel=Mathf.Lerp(.534f,.5f,bound);
+        float length=Mathf.Lerp(ProwlStride,ChargeStride,bound);
+        V along=root.InverseTransformDirection(pathDir);
+        along.x=Mathf.Clamp(along.x,-.52f,.52f);along.y=0;
+        V travel=root.TransformDirection(along)*length*weight;
         for(int i=0;i<2;i++){
             int side=2*i-1;
-            float phase=Mathf.Repeat(gait+(1-i)*.5f+.09f,1);
-            bool land=phase<.5f||weight<.04f;
-            float u=land?0:(phase-.5f)*2;
-            float drive=land?1-4*phase:Mathf.SmoothStep(-1,1,u);
-            float lift=Mathf.Sin(Mathf.PI*u)*weight;
-            var target=new V(side*(2.036f+.147f*lift),0,2.273f+drive*1.3925f*weight);
-            V world=root.TransformPoint(target);
-            if(land&&bearing[i]&&Contract.Flat(forePlant[i]-world)<.92f)world=forePlant[i];
-            else if(land)forePlant[i]=world;
+            float phase=ForePhase(i);
+            var centre=root.TransformPoint(new V(side*(2.017f-.096f*bound),0,2.218f+.072f*bound));
+            Q yaw=root.rotation;
+            float lift=0;
+            V world=centre;
+            if(resetStep||foreDir[i]==default||!bearing[i]&&foreLast[i]==default){
+                forePlant[i]=foreLast[i]=centre;
+                foreDir[i]=yaw;
+                foreLift[i]=0;
+            }
+            // The very first plant at rest has no forward lead. If the
+            // shoulder reaches the end of its arc early, roll off that pad
+            // now and stretch the swing until the planned touchdown.
+            if(settle||resetStep||phase<unload[i])unload[i]=0;
+            if(!settle&&phase<heel&&bearing[i]&&Contract.Flat(forePlant[i]-centre)>2.05f)
+                unload[i]=Mathf.Max(.001f,phase);
+            float releaseAt=unload[i]>0?unload[i]:heel;
+            float swing=Mathf.InverseLerp(releaseAt,1,phase);
+            bool land=phase<releaseAt;
+            float arc=Mathf.Sin(Mathf.PI*swing);
+            if(settle){
+                // Stop the moving paw first. The arm already under load
+                // remains in place unless it would lock the shoulder.
+                float dt=idle-.044f;
+                bool plant=bearing[i]&&Contract.Flat(forePlant[i]-centre)<1.86f;
+                if(plant){
+                    world=forePlant[i];yaw=foreDir[i];land=true;
+                }else{
+                    float t=Mathf.Clamp01(dt/.219f);
+                    float w=Mathf.SmoothStep(0,1,t);
+                    world=V.Lerp(foreLast[i],centre,w);
+                    lift=foreLift[i]*(1-w);land=t>=1;
+                }
+            }else if(land){
+                if(bearing[i]){
+                    world=forePlant[i];yaw=foreDir[i];
+                }else{
+                    world+=travel*(heel*.5f-phase);
+                }
+            }else{
+                float w=Carry(swing);
+                var target=centre+travel*(1-phase+heel*.5f);
+                world=V.Lerp(forePlant[i],target,w)+root.right*(side*.27f*arc*weight);
+                yaw=Q.Slerp(foreDir[i],yaw,w);
+                lift=arc*(.737f+.25f*bound)*Mathf.Clamp01(weight*1.12f+.31f)*(.79f+.37f*swing);
+            }
+            if(land){
+                if(!bearing[i]&&!settle&&!resetStep&&loaded>=1&&weight>.13f)Touches|=1<<i;
+                forePlant[i]=world;foreDir[i]=yaw;
+            }
             bearing[i]=land;
             float y=flat?0:Mathf.Clamp(District.Height(world.x,world.z)-root.position.y,-.57f,.57f);
-            world.y=root.position.y+y+.806f+lift*.818f+Mathf.Sin(bound*Mathf.PI)*.43f;
-            PlantPaw(i,root.InverseTransformPoint(world),bound,true);
-            wrists[i].rotation=Q.Slerp(wrists[i].rotation,root.rotation*Q.Euler(-34+lift*21,side*7,-side*lift*9),bound);
+            world.y=root.position.y+y+.806f+lift;
+            if(!settle){foreLast[i]=world;foreLift[i]=lift;}
+            PlantPaw(i,root.InverseTransformPoint(world),blend,true);
+            Q fold=yaw*Q.Euler(-34+lift*22,side*7,-side*lift*9);
+            wrists[i].rotation=Q.Slerp(wrists[i].rotation,fold,blend);
+            if(blend<1){
+                // Between the two stances an arc in elbow space can drive
+                // the palm underground. Lift in world space, roll the wrist
+                // onto its heel, then free the claws once clear.
+                V at=wrists[i].position;
+                float floor=root.position.y+(flat?0:Mathf.Clamp(District.Height(at.x,at.z)-root.position.y,-.57f,.57f));
+                float above=at.y-floor;
+                float contact=1-Progress(above,.868f,1.56f);
+                Q release=Q.Slerp(wrists[i].rotation,yaw*Q.Euler(-34,side*7,0),contact);
+                if(above<.846f){
+                    at.y=floor+.846f;
+                    PlantPaw(i,root.InverseTransformPoint(at),1,true);
+                }
+                wrists[i].rotation=release;
+            }
         }
     }
 
@@ -125,7 +201,8 @@ public sealed partial class BearArt
         V offset=root.position-lastRoot;offset.y=0;
         float step=offset.magnitude;
         float turning=heading==V.zero?0:V.Angle(root.forward,heading);
-        if(!anchored||step>2.65f||turning>49){
+        resetStep=!anchored||step>2.65f||turning>49;
+        if(resetStep){
             anchored=true;support[0]=support[1]=bearing[0]=bearing[1]=false;
             pathDir=root.forward;step=turning=weight=0;gait=.25f;
             plantFacing[0]=plantFacing[1]=brakingFacing[0]=brakingFacing[1]=root.rotation;
@@ -143,12 +220,13 @@ public sealed partial class BearArt
         idle=moving?0:idle+dt;
         starting=!settle&&idle>.044f;
         settle=idle>.044f;
+        float length=Mathf.Lerp(ProwlStride,ChargeStride,bound);
+        float arc=turning*(length/60f);
         if(moving||settle){
-            float along=moving?step/(step+turning*.0467f):0;
+            float along=moving?step/(step+arc):0;
             weight=Mathf.MoveTowards(weight,along,dt*6.66f);
         }
-        float length=Mathf.Lerp(4.197f,5.57f,bound);
-        if(moving)gait=Mathf.Repeat(gait+(step+turning*.0467f)/length,1);
+        if(moving)gait=Mathf.Repeat(gait+(step+arc)/length,1);
         stride=gait*6.2831853f;
     }
     void BraceFeet(bool ground){
@@ -158,7 +236,8 @@ public sealed partial class BearArt
         V dir=root.InverseTransformDirection(pathDir);
         dir.x=Mathf.Clamp(dir.x,-.231f,.231f);
         dir.y=0;
-        float span=Mathf.Lerp(1.049f,1.3925f,bound)*weight;
+        float span=Mathf.Lerp(ProwlStride,ChargeStride,bound)*.25f*weight;
+        if(starting||resetStep||!settle)stopLoad=loaded;
         for(int i=0;i<2;i++){
             float s=i*2-1;
             var thigh=legs[i];var calf=shanks[i];var pad=feet[i];
@@ -166,11 +245,11 @@ public sealed partial class BearArt
             bool land=phase<.5f;
             float swing=land?0:(phase-.5f)*2;
             V clampSpace=thigh.localRotation*(-Y*Shin);
-            V basePoint=new V(1.346f*s,Sole,-.412f-.512f*bound);
+            V basePoint=new V(1.346f*s,Sole,-.412f-.718f*stopLoad);
             V centre=root.TransformPoint(basePoint);
             V point=centre;
             Q facing=root.rotation;
-            float liftScale=.487f+bound*.15f;
+            float liftScale=(.506f+bound*.158f)*Mathf.Clamp01(weight*1.35f+.29f);
             float lift;
             if(settle){
                 // Freeze each stop at the pose from the last moving frame.
@@ -197,12 +276,15 @@ public sealed partial class BearArt
                 // Predict the touchdown instead of dragging the ankle at
                 // the speed of the torso throughout the swing.
                 point+=root.TransformDirection(dir)*((3-2*swing)*span);
-                float progress=Mathf.SmoothStep(0,1,swing);
+                float progress=Carry(swing);
                 point=V.Lerp(planted[i],point,progress);
                 facing=Q.Slerp(plantFacing[i],facing,progress);
                 lift=Mathf.Sin(Mathf.PI*swing)*liftScale;
             }
-            if(land){planted[i]=point;plantFacing[i]=facing;}
+            if(land){
+                if(!support[i]&&!settle&&!resetStep&&weight>.13f)Touches|=4<<i;
+                planted[i]=point;plantFacing[i]=facing;
+            }
             support[i]=land;lastLift[i]=lift;
             float groundHeight=flat?root.position.y:District.Height(point.x,point.z);
             point.y=Mathf.Clamp(groundHeight,root.position.y-.59f,root.position.y+.61f)+lift;

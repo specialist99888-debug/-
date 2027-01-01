@@ -51,20 +51,39 @@ public static class HuntTests
             Check(c.spotted==m.spotted&&c.huntingMode==m.huntingMode&&m.bear==c.bear,"observed hunt posture");
         }
         try{
+            // A load of timber cuts the lowered animal off from the worker.
+            // Test relative to both feet so the slope doesn't determine sight.
+            Begin(V.forward*17,V.forward*35);
+            var screen=Wall(0,25.625f,9,.27f);
+            float rim=(c.crew[0].p.y+1.62f+c.bear.y+4.91f)*.5f;
+            screen.center=new V(0,rim-3,25.625f);screen.size=new V(9,6,.27f);
+            Physics.SyncTransforms();Tick();
+            Check(!c.spotted&&c.woods.stare==0,"low eye line blocked by log stack");
+            screen.enabled=false;Physics.SyncTransforms();
+            Tick(5);Check(c.spotted,"sight returns past the logs");
+
             Begin(V.forward*17,V.forward*35);
             Tick();
             Check(c.spotted&&c.huntingMode==Contract.HuntingMode.Pursuit,"acquisition at road");Replica();
             float z=c.bear.z;
-            Tick(10);Check(c.bear.z<z-2,"close on prey immediately");
+            Tick(10);Check(c.bear.z==z&&c.woods.stare>0&&c.spotted,"first sight freezes the approach");
+            using(var mark=new BinaryReader(new MemoryStream(c.ForestFrame()))){
+                var guest=new Contract(c.map,new CharacterController[6]);
+                Check(mark.ReadByte()==7,"predator channel");guest.ReadForestFrame(mark);
+                Check(guest.woods.stare==c.woods.stare,"same stare on the guest");
+            }
+            Tick(8);Check(c.bear.z<z&&z-c.bear.z<.48f,"measured first step");
+            Tick(10);Check(c.bear.z<z-2,"close on prey after first step");
             var wall=Wall(0,25,11,.46f);
             Physics.SyncTransforms();Tick(4);
-            Check(!c.spotted&&c.huntingMode!=Contract.HuntingMode.Pursuit,"wall breaks lock");
+            Check(!c.spotted&&c.woods.stare==0&&c.huntingMode!=Contract.HuntingMode.Pursuit,"wall breaks lock");
             V evidence=c.LastEvidence;
             Place(0,new V(2,0,16));Tick(4);
             Check(!c.spotted&&Contract.Flat(c.LastEvidence-evidence)<.02f,"no position updates in hiding");Replica();
             c.crew[0].tar=2;Tick(22);
             Check(c.LastEvidence.x>1.91f&&!c.spotted,"scent without seeing through a wall");
             wall.enabled=false;Physics.SyncTransforms();
+            Tick(5);Check(c.spotted&&c.woods.stare==0,"a quick peek grants no second pause");
 
             Begin(new V(0,0,17),new V(0,0,31));
             c.face=V.forward;c.rest=3.1f;

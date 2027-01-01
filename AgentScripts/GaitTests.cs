@@ -14,7 +14,7 @@ public static class GaitTests
         var pads=(Transform[])typeof(BearArt).GetField("feet",Hidden).GetValue(b);
         var front=new V[2];var last=new V[2];var set=new bool[2];
         int contacts=0,steps=0,frames=0;
-        string reach="";
+        string reach="",trace="";
         float frontSlip=0,frontGap=0,foreLift=0;int foreHits=0;
         V[] paw=new V[2];bool[] strike=new bool[2];
         float age=0,maxSlip=0,maxGap=0,high=0,worstTurn=0,worstStop=0,climb=0;
@@ -54,7 +54,10 @@ public static class GaitTests
                     if(b.OnForepaw(i)){
                         if(Mathf.Abs(gap)>frontGap)reach=$" frame {frames}/{i} {at} rel {at-c.bear}, mode {c.huntingMode}, down {strike[i]}";
                         foreHits++;frontGap=Mathf.Max(frontGap,Mathf.Abs(gap));
-                        if(strike[i])frontSlip=Mathf.Max(frontSlip,Contract.Flat(at-paw[i]));
+                        if(strike[i]&&Contract.Flat(at-paw[i])>frontSlip){
+                            frontSlip=Contract.Flat(at-paw[i]);
+                            trace=$" at {frames} side {i} on {c.bear} last {paw[i]} now {at} rel {at-c.bear}";
+                        }
                     }else if(strike[i]||foreHits>0)foreLift=Mathf.Max(foreLift,gap);
                     strike[i]=b.OnForepaw(i);paw[i]=at;
                 }else strike[i]=false;
@@ -104,7 +107,7 @@ public static class GaitTests
                 t.Check(float.IsFinite(b.HindSole(0).sqrMagnitude+b.HindSole(1).sqrMagnitude),"collapse continuity");
             }
             Reset();Plant(V.back*29,141,.04f);
-            string stats=$"{frames} frames, {contacts} contacts, {steps} landings. Slip {maxSlip:F5} {slipLoc}, turn {worstTurn:F2}, gap {maxGap:F5}, rise {climb:F3}, lift {high:F2}, braking {worstStop:F3} {spot}. Front {foreHits} contacts, slip {frontSlip:F5}, gap {frontGap:F5} {reach}, lift {foreLift:F2}";
+            string stats=$"{frames} frames, {contacts} contacts, {steps} landings. Slip {maxSlip:F5} {slipLoc}, turn {worstTurn:F2}, gap {maxGap:F5}, rise {climb:F3}, lift {high:F2}, braking {worstStop:F3} {spot}. Front {foreHits} contacts, slip {frontSlip:F5}{trace}, gap {frontGap:F5} {reach}, lift {foreLift:F2}";
             t.Check(contacts>frames*.94f&&steps>64&&high>.5f&&high<1.17f,"cadence "+stats);
             t.Check(maxSlip<.002f&&maxGap<.003f&&worstTurn<.12f,"planted "+stats);
             t.Check(worstStop<.87f,"braking "+stats);

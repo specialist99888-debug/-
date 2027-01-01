@@ -50,7 +50,7 @@ public sealed partial class Contract
         public readonly Spool tape=new();
         public int rage,losses,quietDays,sinceDawn;
         public Instinct move;
-        public float tell,after,focus,brake,alarm,baited;
+        public float tell,after,focus,brake,alarm,baited,stare;
         public V north,target;
         public int remembered=-1,previous=-1;
         public float grudge,heard,merciful,call;
@@ -72,7 +72,7 @@ public sealed partial class Contract
     internal bool woodsDirty=true;
     internal bool ForestMotion{
         get{
-            if(FieldTape.Busy||woods.move!=Instinct.None||woods.brake>0||woods.alarm>0||woods.baited>0)return true;
+            if(FieldTape.Busy||woods.stare>0||woods.move!=Instinct.None||woods.brake>0||woods.alarm>0||woods.baited>0)return true;
             foreach(var d in woods.devices)if(d.warm>0||d.active>0)return true;
             foreach(float slow in woods.resin)if(slow>0)return true;
             foreach(var a in woods.den)if(a.Draw&&(a.speed>.04f||a.air>0||a.mode==Temper.Falling||a.mode==Temper.Alert))return true;
@@ -88,7 +88,7 @@ public sealed partial class Contract
         if(!(p.sqrMagnitude<=3500000))throw new InvalidDataException("Координаты леса");return p;
     }
     static void WriteWood(BinaryWriter w,Grove g,bool save){
-        w.Write((byte)3);w.Write((byte)g.rage);w.Write((ushort)g.losses);
+        w.Write((byte)4);w.Write((byte)g.rage);w.Write((ushort)g.losses);
         w.Write((byte)g.move);w.Write(g.tell);w.Write(g.after);
         if(g.move!=Instinct.None){Write(w,g.north);Write(w,g.target);}
         w.Write(g.brake);w.Write(g.alarm);w.Write(g.baited);
@@ -115,7 +115,7 @@ public sealed partial class Contract
             w.Write(a.left);w.Write((byte)Mathf.CeilToInt(a.vital));
             if(save)w.Write(a.vital);
         }
-        g.tape.Write(w,save);
+        g.tape.Write(w,save);w.Write(g.stare);
         if(!save)return;
         w.Write(g.pack);w.Write(g.random);w.Write(g.roll);w.Write(g.heartbeat);w.Write(g.alarmDelay);
         w.Write(g.sinceDawn);w.Write(g.quietDays);w.Write(g.focus);w.Write(g.remembered);w.Write(g.previous);
@@ -124,7 +124,7 @@ public sealed partial class Contract
     }
     static void ReadWood(BinaryReader r,Grove g,bool save){
         int edition=r.ReadByte();
-        if(edition<1||edition>3)throw new InvalidDataException("Запись леса");
+        if(edition<1||edition>4)throw new InvalidDataException("Запись леса");
         g.ready=true;g.rage=r.ReadByte();g.losses=r.ReadUInt16();g.move=(Instinct)r.ReadByte();
         g.tell=ForestNumber(r,4);g.after=ForestNumber(r,4);
         if(g.rage>100||g.move>Instinct.Roots||g.move==Instinct.None&&(g.tell>0||g.after>0))
@@ -160,6 +160,7 @@ public sealed partial class Contract
             if(a.vital>a.Life||a.Alive!=(a.vital>0))throw new InvalidDataException("Животное");
         }
         if(edition>=3)g.tape.Read(r,save);else g.tape.Reset();
+        g.stare=edition>=4?ForestNumber(r,LookDuration):0;
         if(!save)return;
         g.pack=r.ReadInt32();g.random=r.ReadInt32();g.roll=ForestNumber(r,12,-2);g.heartbeat=ForestNumber(r,3,-2);g.alarmDelay=ForestNumber(r,90);
         g.sinceDawn=r.ReadInt32();g.quietDays=r.ReadInt32();g.focus=ForestNumber(r,2400);g.remembered=r.ReadInt32();g.previous=r.ReadInt32();

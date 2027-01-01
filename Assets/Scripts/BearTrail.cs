@@ -213,7 +213,7 @@ public sealed partial class Contract
         return false;
     }
     void StartRush(V dir,float distance){
-        rushing=true;crouch=.93f;runLeft=(distance+4)/RushPace;
+        EndStare();rushing=true;crouch=.93f;runLeft=(distance+4)/RushPace;
         nextCharge=10.63f-3*Fury;ResetPath();face=dir;AtWood(ForestCue.Rush,bear+V.up*2);
     }
     void WriteThreat(BinaryWriter w){

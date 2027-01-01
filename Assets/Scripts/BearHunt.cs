@@ -9,7 +9,15 @@ public sealed partial class Contract
     public float bearPace,departure,bearFall;
     public bool rushing;
     public bool BearVisible=>hunting||departure>0||bearFall>0;
-    public V Heart=>bear+V.up*(rushing?3.15f:4.74f)+face*(rushing?2.16f:1.14f);
+    // The stalk is low. Light and shots should aim at the moving chest.
+    // Once stunned the weak point returns to the upright, exposed sternum.
+    public const float LookDuration=1.84f;
+    public float LookHold=>.69f-.26f*Fury;
+    public float StareAge=>LookDuration-woods.stare;
+    public bool Prowling=>hunting&&stun<=0&&windup<=0&&breach<=0&&snarl<=0&&
+        threat==Threat.None&&woods.move==Instinct.None&&woods.brake<=0;
+    public V Heart=>bear+V.up*(rushing?3.15f:Prowling?3.43f:4.74f)+face*(rushing?2.16f:Prowling?1.57f:1.14f);
+    void EndStare(){if(woods.stare>0){woods.stare=0;woodsDirty=true;}}
     float crouch,runLeft,nextCharge,nextFlank;
     bool onWatch;
     int shoulder,wayOut=-1;
@@ -52,7 +60,7 @@ public sealed partial class Contract
     }
     bool Expose(){
         if(!CanBlind)return false;
-        CancelCharge();snarl=0;escapeStep=V.zero;
+        CancelCharge();EndStare();snarl=0;escapeStep=V.zero;
         stun=ExposureTime;ward=WardPeriod;wound=0;windup=0;scorch=0;rest=.8f;
         return true;
     }
@@ -232,6 +240,10 @@ public sealed partial class Contract
             return;
         }
 
+        if(woods.stare>0){
+            if(!spotted||distance<10.5f||LockedOn)EndStare();
+            else if(StareAge<LookHold){Turn(diff,dt);return;}
+        }
         if(AnswerBell())return;
         if(FollowSpeaker(dt))return;
         bool hindered=beam>0&&ward<=0;
@@ -281,7 +293,7 @@ public sealed partial class Contract
                     float length=pass<2?6.48f:3.14f;
                     V edge=Footing(bear+side*(sign*length));
                     if(!ClearRun(bear,edge)||!ClearRun(edge,lastSeen)||
-                       !ClearReach(edge+V.up*5.72f,AtEyes(victim)))continue;
+                       !ClearReach(edge+V.up*HuntingEye,AtEyes(victim)))continue;
                     shoulder=sign;intercept=edge;
                     feint=length/8.65f;nextCharge=3;Tell(-1,"","growl");return;
                 }
@@ -294,6 +306,11 @@ public sealed partial class Contract
         rate*=1+.17f*Fury;
         if(hindered)rate*=.43f;
         else if(ward>0&&distance>8&&escapes>0)rate*=1.08f;
+        if(woods.stare>0){
+            // Deliberate first step, then close the remaining distance.
+            float first=Mathf.InverseLerp(LookHold,LookDuration,StareAge);
+            rate*=Mathf.SmoothStep(.43f,1,first)+.38f*Mathf.Sin(Mathf.PI*first)*first;
+        }
         WalkTo(Lead(distance),rate,dt);
     }
 }

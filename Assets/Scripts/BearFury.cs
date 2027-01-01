@@ -54,7 +54,7 @@ public sealed partial class Contract
         if(g.remembered==slot){g.remembered=-1;g.grudge=0;}
         if(g.previous==slot){g.previous=-1;g.merciful=0;}
         g.resin[slot]=g.attention[slot]=0;
-        if(prey==slot)g.focus=0;
+        if(prey==slot){g.focus=0;EndStare();}
         woodsDirty=true;
     }
     void ChaseClock(float dt){
@@ -64,6 +64,10 @@ public sealed partial class Contract
         if(g.grudge<=0)g.remembered=-1;
         if(g.merciful<=0)g.previous=-1;
         if(!hunting){g.focus=0;g.brake=0;g.baited=0;}
+        if(!hunting||stun>0||LockedOn||withdraw>0||lureTime>0||g.brake>0)EndStare();
+        else if(g.stare>0){
+            g.stare=Mathf.Max(0,g.stare-dt);if(g.stare==0)woodsDirty=true;
+        }
         if(g.brake>0)g.brake=Mathf.Max(0,g.brake-dt);
         if(g.baited>0)g.baited=Mathf.Max(0,g.baited-dt);
         for(int i=0;i<Limit;i++){

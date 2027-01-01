@@ -208,7 +208,7 @@ public static class GrovePlate
         Begin(396,316,4,2);
         for(int pass=0;pass<2;pass++){
             float pace=pass==0?6.2f:18.75f;
-            float dt=(pass==0?4.197f:5.57f)/(pace*32);
+            float dt=(pass==0?BearArt.ProwlStride:BearArt.ChargeStride)/(pace*32);
             bear.root.position=V.forward*(pass==0?20:70);
             bear.Pose(1,0,false,false,false,null,false,dt);
             for(int j=1;j<=96;j++){

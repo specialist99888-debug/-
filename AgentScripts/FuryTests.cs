@@ -28,7 +28,8 @@ public static class FuryTests
             Place(0,0,17);Place(1,2.1f,16);
             c.time=Contract.Dusk-.01f;c.Step(.04f);
             c.broken=true;c.bear=District.Ground(V.forward*z);c.face=V.back;c.rest=c.stalk=0;
-            c.woods.rage=fury;c.prey=0;c.spotted=true;
+            // These are already in pursuit. Discard any first-sight beat from the random entry.
+            c.woods.rage=fury;c.woods.stare=0;c.prey=0;c.spotted=true;
             Set("nextCharge",28f);Set("specialDelay",0f);Set("decisionTime",2.5f);
             Physics.SyncTransforms();
         }

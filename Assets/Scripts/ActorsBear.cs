@@ -185,6 +185,21 @@ public sealed partial class BearArt
                     .024f,.007f,j%2==0?"551f2f":"42182b",6);
             }
         }
+        // The nose breaks into two heavy lobes. Fur around the mouth
+        // covers the hinge in profile and curves the line of the snarl.
+        for(int s=-1;s<=1;s+=2){
+            g.Ball(new V(.788f*s,-.297f,1.121f),new V(.416f,.547f,.424f),Shadow,10,7,Q.Euler(0,14*s,-24*s));
+            g.Ball(new V(.489f*s,-.152f,1.611f),new V(.387f,.317f,.373f),Hide,12,8,Q.Euler(0,17*s,-12*s));
+            g.Ball(new V(.248f*s,-.213f,1.796f),new V(.32f,.174f,.212f),Pitch,12,7,Q.Euler(0,16*s,9*s));
+            for(int j=0;j<4;j++){
+                var h=new V((.55f+j*.094f)*s,-.165f-j*.098f,1.747f-j*.139f);
+                Lock(g,h,h+new V(.236f*s,-.432f,-.257f),new V(.066f*s,.008f,.166f),new V(.212f*s,.008f,.084f),j==0?Hide:Pitch,Shadow);
+            }
+            var lip=new V(.048f*s,-.382f,1.957f);
+            var ridge=new V(.43f*s,-.329f,1.882f);
+            g.Rod(lip,ridge,.071f,.058f,"211723",7);
+            g.Rod(ridge,new V(.62f*s,-.359f,1.718f),.061f,.09f,"271622",7);
+        }
         var lower=new Geo();
         lower.Ball(new V(0,-.263f,.621f),new V(.759f,.352f,.828f),Pitch,12,7);
         lower.Ball(new V(0,-.049f,.718f),new V(.674f,.211f,.727f),"411828",11,6);
@@ -192,10 +207,10 @@ public sealed partial class BearArt
         for(int i=-3;i<=3;i++)
         {
             float u=i*.142f,e=Mathf.Abs(i)/3f;
-            V a=new V(u,-.28f-.064f*e,1.922f-.134f*e*e);
-            V b=new V(u,.012f,1.37f-.173f*e*e);
-            Tooth(g,a,a+new V(-u*.15f,R(-.303f,-.161f),-.064f),.078f);
-            if(i!=-2)Tooth(lower,b,b+new V(-u*.13f,R(.21f,.33f),.028f),.069f);
+            V a=new V(u,-.335f+.033f*e,1.911f-.134f*e*e);
+            V b=new V(u*.831f+.032f,.012f,1.19f-.17f*e*e);
+            Tooth(g,a,a+new V(-u*.15f,R(-.254f,-.145f),-.064f),.078f);
+            if(i!=-2)Tooth(lower,b,b+new V(-u*.13f,R(.19f,.258f),.028f),.069f);
         }
         for(int i=-1;i<=1;i+=2)
         {
@@ -211,8 +226,10 @@ public sealed partial class BearArt
             g.Rod(spit,spit-V.up*len,.014f,.004f,"bca996",5);
             g.Ball(spit-V.up*len,new V(.011f,.023f,.011f),"cfb9a2",6,4);
             g.Rod(bend,bend+new V(-.136f*i,i==1?-.53f:-.381f,-.135f),.127f,.009f,Teeth,7);
-            V fang=new V(.522f*i,-.014f,1.14f);
-            Tooth(lower,fang,fang+new V(-.096f*i,.487f,-.068f),.127f);
+            V fang=new V(.483f*i,-.014f,1.06f);
+            Tooth(lower,fang,fang+new V(-.096f*i,.38f,-.068f),.119f);
+            lower.Rod(new V(.055f*i,-.006f,1.423f),new V(.513f*i,.033f,1.267f),.087f,.105f,Pitch,7);
+            lower.Ball(new V(.579f*i,-.069f,.763f),new V(.244f,.302f,.487f),Shadow,8,6,Q.Euler(4,-11*i,0));
             g.Rod(new V(.687f*i,-.296f,1.603f),new V(.73f*i,-1.19f,1.481f),.024f,0,"733946",5);
             lower.Rod(new V(.39f*i,.095f,.83f),new V(.23f*i,.14f,1.154f),.039f,.009f,"9b3b40",6);
         }
@@ -370,7 +387,8 @@ public sealed partial class BearArt
         float speed=Mathf.Clamp01(pace);
         float dt=frameDelta>=0?frameDelta:Time.deltaTime;
         bound=Mathf.MoveTowards(bound,rushing?1:0,dt*(rushing?3.5f:5.7f));
-        Gait(Mathf.Clamp(dt,0,.082f));
+        dt=Mathf.Clamp(dt,0,.082f);
+        Gait(dt);ReadTrail(dt,speed,hunt,strike,exposed);
         lunge=Mathf.MoveTowards(lunge,strike?1:0,dt*(strike?5.4f:2.22f));
         shock=Mathf.MoveTowards(shock,exposed?1:0,dt*4.5f);
         float walk=Mathf.Sin(stride)*speed;
@@ -391,6 +409,7 @@ public sealed partial class BearArt
         for(int i=0;i<2;i++)
         {
             float s=i*2-1;
+            shoulders[i].localPosition=new V(2.237f*s,.385f,-.019f);
             wrists[i].localRotation=Q.identity;
             float throwArm=lunge*(i==0?1:.49f);
             shoulders[i].localRotation=Q.Euler(-9-s*walk*23-89*throwArm+7*recoil,
@@ -408,6 +427,7 @@ public sealed partial class BearArt
             legs[i].localPosition=new V(HipWidth*s,3.54f+.124f*Mathf.Max(0,s*walk)-.21f*bound,-.52f-.48f*bound);
             legs[i].localRotation=Q.Euler(Mathf.Lerp(s*walk*23,10+32*push,bound),s*9,0);
         }
+        Stalk(hunt,time,speed,dt);
         FrontStride(hunt!=null&&hunt.BearVisible);
         Telegraph(hunt);
         SapPlates(hunt!=null&&hunt.ForestEnabled&&hunt.hunting?hunt.WrathLevel:0);
@@ -421,6 +441,7 @@ public sealed partial class BearArt
     }
 
     void React(Contract c,float time,bool startles){
+        if(loaded>0&&c.snarl<=0)return;
         if(c.huntingMode==Contract.HuntingMode.Listening&&!c.rushing){
             float test=Mathf.Sin(time*4.4f);
             chest.localPosition+=new V(0,-.54f+.12f*test,.14f);
