@@ -17,6 +17,12 @@
 - Локальная графика находится в PictureOptions, Shift.Picture*, PineGPU, PineUpscaler, PinePacing, ForestBatches и Resources/PineSky.hlsl. Для масштабирования нужны модули AMD и NVIDIA и определение ENABLE_UPSCALER_FRAMEWORK. Нативный модуль задержки собирается командой `./Checks/BuildLatency.ps1`. При сборке Windows рядом с exe нужны AMDUnityPlugin.dll, NVUnityPlugin.dll и nvngx_dlss.dll. Используй PackWindows, затем SmokeWindows.
 - Проверяй PictureTests в Edit Mode, PicturePlayTests в скрытом Play Mode. После ProbeBuild запусти `./Checks/BenchGraphics.ps1 -Quality high -Samples 360 -Crew 6`. Это отдельный тест без вывода звука, с камерой в текстуру, без ограничения FPS. Контрольные ракурсы задают Checks/GraphicsViews.txt, Lighting.txt и PictureMenu.txt.
 
+## Лесная охота 0.12.0
+
+- Woodland и Wildlife задают состояние леса и поведение животных. WildArt и Shift.Wildlife отображают его. ИИ Хозяина находится в BearFury, BearHunt и BearSenses, движение в ActorsBear.Gait и ActorsBear.Stalk, контакты с землёй в PawTrail. Звуки передних лап должны совпадать с постановкой конечностей.
+- Пост ведут Ranger и Recorder. Геометрия и управление лежат в Structures.Ranger, Structures.Recorder, TrapArt, Shift.Ranger и Shift.Recorder. На вышке работает RelayRun, в лаборатории LabRun, на дамбе Spillway. Серверные события 6–8 и флаг grove описаны в BuildTools/North/README.md.
+- [Полный набор из 62 проверок](Docs/Relay/QA.md) запускается через Checks/TestHidden.ps1. В этом проекте сначала проверяй SilentSession. Для проверки каталогов и сессий без клиентского запуска используй Checks/TestNetwork.ps1 без параметра Players. Аудиоматериалы проверяются командой `python BuildTools/Audio/woodland.py --check`.
+
 ## Проверка
 
 Пользователь заметил, что во время захвата кадров открывалась Unity и экран двигался в стороны. Береги фокус и мышь пользователя. Для обычных проверок используй скрытый режим -batchmode -noaudio -nographics. На этом ПК пользователь слышал звуки ускоренных прогонов даже при нулевой громкости. Для повторной проверки готовых файлов используй SmokeWindows.ps1 -VerifyOnly, без запуска игры. Ускоренные прогоны, скриншоты и работу с голосом проводи только в версии с отключёнными источниками звука, под контролем CheckSilentBuild.ps1. Системную громкость, микрофон и микшер Windows не изменяй. Не переключай виды на рабочем столе ради снимков. Не закрывай другие экземпляры редактора пользователя. Команды Pipeline выполняются в корне проекта.
@@ -52,10 +58,10 @@ unity command script run --file AgentScripts/WorldTests.cs --entry WorldTests.Ru
 unity command script run --file AgentScripts/CrewLoopback.cs --entry CrewLoopback.Run
 ./Checks/TestNetwork.ps1
 unity command console status
-unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.11.0/PINE & PANIC.exe'
+unity command build run --target StandaloneWindows64 --confirm true --output-path 'Builds/Windows-0.12.0/PINE & PANIC.exe'
 ~~~
 
-Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.11.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
+Проверь результат через `unity command build status --id <buildId>`. После успеха запусти `./Checks/PackWindows.ps1`. Скрипт создаёт архив версии 0.12.0 и сверяет хеш каждого файла. Для отдельной проверки камеры в собственной тестовой сессии открой District17 в Play Mode и выполни `unity command script run --file AgentScripts/CameraTests.cs --entry CameraTests.Run`. В собственном фоновом редакторе с -batchmode можно также выполнить `unity command script run --file AgentScripts/FieldSession.cs --entry FieldSession.Run`. Прогони также `unity command script run --file AgentScripts/FrontierTests.cs --entry FrontierTests.Run` для проверки расчётов, находок, помещений и станков. Эти тесты сбрасывают тестовую смену. Затем выйди из Play Mode.
 
 После изменения BuildTools/Voice/ResinMic.cpp запусти `./Checks/BuildMic.ps1` с установленными MSVC x64 и Windows SDK. Обнови импорт Assets/StreamingAssets/ResinMic.exe. `./Checks/TestMic.ps1` проверяет таймауты и отмену на отдельной версии имитатора без доступа к устройствам. Для голосового теста двух клиентов используй `./Checks/TestNetwork.ps1 -Players 2`. Проверка настоящего устройства `./Checks/CheckLocalMic.ps1 -CheckDevice` требует отдельного согласия владельца. Счётчик не сохраняет и не воспроизводит звук, отключается автоматически.
 

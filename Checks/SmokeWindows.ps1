@@ -12,10 +12,18 @@ Add-Type -Path $cecil.FullName
 $asm=[Mono.Cecil.AssemblyDefinition]::ReadAssembly("$data/Managed/Assembly-CSharp.dll")
 try{
     $types=@($asm.MainModule.Types)
-    foreach($type in 'NorthSession','FlightBook','Mira','SeverFM','SeverCabinet','ChestArt','GuestTravel','MovementWire','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','Shift','Contract','PictureOptions','PineGPU','PineUpscaler','PinePacing'){
+    foreach($type in 'NorthSession','FlightBook','Mira','SeverFM','SeverCabinet','ChestArt','GuestTravel','MovementWire','CrewVoice','MicPipe','VoiceOutput','SpeechCodec','Shift','Contract','PictureOptions','PineGPU','PineUpscaler','PinePacing','WildArt','BearArt','TrapArt','BriarArt','PawTrail'){
         if(!($types.Name -contains $type)){throw "No $type"}
     }
     # PreviewDisplay is the fifteen-second display confirmation used in the public build.
+    $request=$asm.MainModule.GetType('NorthSession/Request')
+    $init=$request.Methods.Where({$_.Name -eq '.ctor'})[0].Body.Instructions
+    $mark=$init.Where({$_.OpCode.Name -eq 'stfld' -and $_.Operand.Name -eq 'grove'})
+    if($mark.Count -ne 1 -or $mark[0].Previous.OpCode.Name -ne 'ldc.i4.1'){throw 'Woodland capability not enabled by default'}
+    $contract=$asm.MainModule.GetType('Contract')
+    foreach($name in 'ReadFieldFrame','ReadForestFrame','RecorderStep','ForestLoss','get_Prowling'){
+        if($contract.Methods.Name -notcontains $name){throw "Missing contract logic $name"}
+    }
     $testMethods=@($types|ForEach-Object {$_.Methods}|Where-Object Name -Match '^(Probe|ViewTick|ViewInit|ViewSetup|Preview(?!Display$)|Reel|Direct$|FilmReady|FilmTick|BenchTick|PrepareBench|EndSample|AirTest|RadioCheck|StartRadioCheck|BeginOfflineMix|EndOfflineMix|waveOutGetNumDevs|StartHuntMix|CheckHuntMix|CheckEncounterMix|HuntMixFrame|PlaceThreat)')
     if($testMethods.Count){throw "Unexpected test driver in release: $($testMethods.Name)"}
     if($asm.MainModule.GetTypeReferences().FullName -contains 'UnityEngine.Microphone'){throw 'Synchronous Unity microphone left in player'}

@@ -194,10 +194,25 @@ async function test(){
  await again.leave();again.info();
  console.log("PASS New Unity process restored campaign and crew progress");
 }
+// Optional one-off migration test. A pair of synthetic clients finish
+// leaving the old server before a human operator deploys the new one. The
+// checkpoint stays in RAM. This test never triggers a deployment itself.
+const cross=process.argv.includes('--across-release');
+async function health(){
+ const endpoint=new URL('/healthz',url);endpoint.protocol='https:';
+ endpoint.searchParams.set('check',String(Date.now()));
+ const response=await fetch(endpoint,{cache:'no-store',signal:AbortSignal.timeout(12000)});
+ assert(response.ok);const data=await response.json();assert.equal(data.version,12);
+ return data;
+}
 async function classic(){
+ if(cross){
+  assert(online&&forestry&&!testOpen);
+  const h=await health();assert.equal(h.build,4);assert.equal(h.workers,0);
+ }
  // Deliberately omit the new client flag, as in 0.11.0. No user slots.
  const old=new Seat(0);old.grove=false;old.classic=true;
- await old.connect();old.cmd('create',{open:true});
+ await old.connect();old.cmd('create',{open:!cross});
  await until(()=>old.room?.ready&&old.gather,'classic room',75000);
  const code=old.room.code;
  const guest=new Seat(1);guest.classic=true;
@@ -209,6 +224,16 @@ async function classic(){
  await until(()=>old.time>=1.2&&guest.time>=1.2,'classic landing',18000);
  await guest.leave();await old.leave();assert.ok(old.save);
  console.log('PASS classic compatibility, invite and exit without invisible field events');
+ if(cross){
+  console.log('PASS private build 4 save in memory. All seats left. Awaiting build 5.');
+  const untilTime=now()+20*60*1000;
+  let ready=false;
+  do{
+   await delay(12000);
+   try{const h=await health();ready=h.build===5&&h.workers===0;}catch{}
+  }while(!ready&&now()<untilTime);
+  assert(ready,'new build not available for migration test');
+ }
  const upgrade=new Seat(0,old.pass);
  await upgrade.connect();upgrade.cmd('resume',{save:old.save});
  await until(()=>upgrade.gather&&upgrade.room?.ready&&upgrade.ops,'upgrade classic checkpoint',75000);
@@ -220,4 +245,4 @@ async function classic(){
  assert.equal(legacy.problem,'version');legacy.s.close();
  console.log('PASS classic migration at same timestamp, new wildlife and no accidental downgrade');
 }
-try{await test();if(!online&&forestry)await classic()}finally{for(let p of people){clearInterval(p.timer);p.s?.close()}}
+try{if(!cross)await test();if(cross||!online&&forestry)await classic()}finally{for(let p of people){clearInterval(p.timer);p.s?.close()}}
